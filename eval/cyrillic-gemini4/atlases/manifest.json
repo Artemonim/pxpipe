@@ -1,0 +1,6695 @@
+{
+  "schemaVersion": 1,
+  "generator": "eval/cyrillic-gemini4/gen-eval-atlases.mjs",
+  "generatedAt": "2026-12-04T17:13:23.137Z",
+  "font": {
+    "path": "assets/JetBrainsMono-Regular.ttf",
+    "sha256": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
+    "byteLength": 273900,
+    "unitsPerEm": 1000,
+    "numGlyphs": 1743,
+    "cmap": {
+      "selectedFormat": 12,
+      "formatsSeen": [
+        4,
+        12
+      ],
+      "platformId": 0,
+      "encodingId": 4
+    },
+    "syntheticFamily": "PxpipeEvalJBM_a0bf60ef0f83c5ed4d7a75d4",
+    "typefaceId": 1017407400,
+    "primaryOnly": true,
+    "fallbackRegistered": false
+  },
+  "ranges": [
+    {
+      "name": "ASCII printable",
+      "first": "U+0020",
+      "last": "U+007E",
+      "requested": 95,
+      "covered": 95,
+      "blank": 1,
+      "notMapped": [],
+      "noContours": [],
+      "defaultIgnorable": []
+    },
+    {
+      "name": "Latin-1 Supplement",
+      "first": "U+00A0",
+      "last": "U+00FF",
+      "requested": 96,
+      "covered": 95,
+      "blank": 1,
+      "notMapped": [],
+      "noContours": [],
+      "defaultIgnorable": [
+        "U+00AD"
+      ]
+    },
+    {
+      "name": "Cyrillic",
+      "first": "U+0400",
+      "last": "U+04FF",
+      "requested": 256,
+      "covered": 122,
+      "blank": 0,
+      "notMapped": [
+        "U+0400",
+        "U+040D",
+        "U+0450",
+        "U+045D",
+        "U+0460",
+        "U+0461",
+        "U+0462",
+        "U+0463",
+        "U+0464",
+        "U+0465",
+        "U+0466",
+        "U+0467",
+        "U+0468",
+        "U+0469",
+        "U+046A",
+        "U+046B",
+        "U+046C",
+        "U+046D",
+        "U+046E",
+        "U+046F",
+        "U+0470",
+        "U+0471",
+        "U+0472",
+        "U+0473",
+        "U+0474",
+        "U+0475",
+        "U+0476",
+        "U+0477",
+        "U+0478",
+        "U+0479",
+        "U+047A",
+        "U+047B",
+        "U+047C",
+        "U+047D",
+        "U+047E",
+        "U+047F",
+        "U+0480",
+        "U+0481",
+        "U+0482",
+        "U+0483",
+        "U+0484",
+        "U+0485",
+        "U+0486",
+        "U+0487",
+        "U+0488",
+        "U+0489",
+        "U+048A",
+        "U+048B",
+        "U+048C",
+        "U+048D",
+        "U+048E",
+        "U+048F",
+        "U+0494",
+        "U+0495",
+        "U+0496",
+        "U+0497",
+        "U+0498",
+        "U+0499",
+        "U+049C",
+        "U+049D",
+        "U+049E",
+        "U+049F",
+        "U+04A0",
+        "U+04A1",
+        "U+04A4",
+        "U+04A5",
+        "U+04A6",
+        "U+04A7",
+        "U+04A8",
+        "U+04A9",
+        "U+04AA",
+        "U+04AB",
+        "U+04AC",
+        "U+04AD",
+        "U+04B2",
+        "U+04B3",
+        "U+04B4",
+        "U+04B5",
+        "U+04B8",
+        "U+04B9",
+        "U+04BC",
+        "U+04BD",
+        "U+04BE",
+        "U+04BF",
+        "U+04C0",
+        "U+04C1",
+        "U+04C2",
+        "U+04C3",
+        "U+04C4",
+        "U+04C5",
+        "U+04C6",
+        "U+04C7",
+        "U+04C8",
+        "U+04C9",
+        "U+04CA",
+        "U+04CB",
+        "U+04CC",
+        "U+04CD",
+        "U+04CE",
+        "U+04CF",
+        "U+04D0",
+        "U+04D1",
+        "U+04D2",
+        "U+04D3",
+        "U+04D4",
+        "U+04D5",
+        "U+04D6",
+        "U+04D7",
+        "U+04DA",
+        "U+04DB",
+        "U+04E0",
+        "U+04E1",
+        "U+04E2",
+        "U+04E3",
+        "U+04EA",
+        "U+04EB",
+        "U+04EC",
+        "U+04ED",
+        "U+04EE",
+        "U+04EF",
+        "U+04F0",
+        "U+04F1",
+        "U+04F2",
+        "U+04F3",
+        "U+04F6",
+        "U+04F7",
+        "U+04F8",
+        "U+04F9",
+        "U+04FA",
+        "U+04FB",
+        "U+04FC",
+        "U+04FD",
+        "U+04FE",
+        "U+04FF"
+      ],
+      "noContours": [],
+      "defaultIgnorable": []
+    },
+    {
+      "name": "General Punctuation",
+      "first": "U+2000",
+      "last": "U+206F",
+      "requested": 112,
+      "covered": 31,
+      "blank": 1,
+      "notMapped": [
+        "U+2000",
+        "U+2002",
+        "U+2003",
+        "U+2004",
+        "U+2005",
+        "U+2006",
+        "U+2007",
+        "U+2008",
+        "U+2009",
+        "U+200A",
+        "U+200C",
+        "U+200D",
+        "U+200E",
+        "U+200F",
+        "U+2011",
+        "U+2012",
+        "U+2015",
+        "U+2017",
+        "U+2023",
+        "U+2025",
+        "U+2027",
+        "U+2028",
+        "U+2029",
+        "U+202A",
+        "U+202B",
+        "U+202C",
+        "U+202D",
+        "U+202E",
+        "U+202F",
+        "U+2031",
+        "U+2035",
+        "U+2036",
+        "U+2037",
+        "U+2038",
+        "U+203B",
+        "U+2040",
+        "U+2041",
+        "U+2042",
+        "U+2043",
+        "U+2047",
+        "U+2048",
+        "U+2049",
+        "U+204A",
+        "U+204B",
+        "U+204C",
+        "U+204D",
+        "U+204E",
+        "U+204F",
+        "U+2050",
+        "U+2051",
+        "U+2052",
+        "U+2053",
+        "U+2054",
+        "U+2055",
+        "U+2056",
+        "U+2057",
+        "U+2058",
+        "U+2059",
+        "U+205A",
+        "U+205B",
+        "U+205C",
+        "U+205D",
+        "U+205E",
+        "U+205F",
+        "U+2060",
+        "U+2061",
+        "U+2062",
+        "U+2063",
+        "U+2064",
+        "U+2065",
+        "U+2066",
+        "U+2067",
+        "U+2068",
+        "U+2069",
+        "U+206A",
+        "U+206B",
+        "U+206C",
+        "U+206D",
+        "U+206E",
+        "U+206F"
+      ],
+      "noContours": [],
+      "defaultIgnorable": [
+        "U+200B"
+      ]
+    },
+    {
+      "name": "Currency Symbols",
+      "first": "U+20A0",
+      "last": "U+20CF",
+      "requested": 48,
+      "covered": 6,
+      "blank": 0,
+      "notMapped": [
+        "U+20A0",
+        "U+20A1",
+        "U+20A2",
+        "U+20A3",
+        "U+20A4",
+        "U+20A5",
+        "U+20A6",
+        "U+20A7",
+        "U+20A8",
+        "U+20A9",
+        "U+20AA",
+        "U+20AD",
+        "U+20AF",
+        "U+20B0",
+        "U+20B1",
+        "U+20B2",
+        "U+20B3",
+        "U+20B5",
+        "U+20B6",
+        "U+20B7",
+        "U+20B8",
+        "U+20B9",
+        "U+20BA",
+        "U+20BB",
+        "U+20BC",
+        "U+20BE",
+        "U+20C0",
+        "U+20C1",
+        "U+20C2",
+        "U+20C3",
+        "U+20C4",
+        "U+20C5",
+        "U+20C6",
+        "U+20C7",
+        "U+20C8",
+        "U+20C9",
+        "U+20CA",
+        "U+20CB",
+        "U+20CC",
+        "U+20CD",
+        "U+20CE",
+        "U+20CF"
+      ],
+      "noContours": [],
+      "defaultIgnorable": []
+    },
+    {
+      "name": "Letterlike Symbols",
+      "first": "U+2100",
+      "last": "U+214F",
+      "requested": 80,
+      "covered": 12,
+      "blank": 0,
+      "notMapped": [
+        "U+2100",
+        "U+2101",
+        "U+2103",
+        "U+2104",
+        "U+2105",
+        "U+2106",
+        "U+2107",
+        "U+2108",
+        "U+2109",
+        "U+210A",
+        "U+210B",
+        "U+210C",
+        "U+210E",
+        "U+210F",
+        "U+2110",
+        "U+2111",
+        "U+2112",
+        "U+2114",
+        "U+2117",
+        "U+2118",
+        "U+211B",
+        "U+211C",
+        "U+211E",
+        "U+211F",
+        "U+2120",
+        "U+2121",
+        "U+2123",
+        "U+2125",
+        "U+2126",
+        "U+2127",
+        "U+2128",
+        "U+2129",
+        "U+212A",
+        "U+212B",
+        "U+212C",
+        "U+212D",
+        "U+212F",
+        "U+2130",
+        "U+2131",
+        "U+2132",
+        "U+2133",
+        "U+2134",
+        "U+2135",
+        "U+2136",
+        "U+2137",
+        "U+2138",
+        "U+2139",
+        "U+213A",
+        "U+213B",
+        "U+213C",
+        "U+213D",
+        "U+213E",
+        "U+213F",
+        "U+2141",
+        "U+2142",
+        "U+2143",
+        "U+2144",
+        "U+2145",
+        "U+2146",
+        "U+2147",
+        "U+2148",
+        "U+2149",
+        "U+214A",
+        "U+214B",
+        "U+214C",
+        "U+214D",
+        "U+214E",
+        "U+214F"
+      ],
+      "noContours": [],
+      "defaultIgnorable": []
+    },
+    {
+      "name": "Arrows",
+      "first": "U+2190",
+      "last": "U+21FF",
+      "requested": 112,
+      "covered": 35,
+      "blank": 0,
+      "notMapped": [
+        "U+219A",
+        "U+219B",
+        "U+219C",
+        "U+219F",
+        "U+21A1",
+        "U+21A4",
+        "U+21A8",
+        "U+21AB",
+        "U+21AC",
+        "U+21AE",
+        "U+21AF",
+        "U+21B0",
+        "U+21B1",
+        "U+21B2",
+        "U+21B3",
+        "U+21B4",
+        "U+21B5",
+        "U+21B6",
+        "U+21B7",
+        "U+21B8",
+        "U+21B9",
+        "U+21BA",
+        "U+21BB",
+        "U+21BC",
+        "U+21BD",
+        "U+21BF",
+        "U+21C0",
+        "U+21C1",
+        "U+21C2",
+        "U+21C3",
+        "U+21C4",
+        "U+21C5",
+        "U+21C6",
+        "U+21C7",
+        "U+21C8",
+        "U+21CA",
+        "U+21CB",
+        "U+21CC",
+        "U+21CD",
+        "U+21CE",
+        "U+21CF",
+        "U+21D5",
+        "U+21D6",
+        "U+21D7",
+        "U+21D8",
+        "U+21D9",
+        "U+21DA",
+        "U+21DC",
+        "U+21DD",
+        "U+21E0",
+        "U+21E1",
+        "U+21E2",
+        "U+21E3",
+        "U+21E4",
+        "U+21E6",
+        "U+21E9",
+        "U+21EB",
+        "U+21EC",
+        "U+21ED",
+        "U+21EE",
+        "U+21EF",
+        "U+21F0",
+        "U+21F1",
+        "U+21F2",
+        "U+21F3",
+        "U+21F4",
+        "U+21F5",
+        "U+21F6",
+        "U+21F7",
+        "U+21F8",
+        "U+21F9",
+        "U+21FA",
+        "U+21FB",
+        "U+21FC",
+        "U+21FD",
+        "U+21FE",
+        "U+21FF"
+      ],
+      "noContours": [],
+      "defaultIgnorable": []
+    }
+  ],
+  "requiredGlyphs": [
+    {
+      "codepoint": "U+0021",
+      "character": "!",
+      "glyphId": 814,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0022",
+      "character": "\"",
+      "glyphId": 874,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        875,
+        875
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0023",
+      "character": "#",
+      "glyphId": 826,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0024",
+      "character": "$",
+      "glyphId": 965,
+      "kind": "simple",
+      "contourCount": 3,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0025",
+      "character": "%",
+      "glyphId": 1080,
+      "kind": "simple",
+      "contourCount": 5,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0026",
+      "character": "&",
+      "glyphId": 1461,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0027",
+      "character": "'",
+      "glyphId": 875,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0028",
+      "character": "(",
+      "glyphId": 835,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0029",
+      "character": ")",
+      "glyphId": 836,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+002A",
+      "character": "*",
+      "glyphId": 820,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+002B",
+      "character": "+",
+      "glyphId": 1045,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+002C",
+      "character": ",",
+      "glyphId": 810,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+002D",
+      "character": "-",
+      "glyphId": 855,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+002E",
+      "character": ".",
+      "glyphId": 809,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+002F",
+      "character": "/",
+      "glyphId": 829,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0030",
+      "character": "0",
+      "glyphId": 724,
+      "kind": "simple",
+      "contourCount": 3,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0031",
+      "character": "1",
+      "glyphId": 725,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0032",
+      "character": "2",
+      "glyphId": 726,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0033",
+      "character": "3",
+      "glyphId": 727,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0034",
+      "character": "4",
+      "glyphId": 728,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0035",
+      "character": "5",
+      "glyphId": 729,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0036",
+      "character": "6",
+      "glyphId": 730,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0037",
+      "character": "7",
+      "glyphId": 731,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0038",
+      "character": "8",
+      "glyphId": 732,
+      "kind": "simple",
+      "contourCount": 3,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0039",
+      "character": "9",
+      "glyphId": 733,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+003A",
+      "character": ":",
+      "glyphId": 811,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+003B",
+      "character": ";",
+      "glyphId": 812,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+003C",
+      "character": "<",
+      "glyphId": 1052,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+003D",
+      "character": "=",
+      "glyphId": 1049,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+003E",
+      "character": ">",
+      "glyphId": 1051,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+003F",
+      "character": "?",
+      "glyphId": 816,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0040",
+      "character": "@",
+      "glyphId": 1460,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0041",
+      "character": "A",
+      "glyphId": 1,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0042",
+      "character": "B",
+      "glyphId": 26,
+      "kind": "simple",
+      "contourCount": 3,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0043",
+      "character": "C",
+      "glyphId": 27,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0044",
+      "character": "D",
+      "glyphId": 33,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0045",
+      "character": "E",
+      "glyphId": 37,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0046",
+      "character": "F",
+      "glyphId": 56,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0047",
+      "character": "G",
+      "glyphId": 57,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0048",
+      "character": "H",
+      "glyphId": 64,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0049",
+      "character": "I",
+      "glyphId": 67,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+004A",
+      "character": "J",
+      "glyphId": 79,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+004B",
+      "character": "K",
+      "glyphId": 81,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+004C",
+      "character": "L",
+      "glyphId": 83,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+004D",
+      "character": "M",
+      "glyphId": 89,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+004E",
+      "character": "N",
+      "glyphId": 90,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+004F",
+      "character": "O",
+      "glyphId": 96,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0050",
+      "character": "P",
+      "glyphId": 122,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0051",
+      "character": "Q",
+      "glyphId": 124,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0052",
+      "character": "R",
+      "glyphId": 125,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0053",
+      "character": "S",
+      "glyphId": 129,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0054",
+      "character": "T",
+      "glyphId": 137,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0055",
+      "character": "U",
+      "glyphId": 142,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0056",
+      "character": "V",
+      "glyphId": 161,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0057",
+      "character": "W",
+      "glyphId": 162,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0058",
+      "character": "X",
+      "glyphId": 167,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0059",
+      "character": "Y",
+      "glyphId": 168,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+005A",
+      "character": "Z",
+      "glyphId": 177,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+005B",
+      "character": "[",
+      "glyphId": 839,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+005C",
+      "character": "\\",
+      "glyphId": 830,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+005D",
+      "character": "]",
+      "glyphId": 840,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+005E",
+      "character": "^",
+      "glyphId": 1059,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+005F",
+      "character": "_",
+      "glyphId": 860,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0060",
+      "character": "`",
+      "glyphId": 1666,
+      "kind": "composite",
+      "contourCount": 1,
+      "componentGlyphIds": [
+        1642
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0061",
+      "character": "a",
+      "glyphId": 189,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0062",
+      "character": "b",
+      "glyphId": 214,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0063",
+      "character": "c",
+      "glyphId": 215,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0064",
+      "character": "d",
+      "glyphId": 221,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0065",
+      "character": "e",
+      "glyphId": 225,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0066",
+      "character": "f",
+      "glyphId": 244,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0067",
+      "character": "g",
+      "glyphId": 245,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0068",
+      "character": "h",
+      "glyphId": 252,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0069",
+      "character": "i",
+      "glyphId": 255,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        256,
+        1641
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+006A",
+      "character": "j",
+      "glyphId": 269,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        270,
+        1641
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+006B",
+      "character": "k",
+      "glyphId": 272,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+006C",
+      "character": "l",
+      "glyphId": 275,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+006D",
+      "character": "m",
+      "glyphId": 282,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+006E",
+      "character": "n",
+      "glyphId": 283,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+006F",
+      "character": "o",
+      "glyphId": 290,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0070",
+      "character": "p",
+      "glyphId": 317,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0071",
+      "character": "q",
+      "glyphId": 319,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0072",
+      "character": "r",
+      "glyphId": 320,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0073",
+      "character": "s",
+      "glyphId": 324,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0074",
+      "character": "t",
+      "glyphId": 332,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0075",
+      "character": "u",
+      "glyphId": 337,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0076",
+      "character": "v",
+      "glyphId": 361,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0077",
+      "character": "w",
+      "glyphId": 362,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0078",
+      "character": "x",
+      "glyphId": 367,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0079",
+      "character": "y",
+      "glyphId": 368,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+007A",
+      "character": "z",
+      "glyphId": 377,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+007B",
+      "character": "{",
+      "glyphId": 837,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+007C",
+      "character": "|",
+      "glyphId": 1470,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+007D",
+      "character": "}",
+      "glyphId": 838,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+007E",
+      "character": "~",
+      "glyphId": 1058,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+00AB",
+      "character": "«",
+      "glyphId": 869,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+00BB",
+      "character": "»",
+      "glyphId": 870,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+00D7",
+      "character": "×",
+      "glyphId": 1047,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0401",
+      "character": "Ё",
+      "glyphId": 464,
+      "kind": "composite",
+      "contourCount": 3,
+      "componentGlyphIds": [
+        37,
+        1678
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0410",
+      "character": "А",
+      "glyphId": 456,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        1
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0411",
+      "character": "Б",
+      "glyphId": 457,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0412",
+      "character": "В",
+      "glyphId": 458,
+      "kind": "composite",
+      "contourCount": 3,
+      "componentGlyphIds": [
+        26
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0413",
+      "character": "Г",
+      "glyphId": 459,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0414",
+      "character": "Д",
+      "glyphId": 462,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0415",
+      "character": "Е",
+      "glyphId": 463,
+      "kind": "composite",
+      "contourCount": 1,
+      "componentGlyphIds": [
+        37
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0416",
+      "character": "Ж",
+      "glyphId": 465,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0417",
+      "character": "З",
+      "glyphId": 466,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0418",
+      "character": "И",
+      "glyphId": 467,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0419",
+      "character": "Й",
+      "glyphId": 468,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        467,
+        1685
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+041A",
+      "character": "К",
+      "glyphId": 469,
+      "kind": "composite",
+      "contourCount": 1,
+      "componentGlyphIds": [
+        81
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+041B",
+      "character": "Л",
+      "glyphId": 471,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+041C",
+      "character": "М",
+      "glyphId": 472,
+      "kind": "composite",
+      "contourCount": 1,
+      "componentGlyphIds": [
+        89
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+041D",
+      "character": "Н",
+      "glyphId": 473,
+      "kind": "composite",
+      "contourCount": 1,
+      "componentGlyphIds": [
+        64
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+041E",
+      "character": "О",
+      "glyphId": 474,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        96
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+041F",
+      "character": "П",
+      "glyphId": 475,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0420",
+      "character": "Р",
+      "glyphId": 476,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        122
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0421",
+      "character": "С",
+      "glyphId": 477,
+      "kind": "composite",
+      "contourCount": 1,
+      "componentGlyphIds": [
+        27
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0422",
+      "character": "Т",
+      "glyphId": 478,
+      "kind": "composite",
+      "contourCount": 1,
+      "componentGlyphIds": [
+        137
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0423",
+      "character": "У",
+      "glyphId": 479,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0424",
+      "character": "Ф",
+      "glyphId": 481,
+      "kind": "simple",
+      "contourCount": 3,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0425",
+      "character": "Х",
+      "glyphId": 482,
+      "kind": "composite",
+      "contourCount": 1,
+      "componentGlyphIds": [
+        167
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0426",
+      "character": "Ц",
+      "glyphId": 484,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0427",
+      "character": "Ч",
+      "glyphId": 483,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0428",
+      "character": "Ш",
+      "glyphId": 485,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0429",
+      "character": "Щ",
+      "glyphId": 486,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+042A",
+      "character": "Ъ",
+      "glyphId": 489,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+042B",
+      "character": "Ы",
+      "glyphId": 490,
+      "kind": "simple",
+      "contourCount": 3,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+042C",
+      "character": "Ь",
+      "glyphId": 488,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+042D",
+      "character": "Э",
+      "glyphId": 495,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+042E",
+      "character": "Ю",
+      "glyphId": 500,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+042F",
+      "character": "Я",
+      "glyphId": 501,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0430",
+      "character": "а",
+      "glyphId": 524,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        189
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0431",
+      "character": "б",
+      "glyphId": 525,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0432",
+      "character": "в",
+      "glyphId": 526,
+      "kind": "simple",
+      "contourCount": 3,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0433",
+      "character": "г",
+      "glyphId": 527,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0434",
+      "character": "д",
+      "glyphId": 530,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0435",
+      "character": "е",
+      "glyphId": 531,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        225
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0436",
+      "character": "ж",
+      "glyphId": 533,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0437",
+      "character": "з",
+      "glyphId": 534,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0438",
+      "character": "и",
+      "glyphId": 535,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0439",
+      "character": "й",
+      "glyphId": 536,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        535,
+        1648
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+043A",
+      "character": "к",
+      "glyphId": 537,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+043B",
+      "character": "л",
+      "glyphId": 539,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+043C",
+      "character": "м",
+      "glyphId": 540,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+043D",
+      "character": "н",
+      "glyphId": 541,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+043E",
+      "character": "о",
+      "glyphId": 542,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        290
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+043F",
+      "character": "п",
+      "glyphId": 543,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0440",
+      "character": "р",
+      "glyphId": 544,
+      "kind": "composite",
+      "contourCount": 2,
+      "componentGlyphIds": [
+        317
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0441",
+      "character": "с",
+      "glyphId": 545,
+      "kind": "composite",
+      "contourCount": 1,
+      "componentGlyphIds": [
+        215
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0442",
+      "character": "т",
+      "glyphId": 546,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0443",
+      "character": "у",
+      "glyphId": 547,
+      "kind": "composite",
+      "contourCount": 1,
+      "componentGlyphIds": [
+        368
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0444",
+      "character": "ф",
+      "glyphId": 549,
+      "kind": "simple",
+      "contourCount": 3,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0445",
+      "character": "х",
+      "glyphId": 550,
+      "kind": "composite",
+      "contourCount": 1,
+      "componentGlyphIds": [
+        367
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0446",
+      "character": "ц",
+      "glyphId": 552,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0447",
+      "character": "ч",
+      "glyphId": 551,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0448",
+      "character": "ш",
+      "glyphId": 553,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0449",
+      "character": "щ",
+      "glyphId": 554,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+044A",
+      "character": "ъ",
+      "glyphId": 557,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+044B",
+      "character": "ы",
+      "glyphId": 558,
+      "kind": "simple",
+      "contourCount": 3,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+044C",
+      "character": "ь",
+      "glyphId": 556,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+044D",
+      "character": "э",
+      "glyphId": 563,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+044E",
+      "character": "ю",
+      "glyphId": 568,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+044F",
+      "character": "я",
+      "glyphId": 569,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+0451",
+      "character": "ё",
+      "glyphId": 532,
+      "kind": "composite",
+      "contourCount": 4,
+      "componentGlyphIds": [
+        225,
+        1640
+      ],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+2014",
+      "character": "—",
+      "glyphId": 858,
+      "kind": "simple",
+      "contourCount": 1,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+20BD",
+      "character": "₽",
+      "glyphId": 970,
+      "kind": "simple",
+      "contourCount": 2,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    },
+    {
+      "codepoint": "U+2116",
+      "character": "№",
+      "glyphId": 1475,
+      "kind": "simple",
+      "contourCount": 3,
+      "componentGlyphIds": [],
+      "advanceUnits": 600,
+      "source": "JetBrainsMono-Regular.ttf cmap/loca/glyf"
+    }
+  ],
+  "requiredRuble": "U+20BD",
+  "stockRublePresent": false,
+  "atlases": [
+    {
+      "id": "G2",
+      "fontPx": 8,
+      "fontPath": "assets/JetBrainsMono-Regular.ttf",
+      "fontSha256": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
+      "syntheticFamily": "PxpipeEvalJBM_a0bf60ef0f83c5ed4d7a75d4",
+      "unitsPerEm": 1000,
+      "cmapFormat": 12,
+      "primaryOnly": true,
+      "fallbackRegistered": false,
+      "cellW": 7,
+      "cellH": 14,
+      "ascent": 11,
+      "descent": 3,
+      "drawX": 1,
+      "glyphCount": 396,
+      "file": "atlases/atlas-gray-g2.mjs",
+      "moduleSha256": "fb4b61daffafb112b220f63fd2b0f08bc4911eb6e04237710f3c3c17785c10cb",
+      "coverageBytes": 38808,
+      "geometryProbe": {
+        "characters": "ЁёЙйЩщЦцДдфур₽ABDHKMNOQ0123456789bdfhkltgjpqy{}[]()\\/|_@%×—!\"#$&'*+,-.:;<=>?CEFGIJLPRSTUVWXYZ^`aceimnorsuvwxz~¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿЂЃЄЅІЇЈЉЊЋЌЎЏАБВГЕЖЗИКЛМНОПРСТУФХЧШЪЫЬЭЮЯабвгежзиклмнопстхчшъыьэюяђѓєѕіїјљњћќўџҐґҒғҚқҢңҮүҰұҶҷҺһӘәӜӝӞӟӤӥӦӧӨөӴӵ‐–‖‘’‚‛“”„‟†‡•․…‰′″‴‹›‼‽‾‿⁄⁅⁆₫€₮₴₿ℂℍℓℕ№ℙℚℝ™ℤ℮⅀←↑→↓↔↕↖↗↘↙↝↞↠↢↣↥↦↧↩↪↭↾⇉⇐⇑⇒⇓⇔⇛⇞⇟⇥⇧⇨⇪",
+        "characterCount": 393,
+        "includesEveryExportedOutline": true,
+        "measuredMaxAdvancePx": 4.800000190734863,
+        "measuredMaxAscentPx": 10,
+        "measuredMaxAscentCharacter": "Й",
+        "measuredMaxDescentPx": 2,
+        "measuredMaxDescentCharacter": "Щ",
+        "proofInkBoundsBeforeAdjustment": {
+          "minX": -1,
+          "maxX": 5,
+          "minY": 0,
+          "maxY": 11
+        }
+      },
+      "requiredRaster": [
+        {
+          "codepoint": "U+0021",
+          "inkPixels": 9,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0022",
+          "inkPixels": 9,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0023",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0024",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0025",
+          "inkPixels": 31,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0026",
+          "inkPixels": 30,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0027",
+          "inkPixels": 4,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0028",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0029",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+002A",
+          "inkPixels": 17,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+002B",
+          "inkPixels": 9,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+002C",
+          "inkPixels": 5,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+002D",
+          "inkPixels": 3,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+002E",
+          "inkPixels": 5,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+002F",
+          "inkPixels": 18,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0030",
+          "inkPixels": 30,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0031",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0032",
+          "inkPixels": 23,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0033",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0034",
+          "inkPixels": 18,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0035",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0036",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0037",
+          "inkPixels": 19,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0038",
+          "inkPixels": 30,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0039",
+          "inkPixels": 23,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+003A",
+          "inkPixels": 10,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+003B",
+          "inkPixels": 11,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+003C",
+          "inkPixels": 19,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+003D",
+          "inkPixels": 10,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+003E",
+          "inkPixels": 19,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+003F",
+          "inkPixels": 16,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0040",
+          "inkPixels": 38,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0041",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0042",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0043",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0044",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0045",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0046",
+          "inkPixels": 19,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0047",
+          "inkPixels": 27,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0048",
+          "inkPixels": 29,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0049",
+          "inkPixels": 13,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+004A",
+          "inkPixels": 14,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+004B",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+004C",
+          "inkPixels": 10,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+004D",
+          "inkPixels": 32,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+004E",
+          "inkPixels": 34,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+004F",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0050",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0051",
+          "inkPixels": 32,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0052",
+          "inkPixels": 29,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0053",
+          "inkPixels": 25,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0054",
+          "inkPixels": 11,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0055",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0056",
+          "inkPixels": 23,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0057",
+          "inkPixels": 34,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0058",
+          "inkPixels": 25,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0059",
+          "inkPixels": 18,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+005A",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+005B",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+005C",
+          "inkPixels": 18,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+005D",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+005E",
+          "inkPixels": 12,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+005F",
+          "inkPixels": 5,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0060",
+          "inkPixels": 4,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0061",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0062",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0063",
+          "inkPixels": 18,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0064",
+          "inkPixels": 26,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0065",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0066",
+          "inkPixels": 19,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0067",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0068",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0069",
+          "inkPixels": 15,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+006A",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+006B",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+006C",
+          "inkPixels": 17,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+006D",
+          "inkPixels": 25,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+006E",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+006F",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0070",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0071",
+          "inkPixels": 26,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0072",
+          "inkPixels": 17,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0073",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0074",
+          "inkPixels": 19,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0075",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0076",
+          "inkPixels": 17,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0077",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0078",
+          "inkPixels": 18,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0079",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+007A",
+          "inkPixels": 17,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+007B",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+007C",
+          "inkPixels": 9,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+007D",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+007E",
+          "inkPixels": 10,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+00AB",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+00BB",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+00D7",
+          "inkPixels": 13,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0401",
+          "inkPixels": 25,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0410",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0411",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0412",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0413",
+          "inkPixels": 10,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0414",
+          "inkPixels": 33,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0415",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0416",
+          "inkPixels": 33,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0417",
+          "inkPixels": 26,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0418",
+          "inkPixels": 34,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0419",
+          "inkPixels": 39,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+041A",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+041B",
+          "inkPixels": 26,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+041C",
+          "inkPixels": 32,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+041D",
+          "inkPixels": 29,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+041E",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+041F",
+          "inkPixels": 29,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0420",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0421",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0422",
+          "inkPixels": 11,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0423",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0424",
+          "inkPixels": 32,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0425",
+          "inkPixels": 25,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0426",
+          "inkPixels": 27,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0427",
+          "inkPixels": 25,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0428",
+          "inkPixels": 35,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0429",
+          "inkPixels": 37,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+042A",
+          "inkPixels": 19,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+042B",
+          "inkPixels": 32,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+042C",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+042D",
+          "inkPixels": 26,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+042E",
+          "inkPixels": 35,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+042F",
+          "inkPixels": 30,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0430",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0431",
+          "inkPixels": 28,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0432",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0433",
+          "inkPixels": 8,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0434",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0435",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0436",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0437",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0438",
+          "inkPixels": 25,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0439",
+          "inkPixels": 31,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+043A",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+043B",
+          "inkPixels": 19,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+043C",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+043D",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+043E",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+043F",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0440",
+          "inkPixels": 24,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0441",
+          "inkPixels": 18,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0442",
+          "inkPixels": 9,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0443",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0444",
+          "inkPixels": 29,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0445",
+          "inkPixels": 18,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0446",
+          "inkPixels": 21,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0447",
+          "inkPixels": 12,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0448",
+          "inkPixels": 25,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0449",
+          "inkPixels": 27,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+044A",
+          "inkPixels": 17,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+044B",
+          "inkPixels": 23,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+044C",
+          "inkPixels": 18,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+044D",
+          "inkPixels": 20,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+044E",
+          "inkPixels": 25,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+044F",
+          "inkPixels": 22,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+0451",
+          "inkPixels": 26,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+2014",
+          "inkPixels": 5,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+20BD",
+          "inkPixels": 26,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        },
+        {
+          "codepoint": "U+2116",
+          "inkPixels": 26,
+          "expectedAdvancePx": 4.8,
+          "measuredAdvancePx": 4.800000190734863
+        }
+      ],
+      "criticalPairs": [
+        {
+          "pair": [
+            "U+0401",
+            "U+0415"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0451",
+            "U+0435"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0419",
+            "U+0418"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0429",
+            "U+0428"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+20BD",
+            "U+0420"
+          ],
+          "different": true
+        }
+      ],
+      "stockComparisons": [
+        {
+          "codepoint": "U+0416",
+          "stockPresent": true,
+          "evalInkPixels": 33,
+          "stockInkPixels": 14,
+          "different": true
+        },
+        {
+          "codepoint": "U+0429",
+          "stockPresent": true,
+          "evalInkPixels": 37,
+          "stockInkPixels": 17,
+          "different": true
+        },
+        {
+          "codepoint": "U+0401",
+          "stockPresent": true,
+          "evalInkPixels": 25,
+          "stockInkPixels": 15,
+          "different": true
+        },
+        {
+          "codepoint": "U+0444",
+          "stockPresent": true,
+          "evalInkPixels": 29,
+          "stockInkPixels": 17,
+          "different": true
+        },
+        {
+          "codepoint": "U+20BD",
+          "stockPresent": false,
+          "evalInkPixels": 26,
+          "stockInkPixels": 0,
+          "different": true
+        }
+      ],
+      "postRaster": {
+        "requiredNonempty": true,
+        "allOutlineGlyphsNonempty": true,
+        "verticalBoundariesClear": true,
+        "requiredProofRastersUnclipped": true
+      }
+    },
+    {
+      "id": "G3",
+      "fontPx": 10,
+      "fontPath": "assets/JetBrainsMono-Regular.ttf",
+      "fontSha256": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
+      "syntheticFamily": "PxpipeEvalJBM_a0bf60ef0f83c5ed4d7a75d4",
+      "unitsPerEm": 1000,
+      "cmapFormat": 12,
+      "primaryOnly": true,
+      "fallbackRegistered": false,
+      "cellW": 8,
+      "cellH": 16,
+      "ascent": 13,
+      "descent": 3,
+      "drawX": 1,
+      "glyphCount": 396,
+      "file": "atlases/atlas-gray-g3.mjs",
+      "moduleSha256": "7f9a2f8f119bc2e2e4136d8a784796ed7e9cdfc5874e7783434340df59f4998c",
+      "coverageBytes": 50688,
+      "geometryProbe": {
+        "characters": "ЁёЙйЩщЦцДдфур₽ABDHKMNOQ0123456789bdfhkltgjpqy{}[]()\\/|_@%×—!\"#$&'*+,-.:;<=>?CEFGIJLPRSTUVWXYZ^`aceimnorsuvwxz~¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿЂЃЄЅІЇЈЉЊЋЌЎЏАБВГЕЖЗИКЛМНОПРСТУФХЧШЪЫЬЭЮЯабвгежзиклмнопстхчшъыьэюяђѓєѕіїјљњћќўџҐґҒғҚқҢңҮүҰұҶҷҺһӘәӜӝӞӟӤӥӦӧӨөӴӵ‐–‖‘’‚‛“”„‟†‡•․…‰′″‴‹›‼‽‾‿⁄⁅⁆₫€₮₴₿ℂℍℓℕ№ℙℚℝ™ℤ℮⅀←↑→↓↔↕↖↗↘↙↝↞↠↢↣↥↦↧↩↪↭↾⇉⇐⇑⇒⇓⇔⇛⇞⇟⇥⇧⇨⇪",
+        "characterCount": 393,
+        "includesEveryExportedOutline": true,
+        "measuredMaxAdvancePx": 6,
+        "measuredMaxAscentPx": 12,
+        "measuredMaxAscentCharacter": "Å",
+        "measuredMaxDescentPx": 2,
+        "measuredMaxDescentCharacter": "Щ",
+        "proofInkBoundsBeforeAdjustment": {
+          "minX": -1,
+          "maxX": 6,
+          "minY": 0,
+          "maxY": 13
+        }
+      },
+      "requiredRaster": [
+        {
+          "codepoint": "U+0021",
+          "inkPixels": 16,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0022",
+          "inkPixels": 16,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0023",
+          "inkPixels": 32,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0024",
+          "inkPixels": 46,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0025",
+          "inkPixels": 39,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0026",
+          "inkPixels": 40,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0027",
+          "inkPixels": 8,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0028",
+          "inkPixels": 24,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0029",
+          "inkPixels": 24,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+002A",
+          "inkPixels": 26,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+002B",
+          "inkPixels": 16,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+002C",
+          "inkPixels": 8,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+002D",
+          "inkPixels": 4,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+002E",
+          "inkPixels": 4,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+002F",
+          "inkPixels": 24,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0030",
+          "inkPixels": 40,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0031",
+          "inkPixels": 25,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0032",
+          "inkPixels": 31,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0033",
+          "inkPixels": 29,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0034",
+          "inkPixels": 21,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0035",
+          "inkPixels": 27,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0036",
+          "inkPixels": 30,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0037",
+          "inkPixels": 25,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0038",
+          "inkPixels": 40,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0039",
+          "inkPixels": 30,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+003A",
+          "inkPixels": 8,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+003B",
+          "inkPixels": 12,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+003C",
+          "inkPixels": 25,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+003D",
+          "inkPixels": 12,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+003E",
+          "inkPixels": 25,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+003F",
+          "inkPixels": 20,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0040",
+          "inkPixels": 51,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0041",
+          "inkPixels": 30,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0042",
+          "inkPixels": 39,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0043",
+          "inkPixels": 32,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0044",
+          "inkPixels": 36,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0045",
+          "inkPixels": 19,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0046",
+          "inkPixels": 23,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0047",
+          "inkPixels": 36,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0048",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0049",
+          "inkPixels": 20,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+004A",
+          "inkPixels": 17,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+004B",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+004C",
+          "inkPixels": 19,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+004D",
+          "inkPixels": 42,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+004E",
+          "inkPixels": 44,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+004F",
+          "inkPixels": 36,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0050",
+          "inkPixels": 31,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0051",
+          "inkPixels": 41,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0052",
+          "inkPixels": 36,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0053",
+          "inkPixels": 37,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0054",
+          "inkPixels": 20,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0055",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0056",
+          "inkPixels": 30,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0057",
+          "inkPixels": 47,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0058",
+          "inkPixels": 31,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0059",
+          "inkPixels": 26,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+005A",
+          "inkPixels": 26,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+005B",
+          "inkPixels": 14,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+005C",
+          "inkPixels": 24,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+005D",
+          "inkPixels": 14,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+005E",
+          "inkPixels": 14,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+005F",
+          "inkPixels": 6,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0060",
+          "inkPixels": 4,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0061",
+          "inkPixels": 31,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0062",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0063",
+          "inkPixels": 25,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0064",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0065",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0066",
+          "inkPixels": 22,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0067",
+          "inkPixels": 37,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0068",
+          "inkPixels": 31,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0069",
+          "inkPixels": 21,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+006A",
+          "inkPixels": 26,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+006B",
+          "inkPixels": 29,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+006C",
+          "inkPixels": 20,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+006D",
+          "inkPixels": 36,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+006E",
+          "inkPixels": 27,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+006F",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0070",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0071",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0072",
+          "inkPixels": 19,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0073",
+          "inkPixels": 29,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0074",
+          "inkPixels": 17,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0075",
+          "inkPixels": 26,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0076",
+          "inkPixels": 24,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0077",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0078",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0079",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+007A",
+          "inkPixels": 21,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+007B",
+          "inkPixels": 27,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+007C",
+          "inkPixels": 20,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+007D",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+007E",
+          "inkPixels": 12,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+00AB",
+          "inkPixels": 29,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+00BB",
+          "inkPixels": 29,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+00D7",
+          "inkPixels": 17,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0401",
+          "inkPixels": 27,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0410",
+          "inkPixels": 30,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0411",
+          "inkPixels": 33,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0412",
+          "inkPixels": 39,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0413",
+          "inkPixels": 19,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0414",
+          "inkPixels": 43,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0415",
+          "inkPixels": 19,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0416",
+          "inkPixels": 44,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0417",
+          "inkPixels": 35,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0418",
+          "inkPixels": 44,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0419",
+          "inkPixels": 52,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+041A",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+041B",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+041C",
+          "inkPixels": 42,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+041D",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+041E",
+          "inkPixels": 36,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+041F",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0420",
+          "inkPixels": 31,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0421",
+          "inkPixels": 32,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0422",
+          "inkPixels": 20,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0423",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0424",
+          "inkPixels": 46,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0425",
+          "inkPixels": 31,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0426",
+          "inkPixels": 31,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0427",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0428",
+          "inkPixels": 48,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0429",
+          "inkPixels": 50,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+042A",
+          "inkPixels": 30,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+042B",
+          "inkPixels": 41,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+042C",
+          "inkPixels": 30,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+042D",
+          "inkPixels": 35,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+042E",
+          "inkPixels": 48,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+042F",
+          "inkPixels": 36,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0430",
+          "inkPixels": 31,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0431",
+          "inkPixels": 39,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0432",
+          "inkPixels": 31,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0433",
+          "inkPixels": 15,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0434",
+          "inkPixels": 30,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0435",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0436",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0437",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0438",
+          "inkPixels": 32,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0439",
+          "inkPixels": 40,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+043A",
+          "inkPixels": 21,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+043B",
+          "inkPixels": 26,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+043C",
+          "inkPixels": 32,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+043D",
+          "inkPixels": 26,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+043E",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+043F",
+          "inkPixels": 26,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0440",
+          "inkPixels": 34,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0441",
+          "inkPixels": 25,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0442",
+          "inkPixels": 16,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0443",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0444",
+          "inkPixels": 44,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0445",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0446",
+          "inkPixels": 25,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0447",
+          "inkPixels": 16,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0448",
+          "inkPixels": 36,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0449",
+          "inkPixels": 38,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+044A",
+          "inkPixels": 23,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+044B",
+          "inkPixels": 32,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+044C",
+          "inkPixels": 18,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+044D",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+044E",
+          "inkPixels": 36,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+044F",
+          "inkPixels": 29,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+0451",
+          "inkPixels": 36,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+2014",
+          "inkPixels": 6,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+20BD",
+          "inkPixels": 28,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        },
+        {
+          "codepoint": "U+2116",
+          "inkPixels": 40,
+          "expectedAdvancePx": 6,
+          "measuredAdvancePx": 6
+        }
+      ],
+      "criticalPairs": [
+        {
+          "pair": [
+            "U+0401",
+            "U+0415"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0451",
+            "U+0435"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0419",
+            "U+0418"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0429",
+            "U+0428"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+20BD",
+            "U+0420"
+          ],
+          "different": true
+        }
+      ],
+      "stockComparisons": [
+        {
+          "codepoint": "U+0416",
+          "stockPresent": true,
+          "evalInkPixels": 44,
+          "stockInkPixels": 14,
+          "different": true
+        },
+        {
+          "codepoint": "U+0429",
+          "stockPresent": true,
+          "evalInkPixels": 50,
+          "stockInkPixels": 17,
+          "different": true
+        },
+        {
+          "codepoint": "U+0401",
+          "stockPresent": true,
+          "evalInkPixels": 27,
+          "stockInkPixels": 15,
+          "different": true
+        },
+        {
+          "codepoint": "U+0444",
+          "stockPresent": true,
+          "evalInkPixels": 44,
+          "stockInkPixels": 17,
+          "different": true
+        },
+        {
+          "codepoint": "U+20BD",
+          "stockPresent": false,
+          "evalInkPixels": 28,
+          "stockInkPixels": 0,
+          "different": true
+        }
+      ],
+      "postRaster": {
+        "requiredNonempty": true,
+        "allOutlineGlyphsNonempty": true,
+        "verticalBoundariesClear": true,
+        "requiredProofRastersUnclipped": true
+      }
+    },
+    {
+      "id": "G4",
+      "fontPx": 12,
+      "fontPath": "assets/JetBrainsMono-Regular.ttf",
+      "fontSha256": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
+      "syntheticFamily": "PxpipeEvalJBM_a0bf60ef0f83c5ed4d7a75d4",
+      "unitsPerEm": 1000,
+      "cmapFormat": 12,
+      "primaryOnly": true,
+      "fallbackRegistered": false,
+      "cellW": 10,
+      "cellH": 19,
+      "ascent": 15,
+      "descent": 4,
+      "drawX": 1,
+      "glyphCount": 396,
+      "file": "atlases/atlas-gray-g4.mjs",
+      "moduleSha256": "995d5d4504ea625ad39d2ec1e412236aa4f8a4fad2ced2397d0be3fc1fac01ad",
+      "coverageBytes": 75240,
+      "geometryProbe": {
+        "characters": "ЁёЙйЩщЦцДдфур₽ABDHKMNOQ0123456789bdfhkltgjpqy{}[]()\\/|_@%×—!\"#$&'*+,-.:;<=>?CEFGIJLPRSTUVWXYZ^`aceimnorsuvwxz~¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿЂЃЄЅІЇЈЉЊЋЌЎЏАБВГЕЖЗИКЛМНОПРСТУФХЧШЪЫЬЭЮЯабвгежзиклмнопстхчшъыьэюяђѓєѕіїјљњћќўџҐґҒғҚқҢңҮүҰұҶҷҺһӘәӜӝӞӟӤӥӦӧӨөӴӵ‐–‖‘’‚‛“”„‟†‡•․…‰′″‴‹›‼‽‾‿⁄⁅⁆₫€₮₴₿ℂℍℓℕ№ℙℚℝ™ℤ℮⅀←↑→↓↔↕↖↗↘↙↝↞↠↢↣↥↦↧↩↪↭↾⇉⇐⇑⇒⇓⇔⇛⇞⇟⇥⇧⇨⇪",
+        "characterCount": 393,
+        "includesEveryExportedOutline": true,
+        "measuredMaxAdvancePx": 7.199999809265137,
+        "measuredMaxAscentPx": 14,
+        "measuredMaxAscentCharacter": "Å",
+        "measuredMaxDescentPx": 3,
+        "measuredMaxDescentCharacter": "¸",
+        "proofInkBoundsBeforeAdjustment": {
+          "minX": -1,
+          "maxX": 8,
+          "minY": 0,
+          "maxY": 16
+        }
+      },
+      "requiredRaster": [
+        {
+          "codepoint": "U+0021",
+          "inkPixels": 21,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0022",
+          "inkPixels": 16,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0023",
+          "inkPixels": 41,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0024",
+          "inkPixels": 58,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0025",
+          "inkPixels": 53,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0026",
+          "inkPixels": 52,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0027",
+          "inkPixels": 9,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0028",
+          "inkPixels": 30,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0029",
+          "inkPixels": 30,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+002A",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+002B",
+          "inkPixels": 17,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+002C",
+          "inkPixels": 10,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+002D",
+          "inkPixels": 5,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+002E",
+          "inkPixels": 7,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+002F",
+          "inkPixels": 29,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0030",
+          "inkPixels": 50,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0031",
+          "inkPixels": 31,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0032",
+          "inkPixels": 41,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0033",
+          "inkPixels": 40,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0034",
+          "inkPixels": 36,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0035",
+          "inkPixels": 41,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0036",
+          "inkPixels": 39,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0037",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0038",
+          "inkPixels": 49,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0039",
+          "inkPixels": 41,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+003A",
+          "inkPixels": 12,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+003B",
+          "inkPixels": 15,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+003C",
+          "inkPixels": 26,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+003D",
+          "inkPixels": 12,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+003E",
+          "inkPixels": 26,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+003F",
+          "inkPixels": 27,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0040",
+          "inkPixels": 59,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0041",
+          "inkPixels": 39,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0042",
+          "inkPixels": 47,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0043",
+          "inkPixels": 36,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0044",
+          "inkPixels": 44,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0045",
+          "inkPixels": 36,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0046",
+          "inkPixels": 32,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0047",
+          "inkPixels": 44,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0048",
+          "inkPixels": 40,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0049",
+          "inkPixels": 30,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+004A",
+          "inkPixels": 27,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+004B",
+          "inkPixels": 41,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+004C",
+          "inkPixels": 26,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+004D",
+          "inkPixels": 49,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+004E",
+          "inkPixels": 47,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+004F",
+          "inkPixels": 42,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0050",
+          "inkPixels": 36,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0051",
+          "inkPixels": 53,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0052",
+          "inkPixels": 44,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0053",
+          "inkPixels": 44,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0054",
+          "inkPixels": 28,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0055",
+          "inkPixels": 40,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0056",
+          "inkPixels": 37,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0057",
+          "inkPixels": 57,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0058",
+          "inkPixels": 40,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0059",
+          "inkPixels": 31,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+005A",
+          "inkPixels": 37,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+005B",
+          "inkPixels": 28,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+005C",
+          "inkPixels": 29,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+005D",
+          "inkPixels": 28,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+005E",
+          "inkPixels": 20,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+005F",
+          "inkPixels": 7,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0060",
+          "inkPixels": 5,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0061",
+          "inkPixels": 38,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0062",
+          "inkPixels": 38,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0063",
+          "inkPixels": 32,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0064",
+          "inkPixels": 42,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0065",
+          "inkPixels": 33,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0066",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0067",
+          "inkPixels": 47,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0068",
+          "inkPixels": 36,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0069",
+          "inkPixels": 31,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+006A",
+          "inkPixels": 35,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+006B",
+          "inkPixels": 37,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+006C",
+          "inkPixels": 28,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+006D",
+          "inkPixels": 43,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+006E",
+          "inkPixels": 30,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+006F",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0070",
+          "inkPixels": 37,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0071",
+          "inkPixels": 42,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0072",
+          "inkPixels": 23,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0073",
+          "inkPixels": 32,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0074",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0075",
+          "inkPixels": 31,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0076",
+          "inkPixels": 29,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0077",
+          "inkPixels": 42,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0078",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0079",
+          "inkPixels": 33,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+007A",
+          "inkPixels": 31,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+007B",
+          "inkPixels": 35,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+007C",
+          "inkPixels": 24,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+007D",
+          "inkPixels": 33,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+007E",
+          "inkPixels": 18,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+00AB",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+00BB",
+          "inkPixels": 33,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+00D7",
+          "inkPixels": 25,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0401",
+          "inkPixels": 46,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0410",
+          "inkPixels": 39,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0411",
+          "inkPixels": 40,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0412",
+          "inkPixels": 47,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0413",
+          "inkPixels": 26,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0414",
+          "inkPixels": 57,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0415",
+          "inkPixels": 36,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0416",
+          "inkPixels": 55,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0417",
+          "inkPixels": 45,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0418",
+          "inkPixels": 47,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0419",
+          "inkPixels": 55,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+041A",
+          "inkPixels": 41,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+041B",
+          "inkPixels": 49,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+041C",
+          "inkPixels": 49,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+041D",
+          "inkPixels": 40,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+041E",
+          "inkPixels": 42,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+041F",
+          "inkPixels": 47,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0420",
+          "inkPixels": 36,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0421",
+          "inkPixels": 36,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0422",
+          "inkPixels": 28,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0423",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0424",
+          "inkPixels": 53,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0425",
+          "inkPixels": 40,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0426",
+          "inkPixels": 42,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0427",
+          "inkPixels": 42,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0428",
+          "inkPixels": 55,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0429",
+          "inkPixels": 52,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+042A",
+          "inkPixels": 38,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+042B",
+          "inkPixels": 50,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+042C",
+          "inkPixels": 35,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+042D",
+          "inkPixels": 44,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+042E",
+          "inkPixels": 56,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+042F",
+          "inkPixels": 53,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0430",
+          "inkPixels": 38,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0431",
+          "inkPixels": 45,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0432",
+          "inkPixels": 35,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0433",
+          "inkPixels": 22,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0434",
+          "inkPixels": 41,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0435",
+          "inkPixels": 33,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0436",
+          "inkPixels": 42,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0437",
+          "inkPixels": 33,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0438",
+          "inkPixels": 37,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0439",
+          "inkPixels": 45,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+043A",
+          "inkPixels": 33,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+043B",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+043C",
+          "inkPixels": 40,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+043D",
+          "inkPixels": 32,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+043E",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+043F",
+          "inkPixels": 32,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0440",
+          "inkPixels": 37,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0441",
+          "inkPixels": 32,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0442",
+          "inkPixels": 24,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0443",
+          "inkPixels": 33,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0444",
+          "inkPixels": 52,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0445",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0446",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0447",
+          "inkPixels": 30,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0448",
+          "inkPixels": 43,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0449",
+          "inkPixels": 42,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+044A",
+          "inkPixels": 34,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+044B",
+          "inkPixels": 38,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+044C",
+          "inkPixels": 30,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+044D",
+          "inkPixels": 37,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+044E",
+          "inkPixels": 44,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+044F",
+          "inkPixels": 37,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+0451",
+          "inkPixels": 41,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+2014",
+          "inkPixels": 8,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+20BD",
+          "inkPixels": 39,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        },
+        {
+          "codepoint": "U+2116",
+          "inkPixels": 51,
+          "expectedAdvancePx": 7.2,
+          "measuredAdvancePx": 7.199999809265137
+        }
+      ],
+      "criticalPairs": [
+        {
+          "pair": [
+            "U+0401",
+            "U+0415"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0451",
+            "U+0435"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0419",
+            "U+0418"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0429",
+            "U+0428"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+20BD",
+            "U+0420"
+          ],
+          "different": true
+        }
+      ],
+      "stockComparisons": [
+        {
+          "codepoint": "U+0416",
+          "stockPresent": true,
+          "evalInkPixels": 55,
+          "stockInkPixels": 14,
+          "different": true
+        },
+        {
+          "codepoint": "U+0429",
+          "stockPresent": true,
+          "evalInkPixels": 52,
+          "stockInkPixels": 17,
+          "different": true
+        },
+        {
+          "codepoint": "U+0401",
+          "stockPresent": true,
+          "evalInkPixels": 46,
+          "stockInkPixels": 15,
+          "different": true
+        },
+        {
+          "codepoint": "U+0444",
+          "stockPresent": true,
+          "evalInkPixels": 52,
+          "stockInkPixels": 17,
+          "different": true
+        },
+        {
+          "codepoint": "U+20BD",
+          "stockPresent": false,
+          "evalInkPixels": 39,
+          "stockInkPixels": 0,
+          "different": true
+        }
+      ],
+      "postRaster": {
+        "requiredNonempty": true,
+        "allOutlineGlyphsNonempty": true,
+        "verticalBoundariesClear": true,
+        "requiredProofRastersUnclipped": true
+      }
+    },
+    {
+      "id": "G5",
+      "fontPx": 14,
+      "fontPath": "assets/JetBrainsMono-Regular.ttf",
+      "fontSha256": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
+      "syntheticFamily": "PxpipeEvalJBM_a0bf60ef0f83c5ed4d7a75d4",
+      "unitsPerEm": 1000,
+      "cmapFormat": 12,
+      "primaryOnly": true,
+      "fallbackRegistered": false,
+      "cellW": 12,
+      "cellH": 20,
+      "ascent": 15,
+      "descent": 5,
+      "drawX": 2,
+      "glyphCount": 396,
+      "file": "atlases/atlas-gray-g5.mjs",
+      "moduleSha256": "ed18bf2c574e5c40ff90cfc75b708832450a18b9f93858bb8237c2d5e69a5858",
+      "coverageBytes": 95040,
+      "geometryProbe": {
+        "characters": "ЁёЙйЩщЦцДдфур₽ABDHKMNOQ0123456789bdfhkltgjpqy{}[]()\\/|_@%×—!\"#$&'*+,-.:;<=>?CEFGIJLPRSTUVWXYZ^`aceimnorsuvwxz~¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿЂЃЄЅІЇЈЉЊЋЌЎЏАБВГЕЖЗИКЛМНОПРСТУФХЧШЪЫЬЭЮЯабвгежзиклмнопстхчшъыьэюяђѓєѕіїјљњћќўџҐґҒғҚқҢңҮүҰұҶҷҺһӘәӜӝӞӟӤӥӦӧӨөӴӵ‐–‖‘’‚‛“”„‟†‡•․…‰′″‴‹›‼‽‾‿⁄⁅⁆₫€₮₴₿ℂℍℓℕ№ℙℚℝ™ℤ℮⅀←↑→↓↔↕↖↗↘↙↝↞↠↢↣↥↦↧↩↪↭↾⇉⇐⇑⇒⇓⇔⇛⇞⇟⇥⇧⇨⇪",
+        "characterCount": 393,
+        "includesEveryExportedOutline": true,
+        "measuredMaxAdvancePx": 8.399999618530273,
+        "measuredMaxAscentPx": 14,
+        "measuredMaxAscentCharacter": "Ё",
+        "measuredMaxDescentPx": 4,
+        "measuredMaxDescentCharacter": "§",
+        "proofInkBoundsBeforeAdjustment": {
+          "minX": -2,
+          "maxX": 9,
+          "minY": 0,
+          "maxY": 17
+        }
+      },
+      "requiredRaster": [
+        {
+          "codepoint": "U+0021",
+          "inkPixels": 22,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0022",
+          "inkPixels": 21,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0023",
+          "inkPixels": 50,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0024",
+          "inkPixels": 71,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0025",
+          "inkPixels": 65,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0026",
+          "inkPixels": 64,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0027",
+          "inkPixels": 10,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0028",
+          "inkPixels": 38,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0029",
+          "inkPixels": 39,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+002A",
+          "inkPixels": 37,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+002B",
+          "inkPixels": 26,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+002C",
+          "inkPixels": 13,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+002D",
+          "inkPixels": 12,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+002E",
+          "inkPixels": 8,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+002F",
+          "inkPixels": 37,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0030",
+          "inkPixels": 57,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0031",
+          "inkPixels": 38,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0032",
+          "inkPixels": 46,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0033",
+          "inkPixels": 48,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0034",
+          "inkPixels": 41,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0035",
+          "inkPixels": 51,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0036",
+          "inkPixels": 50,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0037",
+          "inkPixels": 38,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0038",
+          "inkPixels": 62,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0039",
+          "inkPixels": 49,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+003A",
+          "inkPixels": 16,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+003B",
+          "inkPixels": 21,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+003C",
+          "inkPixels": 32,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+003D",
+          "inkPixels": 28,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+003E",
+          "inkPixels": 34,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+003F",
+          "inkPixels": 34,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0040",
+          "inkPixels": 79,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0041",
+          "inkPixels": 49,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0042",
+          "inkPixels": 60,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0043",
+          "inkPixels": 44,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0044",
+          "inkPixels": 54,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0045",
+          "inkPixels": 48,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0046",
+          "inkPixels": 38,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0047",
+          "inkPixels": 57,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0048",
+          "inkPixels": 54,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0049",
+          "inkPixels": 36,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+004A",
+          "inkPixels": 34,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+004B",
+          "inkPixels": 49,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+004C",
+          "inkPixels": 38,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+004D",
+          "inkPixels": 56,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+004E",
+          "inkPixels": 62,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+004F",
+          "inkPixels": 54,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0050",
+          "inkPixels": 44,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0051",
+          "inkPixels": 60,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0052",
+          "inkPixels": 53,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0053",
+          "inkPixels": 52,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0054",
+          "inkPixels": 32,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0055",
+          "inkPixels": 52,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0056",
+          "inkPixels": 45,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0057",
+          "inkPixels": 70,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0058",
+          "inkPixels": 51,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0059",
+          "inkPixels": 35,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+005A",
+          "inkPixels": 45,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+005B",
+          "inkPixels": 50,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+005C",
+          "inkPixels": 35,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+005D",
+          "inkPixels": 36,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+005E",
+          "inkPixels": 24,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+005F",
+          "inkPixels": 16,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0060",
+          "inkPixels": 6,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0061",
+          "inkPixels": 50,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0062",
+          "inkPixels": 50,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0063",
+          "inkPixels": 40,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0064",
+          "inkPixels": 54,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0065",
+          "inkPixels": 45,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0066",
+          "inkPixels": 38,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0067",
+          "inkPixels": 63,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0068",
+          "inkPixels": 46,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0069",
+          "inkPixels": 42,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+006A",
+          "inkPixels": 49,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+006B",
+          "inkPixels": 44,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+006C",
+          "inkPixels": 32,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+006D",
+          "inkPixels": 57,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+006E",
+          "inkPixels": 42,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+006F",
+          "inkPixels": 46,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0070",
+          "inkPixels": 52,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0071",
+          "inkPixels": 57,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0072",
+          "inkPixels": 29,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0073",
+          "inkPixels": 47,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0074",
+          "inkPixels": 45,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0075",
+          "inkPixels": 41,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0076",
+          "inkPixels": 35,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0077",
+          "inkPixels": 53,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0078",
+          "inkPixels": 41,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0079",
+          "inkPixels": 43,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+007A",
+          "inkPixels": 38,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+007B",
+          "inkPixels": 48,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+007C",
+          "inkPixels": 28,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+007D",
+          "inkPixels": 46,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+007E",
+          "inkPixels": 25,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+00AB",
+          "inkPixels": 44,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+00BB",
+          "inkPixels": 42,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+00D7",
+          "inkPixels": 30,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0401",
+          "inkPixels": 58,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0410",
+          "inkPixels": 49,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0411",
+          "inkPixels": 52,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0412",
+          "inkPixels": 60,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0413",
+          "inkPixels": 38,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0414",
+          "inkPixels": 73,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0415",
+          "inkPixels": 48,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0416",
+          "inkPixels": 66,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0417",
+          "inkPixels": 56,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0418",
+          "inkPixels": 62,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0419",
+          "inkPixels": 75,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+041A",
+          "inkPixels": 49,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+041B",
+          "inkPixels": 59,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+041C",
+          "inkPixels": 56,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+041D",
+          "inkPixels": 54,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+041E",
+          "inkPixels": 54,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+041F",
+          "inkPixels": 54,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0420",
+          "inkPixels": 44,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0421",
+          "inkPixels": 44,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0422",
+          "inkPixels": 32,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0423",
+          "inkPixels": 40,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0424",
+          "inkPixels": 70,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0425",
+          "inkPixels": 51,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0426",
+          "inkPixels": 50,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0427",
+          "inkPixels": 48,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0428",
+          "inkPixels": 72,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0429",
+          "inkPixels": 70,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+042A",
+          "inkPixels": 52,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+042B",
+          "inkPixels": 64,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+042C",
+          "inkPixels": 42,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+042D",
+          "inkPixels": 52,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+042E",
+          "inkPixels": 65,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+042F",
+          "inkPixels": 63,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0430",
+          "inkPixels": 50,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0431",
+          "inkPixels": 59,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0432",
+          "inkPixels": 48,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0433",
+          "inkPixels": 32,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0434",
+          "inkPixels": 52,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0435",
+          "inkPixels": 45,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0436",
+          "inkPixels": 55,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0437",
+          "inkPixels": 45,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0438",
+          "inkPixels": 50,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0439",
+          "inkPixels": 61,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+043A",
+          "inkPixels": 41,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+043B",
+          "inkPixels": 48,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+043C",
+          "inkPixels": 45,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+043D",
+          "inkPixels": 44,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+043E",
+          "inkPixels": 46,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+043F",
+          "inkPixels": 44,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0440",
+          "inkPixels": 52,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0441",
+          "inkPixels": 40,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0442",
+          "inkPixels": 28,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0443",
+          "inkPixels": 43,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0444",
+          "inkPixels": 62,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0445",
+          "inkPixels": 41,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0446",
+          "inkPixels": 42,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0447",
+          "inkPixels": 32,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0448",
+          "inkPixels": 58,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0449",
+          "inkPixels": 58,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+044A",
+          "inkPixels": 38,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+044B",
+          "inkPixels": 52,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+044C",
+          "inkPixels": 38,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+044D",
+          "inkPixels": 44,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+044E",
+          "inkPixels": 53,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+044F",
+          "inkPixels": 50,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+0451",
+          "inkPixels": 57,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+2014",
+          "inkPixels": 18,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+20BD",
+          "inkPixels": 54,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        },
+        {
+          "codepoint": "U+2116",
+          "inkPixels": 72,
+          "expectedAdvancePx": 8.4,
+          "measuredAdvancePx": 8.399999618530273
+        }
+      ],
+      "criticalPairs": [
+        {
+          "pair": [
+            "U+0401",
+            "U+0415"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0451",
+            "U+0435"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0419",
+            "U+0418"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+0429",
+            "U+0428"
+          ],
+          "different": true
+        },
+        {
+          "pair": [
+            "U+20BD",
+            "U+0420"
+          ],
+          "different": true
+        }
+      ],
+      "stockComparisons": [
+        {
+          "codepoint": "U+0416",
+          "stockPresent": true,
+          "evalInkPixels": 66,
+          "stockInkPixels": 14,
+          "different": true
+        },
+        {
+          "codepoint": "U+0429",
+          "stockPresent": true,
+          "evalInkPixels": 70,
+          "stockInkPixels": 17,
+          "different": true
+        },
+        {
+          "codepoint": "U+0401",
+          "stockPresent": true,
+          "evalInkPixels": 58,
+          "stockInkPixels": 15,
+          "different": true
+        },
+        {
+          "codepoint": "U+0444",
+          "stockPresent": true,
+          "evalInkPixels": 62,
+          "stockInkPixels": 17,
+          "different": true
+        },
+        {
+          "codepoint": "U+20BD",
+          "stockPresent": false,
+          "evalInkPixels": 54,
+          "stockInkPixels": 0,
+          "different": true
+        }
+      ],
+      "postRaster": {
+        "requiredNonempty": true,
+        "allOutlineGlyphsNonempty": true,
+        "verticalBoundariesClear": true,
+        "requiredProofRastersUnclipped": true
+      }
+    }
+  ]
+}

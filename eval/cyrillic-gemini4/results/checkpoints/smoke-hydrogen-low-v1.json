@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "run": "smoke-hydrogen-low-v1",
+  "command": "smoke",
+  "options": {
+    "command": "smoke"
+  },
+  "fixture_manifest_sha256": "aad895e096a6a5eb01f62c40e5d5793fa191946c8dcc807f728443e09949459b",
+  "status": "failed",
+  "partial": false,
+  "started_at": "2026-12-04T18:02:31.240Z",
+  "updated_at": "2026-12-04T18:02:32.192Z",
+  "planned_calls": 3,
+  "completed_jobs": 0,
+  "resumed_jobs": 0,
+  "failures": [
+    {
+      "item": "SMOKE-TEXT",
+      "code": "truncated",
+      "message": "[openrouter] truncated completion finish_reason=length; technical/transport error, not OCR"
+    }
+  ],
+  "key_usage_baseline": {
+    "usage": 0,
+    "usage_daily": 0,
+    "usage_weekly": 0,
+    "usage_monthly": 0,
+    "limit": 50,
+    "limit_remaining": 50
+  },
+  "key_usage_checkpoint": {
+    "usage": 0,
+    "usage_daily": 0,
+    "usage_weekly": 0,
+    "usage_monthly": 0,
+    "limit": 50,
+    "limit_remaining": 50
+  },
+  "budget": {
+    "hard_max_usd": 12,
+    "soft_stop_usd": 11.8,
+    "confirmed": 0.00029025,
+    "ambiguous": 0,
+    "estimated": 0,
+    "total": 0.00029025,
+    "reserved_usd": 0,
+    "projected_usd": 0.00029025,
+    "by_envelope": {
+      "smoke_pilot": {
+        "limit_usd": 0.3,
+        "confirmed": 0.00029025,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.00029025,
+        "reserved_usd": 0
+      },
+      "phase1": {
+        "limit_usd": 2.5,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      },
+      "phase2_hydrogen": {
+        "limit_usd": 5.5,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      },
+      "cache": {
+        "limit_usd": 1,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      },
+      "neon": {
+        "limit_usd": 1.5,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      }
+    }
+  },
+  "requests": [
+    {
+      "request_sha256": "411f2a285cf9328644b0c0fd11df8f37b3843f882bce240c21004889a66ff9e9",
+      "suite": "text",
+      "item": "SMOKE-TEXT",
+      "geometry": "T0",
+      "arm": "Text",
+      "layout": null,
+      "status": "error",
+      "attempt": 1
+    }
+  ]
+}

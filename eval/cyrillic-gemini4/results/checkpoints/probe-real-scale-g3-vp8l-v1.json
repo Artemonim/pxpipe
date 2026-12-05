@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "run": "probe-real-scale-g3-vp8l-v1",
+  "command": "probe",
+  "options": {
+    "command": "probe",
+    "geometry": "G3",
+    "codec": "webplossless",
+    "source": "real-scale"
+  },
+  "fixture_manifest_sha256": "3f4689161a31e966cdb495cc05b5976892cea4112d0d50b88bec1986a9f3d39b",
+  "status": "completed",
+  "partial": false,
+  "scope_limited": false,
+  "scope_metadata": null,
+  "protocols": [
+    "real-scale-v1"
+  ],
+  "started_at": "2026-12-05T02:39:57.507Z",
+  "updated_at": "2026-12-05T02:40:15.011Z",
+  "planned_calls": 3,
+  "completed_jobs": 3,
+  "resumed_jobs": 0,
+  "failures": [],
+  "key_usage_baseline": {
+    "usage": 16.884755094,
+    "usage_daily": 11.239181169,
+    "usage_weekly": 16.884755094,
+    "usage_monthly": 16.884755094,
+    "limit": 50,
+    "limit_remaining": 38.760818831
+  },
+  "key_usage_checkpoint": {
+    "usage": 16.884755094,
+    "usage_daily": 11.239181169,
+    "usage_weekly": 16.884755094,
+    "usage_monthly": 16.884755094,
+    "limit": 50,
+    "limit_remaining": 38.760818831
+  },
+  "budget": {
+    "hard_max_usd": 25,
+    "soft_stop_usd": 24.8,
+    "confirmed": 16.9673856,
+    "ambiguous": 0.00801,
+    "estimated": 0,
+    "total": 16.9753956,
+    "reserved_usd": 0,
+    "projected_usd": 16.9753956,
+    "by_envelope": {
+      "smoke_pilot": {
+        "limit_usd": 0.3,
+        "confirmed": 0.104853,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.104853,
+        "reserved_usd": 0
+      },
+      "phase1": {
+        "limit_usd": 9,
+        "confirmed": 7.365053175,
+        "ambiguous": 0.00801,
+        "estimated": 0,
+        "total": 7.373063175,
+        "reserved_usd": 0
+      },
+      "phase2_hydrogen": {
+        "limit_usd": 12,
+        "confirmed": 9.2291568,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 9.2291568,
+        "reserved_usd": 0
+      },
+      "cache": {
+        "limit_usd": 1,
+        "confirmed": 0.268322625,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.268322625,
+        "reserved_usd": 0
+      },
+      "neon": {
+        "limit_usd": 2.5,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      }
+    }
+  },
+  "whole_plan": {
+    "pending_identities": 3,
+    "budget": {
+      "calls": 3,
+      "pages": 50,
+      "estimated_max_usd": 0.12657225,
+      "new_calls": 3,
+      "new_pages": 50,
+      "new_estimated_max_usd": 0.12657225,
+      "durable_global_spend_usd": {
+        "confirmed": 16.8847551,
+        "ambiguous": 0.00801,
+        "estimated": 0,
+        "total": 16.8927651
+      },
+      "durable_envelope_spend_usd": {
+        "confirmed": 0.0222225,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.0222225
+      },
+      "reserved_usd": 0,
+      "envelope_reserved_usd": 0,
+      "remaining_envelope_usd": 0.2777775,
+      "remaining_global_usd": 7.9072349,
+      "projected_envelope_usd": 0.14879475,
+      "projected_global_usd": 17.01933735,
+      "envelope": "smoke_pilot",
+      "envelope_usd": 0.3,
+      "envelope_exceeded": false,
+      "soft_stop_exceeded": false,
+      "hard_max_exceeded": false
+    }
+  },
+  "requests": [
+    {
+      "request_sha256": "631f004414f75979a2ae6b49c9951a56a21af0e962443aaad636ab10e007c674",
+      "request_identity": "dde3e5a62a301dd885634f9cd21f7402f189519861624b248e87aa1a929f0269",
+      "suite": "probe-question",
+      "item": "PROBE-REAL_SCALE-G3-webplossless-Q",
+      "geometry": "T0",
+      "comparison_geometry": "T0",
+      "arm": "Text",
+      "api": "chat",
+      "codec": "png",
+      "protocol": "real-scale-v1",
+      "role_qualification": "user-role token calibration; not S1/system quality",
+      "probe_source": "real-scale",
+      "layout": null,
+      "source_role": "user",
+      "layout_provenance": null,
+      "status": "success",
+      "attempt": 1,
+      "retry_truncated": false,
+      "previous_max_tokens": null
+    },
+    {
+      "request_sha256": "633f025f8bfbf834415f9d1ff5907cbf7bfb83de63fe03f0dd0a4975538b0e32",
+      "request_identity": "77c797ce67427741a4a948c27aa17c4f4e8896b44ec057b38a40b8076a3245f0",
+      "suite": "probe-image",
+      "item": "PROBE-REAL_SCALE-G3-webplossless-I",
+      "geometry": "G3",
+      "comparison_geometry": "G3",
+      "arm": "Image WebP lossless",
+      "api": "chat",
+      "codec": "webplossless",
+      "protocol": "real-scale-v1",
+      "role_qualification": "user-role token calibration; not S1/system quality",
+      "probe_source": "real-scale",
+      "layout": null,
+      "source_role": "user",
+      "layout_provenance": null,
+      "status": "success",
+      "attempt": 1,
+      "retry_truncated": false,
+      "previous_max_tokens": null
+    },
+    {
+      "request_sha256": "352fb29afd1282251f38d3183f39f600e3cdd37fd16c25f9368dd4a23284d8db",
+      "request_identity": "b63cfd3f5f923401ecbd1e50d56a8208c4a640d41f85fd57bb110feb1ab3fba2",
+      "suite": "probe-text",
+      "item": "PROBE-REAL_SCALE-G3-webplossless-T",
+      "geometry": "T0",
+      "comparison_geometry": "T0",
+      "arm": "Text",
+      "api": "chat",
+      "codec": "png",
+      "protocol": "real-scale-v1",
+      "role_qualification": "user-role token calibration; not S1/system quality",
+      "probe_source": "real-scale",
+      "layout": null,
+      "source_role": "user",
+      "layout_provenance": null,
+      "status": "success",
+      "attempt": 1,
+      "retry_truncated": false,
+      "previous_max_tokens": null
+    }
+  ]
+}

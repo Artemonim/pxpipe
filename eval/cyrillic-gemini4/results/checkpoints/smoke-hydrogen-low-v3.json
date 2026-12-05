@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "run": "smoke-hydrogen-low-v3",
+  "command": "smoke",
+  "options": {
+    "command": "smoke"
+  },
+  "fixture_manifest_sha256": "aad895e096a6a5eb01f62c40e5d5793fa191946c8dcc807f728443e09949459b",
+  "status": "failed",
+  "partial": false,
+  "started_at": "2026-12-04T18:32:13.040Z",
+  "updated_at": "2026-12-04T18:32:16.096Z",
+  "planned_calls": 3,
+  "completed_jobs": 0,
+  "resumed_jobs": 2,
+  "failures": [
+    {
+      "item": "SMOKE-SYSTEM-IMAGE",
+      "code": "image_dropped",
+      "message": "[openrouter] image_dropped: prompt_tokens=70 below 1000 for 1 fixed pages; technical/transport error, not OCR"
+    }
+  ],
+  "key_usage_baseline": {
+    "usage": 0.003612,
+    "usage_daily": 0.003612,
+    "usage_weekly": 0.003612,
+    "usage_monthly": 0.003612,
+    "limit": 50,
+    "limit_remaining": 49.996388
+  },
+  "key_usage_checkpoint": {
+    "usage": 0.003612,
+    "usage_daily": 0.003612,
+    "usage_weekly": 0.003612,
+    "usage_monthly": 0.003612,
+    "limit": 50,
+    "limit_remaining": 49.996388
+  },
+  "budget": {
+    "hard_max_usd": 12,
+    "soft_stop_usd": 11.8,
+    "confirmed": 0.00508575,
+    "ambiguous": 0,
+    "estimated": 0,
+    "total": 0.00508575,
+    "reserved_usd": 0,
+    "projected_usd": 0.00508575,
+    "by_envelope": {
+      "smoke_pilot": {
+        "limit_usd": 0.3,
+        "confirmed": 0.00508575,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.00508575,
+        "reserved_usd": 0
+      },
+      "phase1": {
+        "limit_usd": 2.5,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      },
+      "phase2_hydrogen": {
+        "limit_usd": 5.5,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      },
+      "cache": {
+        "limit_usd": 1,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      },
+      "neon": {
+        "limit_usd": 1.5,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      }
+    }
+  },
+  "requests": [
+    {
+      "request_sha256": "889b3dbae8af3770de1c4541d2927e9fb4cb1616d3473abdf3b9cc9ffaeca70e",
+      "suite": "system-image",
+      "item": "SMOKE-SYSTEM-IMAGE",
+      "geometry": "G3",
+      "arm": "Image",
+      "api": "responses",
+      "layout": null,
+      "status": "error",
+      "attempt": 1
+    }
+  ]
+}

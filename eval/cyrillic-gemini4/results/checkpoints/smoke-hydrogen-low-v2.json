@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "run": "smoke-hydrogen-low-v2",
+  "command": "smoke",
+  "options": {
+    "command": "smoke"
+  },
+  "fixture_manifest_sha256": "aad895e096a6a5eb01f62c40e5d5793fa191946c8dcc807f728443e09949459b",
+  "status": "failed",
+  "partial": false,
+  "started_at": "2026-12-04T18:09:46.740Z",
+  "updated_at": "2026-12-04T18:09:53.914Z",
+  "planned_calls": 3,
+  "completed_jobs": 3,
+  "resumed_jobs": 0,
+  "failures": [
+    {
+      "item": "SMOKE-SYSTEM-IMAGE",
+      "code": "smoke_verification_failed",
+      "message": "[run] smoke_exact_or_transport_verification_failed for SMOKE-SYSTEM-IMAGE; see durable ledger"
+    }
+  ],
+  "key_usage_baseline": {
+    "usage": 0.00029025,
+    "usage_daily": 0.00029025,
+    "usage_weekly": 0.00029025,
+    "usage_monthly": 0.00029025,
+    "limit": 50,
+    "limit_remaining": 49.99970975
+  },
+  "key_usage_checkpoint": {
+    "usage": 0.00029025,
+    "usage_daily": 0.00029025,
+    "usage_weekly": 0.00029025,
+    "usage_monthly": 0.00029025,
+    "limit": 50,
+    "limit_remaining": 49.99970975
+  },
+  "budget": {
+    "hard_max_usd": 12,
+    "soft_stop_usd": 11.8,
+    "confirmed": 0.003612,
+    "ambiguous": 0,
+    "estimated": 0,
+    "total": 0.003612,
+    "reserved_usd": 0,
+    "projected_usd": 0.003612,
+    "by_envelope": {
+      "smoke_pilot": {
+        "limit_usd": 0.3,
+        "confirmed": 0.003612,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.003612,
+        "reserved_usd": 0
+      },
+      "phase1": {
+        "limit_usd": 2.5,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      },
+      "phase2_hydrogen": {
+        "limit_usd": 5.5,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      },
+      "cache": {
+        "limit_usd": 1,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      },
+      "neon": {
+        "limit_usd": 1.5,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0,
+        "reserved_usd": 0
+      }
+    }
+  },
+  "requests": [
+    {
+      "request_sha256": "c4aa471910f89bf631c5592b35a39151a5f9c52636b099f1c14c3c417e978081",
+      "suite": "text",
+      "item": "SMOKE-TEXT",
+      "geometry": "T0",
+      "arm": "Text",
+      "layout": null,
+      "status": "success",
+      "attempt": 1
+    },
+    {
+      "request_sha256": "e0309eaaaed5efc055e896194b7f3ae4abddb8b526edff57dbb9cb7fc59b5f5d",
+      "suite": "user-image",
+      "item": "SMOKE-USER-IMAGE",
+      "geometry": "G3",
+      "arm": "Image",
+      "layout": null,
+      "status": "success",
+      "attempt": 1
+    },
+    {
+      "request_sha256": "f2c4af2f2a3f81c145374df592055adfdf5dbd7282b2f488d373638d49a4e504",
+      "suite": "system-image",
+      "item": "SMOKE-SYSTEM-IMAGE",
+      "geometry": "G3",
+      "arm": "Image",
+      "layout": null,
+      "status": "success",
+      "attempt": 1
+    }
+  ]
+}

@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "run": "probe-g4-hydrogen-low-png-v1",
+  "command": "probe",
+  "options": {
+    "command": "probe",
+    "geometry": "G4",
+    "codec": "png"
+  },
+  "fixture_manifest_sha256": "3f4689161a31e966cdb495cc05b5976892cea4112d0d50b88bec1986a9f3d39b",
+  "status": "completed",
+  "partial": false,
+  "scope_limited": false,
+  "scope_metadata": null,
+  "protocols": [
+    "1A-v1"
+  ],
+  "started_at": "2026-12-05T02:52:56.597Z",
+  "updated_at": "2026-12-05T02:53:03.346Z",
+  "planned_calls": 3,
+  "completed_jobs": 3,
+  "resumed_jobs": 0,
+  "failures": [],
+  "key_usage_baseline": {
+    "usage": 17.781824094,
+    "usage_daily": 12.136250169,
+    "usage_weekly": 17.781824094,
+    "usage_monthly": 17.781824094,
+    "limit": 50,
+    "limit_remaining": 37.863749831
+  },
+  "key_usage_checkpoint": {
+    "usage": 17.781824094,
+    "usage_daily": 12.136250169,
+    "usage_weekly": 17.781824094,
+    "usage_monthly": 17.781824094,
+    "limit": 50,
+    "limit_remaining": 37.863749831
+  },
+  "budget": {
+    "hard_max_usd": 25,
+    "soft_stop_usd": 24.8,
+    "confirmed": 18.082458525,
+    "ambiguous": 0.00801,
+    "estimated": 0,
+    "total": 18.090468525,
+    "reserved_usd": 0,
+    "projected_usd": 18.090468525,
+    "by_envelope": {
+      "smoke_pilot": {
+        "limit_usd": 0.3,
+        "confirmed": 0.142772925,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.142772925,
+        "reserved_usd": 0
+      },
+      "phase1": {
+        "limit_usd": 9,
+        "confirmed": 7.365053175,
+        "ambiguous": 0.00801,
+        "estimated": 0,
+        "total": 7.373063175,
+        "reserved_usd": 0
+      },
+      "phase2_hydrogen": {
+        "limit_usd": 12,
+        "confirmed": 9.2291568,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 9.2291568,
+        "reserved_usd": 0
+      },
+      "cache": {
+        "limit_usd": 1,
+        "confirmed": 0.268322625,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.268322625,
+        "reserved_usd": 0
+      },
+      "neon": {
+        "limit_usd": 2.5,
+        "confirmed": 1.077153,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 1.077153,
+        "reserved_usd": 0
+      }
+    }
+  },
+  "whole_plan": {
+    "pending_identities": 3,
+    "budget": {
+      "calls": 3,
+      "pages": 7,
+      "estimated_max_usd": 0.029352,
+      "new_calls": 3,
+      "new_pages": 7,
+      "new_estimated_max_usd": 0.029352,
+      "durable_global_spend_usd": {
+        "confirmed": 18.07315455,
+        "ambiguous": 0.00801,
+        "estimated": 0,
+        "total": 18.08116455
+      },
+      "durable_envelope_spend_usd": {
+        "confirmed": 0.13346895,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.13346895
+      },
+      "reserved_usd": 0,
+      "envelope_reserved_usd": 0,
+      "remaining_envelope_usd": 0.16653105,
+      "remaining_global_usd": 6.71883545,
+      "projected_envelope_usd": 0.16282095,
+      "projected_global_usd": 18.11051655,
+      "envelope": "smoke_pilot",
+      "envelope_usd": 0.3,
+      "envelope_exceeded": false,
+      "soft_stop_exceeded": false,
+      "hard_max_exceeded": false
+    }
+  },
+  "requests": [
+    {
+      "request_sha256": "04a5027702ae5ad6e5c242f41211c16ae618893780c67434214556e753638c17",
+      "request_identity": "c4a9070a943402667afc31c408fa8a54698fd7a5a44a885252fac4faf737ba95",
+      "suite": "probe-question",
+      "item": "PROBE-G4-Q",
+      "geometry": "T0",
+      "comparison_geometry": "T0",
+      "arm": "Text",
+      "api": "chat",
+      "codec": "png",
+      "protocol": "1A-v1",
+      "role_qualification": null,
+      "probe_source": "suite-1a",
+      "layout": null,
+      "source_role": "user",
+      "layout_provenance": null,
+      "status": "success",
+      "attempt": 1,
+      "retry_truncated": false,
+      "previous_max_tokens": null
+    },
+    {
+      "request_sha256": "48d70dba38a4bdb697891197b385aa3537f82bf7dedb98526b34fa1ec6c85650",
+      "request_identity": "bae14af37a1d9b4194af795e0e97eff798a095b9b626fdf6578ee1ed3bd35805",
+      "suite": "probe-image",
+      "item": "PROBE-G4-I",
+      "geometry": "G4",
+      "comparison_geometry": "G4",
+      "arm": "Image",
+      "api": "chat",
+      "codec": "png",
+      "protocol": "1A-v1",
+      "role_qualification": null,
+      "probe_source": "suite-1a",
+      "layout": null,
+      "source_role": "user",
+      "layout_provenance": null,
+      "status": "success",
+      "attempt": 1,
+      "retry_truncated": false,
+      "previous_max_tokens": null
+    },
+    {
+      "request_sha256": "f88a4607f1b4ff16f705c00bd00979d228ee3282c93939f6ccf5053386a4a9b5",
+      "request_identity": "251e9bffad47fceace438114bf90132a01e56700599dc69f6905ec25d370c288",
+      "suite": "probe-text",
+      "item": "PROBE-G4-T",
+      "geometry": "T0",
+      "comparison_geometry": "T0",
+      "arm": "Text",
+      "api": "chat",
+      "codec": "png",
+      "protocol": "1A-v1",
+      "role_qualification": null,
+      "probe_source": "suite-1a",
+      "layout": null,
+      "source_role": "user",
+      "layout_provenance": null,
+      "status": "success",
+      "attempt": 1,
+      "retry_truncated": false,
+      "previous_max_tokens": null
+    }
+  ]
+}

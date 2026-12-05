@@ -1,0 +1,1017 @@
+{
+  "source": "https://openrouter.ai",
+  "public_unauthenticated": true,
+  "fetched_at": "2026-12-04T18:11:05.268Z",
+  "models": [
+    {
+      "model": "google/gemini-4-hydrogen",
+      "model_data": {
+        "id": "google/gemini-4-hydrogen",
+        "canonical_slug": "google/gemini-4-hydrogen-20261112",
+        "hugging_face_id": null,
+        "is_open_weight": false,
+        "name": "Google: Gemini 4 Hydrogen",
+        "created": 1794506460,
+        "description": "Gemini 4 Hydrogen is the high-efficiency workhorse model of the Gemini 4 family from Google, built for high-throughput agentic workflows, coding and multi-model routing at lower cost and latency than...",
+        "context_length": 1048576,
+        "architecture": {
+          "modality": "text+image+file+audio+video->text",
+          "input_modalities": [
+            "audio",
+            "file",
+            "image",
+            "text",
+            "video"
+          ],
+          "output_modalities": [
+            "text"
+          ],
+          "tokenizer": "Gemini",
+          "instruct_type": null
+        },
+        "pricing": {
+          "prompt": "0.0000015",
+          "completion": "0.0000075",
+          "image": "0.0000015",
+          "audio": "0.0000015",
+          "input_audio_cache": "0.000000075",
+          "web_search": "0.014",
+          "internal_reasoning": "0.0000075",
+          "input_cache_read": "0.000000075",
+          "input_cache_write": "0.0000000833333333333333"
+        },
+        "top_provider": {
+          "context_length": 1048576,
+          "max_completion_tokens": 943718,
+          "is_moderated": false
+        },
+        "per_request_limits": null,
+        "supported_parameters": [
+          "include_reasoning",
+          "max_tokens",
+          "reasoning",
+          "reasoning_effort",
+          "response_format",
+          "seed",
+          "stop",
+          "structured_outputs",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_p"
+        ],
+        "default_parameters": {
+          "temperature": null,
+          "top_p": null,
+          "top_k": null,
+          "frequency_penalty": null,
+          "presence_penalty": null,
+          "repetition_penalty": null
+        },
+        "supported_voices": null,
+        "knowledge_cutoff": null,
+        "expiration_date": null,
+        "links": {
+          "details": "/api/v1/models/google/gemini-4-hydrogen-20261112/endpoints"
+        },
+        "endpoints": [
+          "/api/v1/chat/completions",
+          "/api/v1/completions",
+          "/api/v1/messages",
+          "/api/v1/responses"
+        ],
+        "benchmarks": {
+          "design_arena": [
+            {
+              "arena": "agents",
+              "category": "codetovideo",
+              "elo": 1292,
+              "win_rate": 64.9,
+              "rank": 5
+            },
+            {
+              "arena": "agents",
+              "category": "mobileapps",
+              "elo": 1284,
+              "win_rate": 59.2,
+              "rank": 5
+            },
+            {
+              "arena": "agents",
+              "category": "pdf",
+              "elo": 1250,
+              "win_rate": 57.2,
+              "rank": 11
+            },
+            {
+              "arena": "agents",
+              "category": "spreadsheet",
+              "elo": 1172,
+              "win_rate": 50,
+              "rank": 17
+            },
+            {
+              "arena": "models",
+              "category": "3d",
+              "elo": 1400,
+              "win_rate": 66.5,
+              "rank": 9
+            },
+            {
+              "arena": "models",
+              "category": "asciiart",
+              "elo": 1448,
+              "win_rate": 72.2,
+              "rank": 2
+            },
+            {
+              "arena": "models",
+              "category": "codecategories",
+              "elo": 1384,
+              "win_rate": 55,
+              "rank": 12
+            },
+            {
+              "arena": "models",
+              "category": "dataviz",
+              "elo": 1291,
+              "win_rate": 56.6,
+              "rank": 18
+            },
+            {
+              "arena": "models",
+              "category": "gamedev",
+              "elo": 1332,
+              "win_rate": 52.4,
+              "rank": 12
+            },
+            {
+              "arena": "models",
+              "category": "uicomponent",
+              "elo": 1318,
+              "win_rate": 53.4,
+              "rank": 16
+            },
+            {
+              "arena": "models",
+              "category": "website",
+              "elo": 1364,
+              "win_rate": 55.6,
+              "rank": 11
+            }
+          ],
+          "artificial_analysis": {
+            "intelligence_index": 54,
+            "coding_index": null,
+            "agentic_index": null,
+            "finance_and_accounting_index": 58,
+            "strategy_and_ops_index": 58,
+            "legal_index": 57,
+            "healthcare_and_medical_index": 53,
+            "engineering_index": 60,
+            "economics_index": 55,
+            "cyber_index": null,
+            "openness_index": null,
+            "multilingual_index": null,
+            "decision_index": null
+          }
+        },
+        "reasoning": {
+          "mandatory": true,
+          "supported_efforts": [
+            "xhigh",
+            "high",
+            "medium",
+            "low"
+          ],
+          "default_effort": "medium"
+        }
+      },
+      "endpoints": {
+        "id": "google/gemini-4-hydrogen",
+        "name": "Google: Gemini 4 Hydrogen",
+        "created": 1794506460,
+        "description": "Gemini 4 Hydrogen is the high-efficiency workhorse model of the Gemini 4 family from Google, built for high-throughput agentic workflows, coding and multi-model routing at lower cost and latency than...",
+        "architecture": {
+          "tokenizer": "Gemini",
+          "instruct_type": null,
+          "modality": "text+image+file+audio+video->text",
+          "input_modalities": [
+            "audio",
+            "file",
+            "image",
+            "text",
+            "video"
+          ],
+          "output_modalities": [
+            "text"
+          ]
+        },
+        "endpoints": [
+          {
+            "name": "Google AI Studio | google/gemini-4-hydrogen-20261112",
+            "model_id": "google/gemini-4-hydrogen",
+            "model_name": "Google: Gemini 4 Hydrogen",
+            "context_length": 1048576,
+            "pricing": {
+              "prompt": "0.00000075",
+              "completion": "0.00000375",
+              "image": "0.00000075",
+              "audio": "0.00000075",
+              "input_audio_cache": "0.0000000375",
+              "web_search": "0.014",
+              "internal_reasoning": "0.00000375",
+              "input_cache_read": "0.0000000375",
+              "input_cache_write": "0.0000000416666666666667",
+              "discount": 0
+            },
+            "provider_name": "Google AI Studio",
+            "tag": "google-ai-studio/flex",
+            "service_tier": "flex",
+            "quantization": "unknown",
+            "max_completion_tokens": 943718,
+            "max_prompt_tokens": null,
+            "supported_parameters": [
+              "reasoning",
+              "include_reasoning",
+              "max_tokens",
+              "temperature",
+              "top_p",
+              "seed",
+              "response_format",
+              "tools",
+              "tool_choice",
+              "structured_outputs",
+              "reasoning_effort"
+            ],
+            "supports_tool_choice": {
+              "none": true,
+              "auto": true,
+              "required": true,
+              "function": true
+            },
+            "status": 0,
+            "uptime_last_30m": 100,
+            "uptime_last_5m": 100,
+            "uptime_last_1d": 100,
+            "supports_implicit_caching": false,
+            "native_tools": {
+              "openrouter:web_search": {
+                "type": "google_search"
+              }
+            },
+            "supports_voice_cloning": false,
+            "supports_multiple_audio_references": false,
+            "supports_image_reference": false,
+            "supports_diarization": false,
+            "latency_last_30m": null,
+            "throughput_last_30m": null
+          },
+          {
+            "name": "Google | google/gemini-4-hydrogen-20261112",
+            "model_id": "google/gemini-4-hydrogen",
+            "model_name": "Google: Gemini 4 Hydrogen",
+            "context_length": 1048576,
+            "pricing": {
+              "prompt": "0.0000015",
+              "completion": "0.0000075",
+              "image": "0.0000015",
+              "audio": "0.0000015",
+              "input_audio_cache": "0.000000075",
+              "web_search": "0.014",
+              "internal_reasoning": "0.0000075",
+              "input_cache_read": "0.000000075",
+              "input_cache_write": "0.0000000833333333333333",
+              "discount": 0
+            },
+            "provider_name": "Google",
+            "tag": "google-vertex/global",
+            "service_tier": null,
+            "quantization": "unknown",
+            "max_completion_tokens": 943718,
+            "max_prompt_tokens": null,
+            "supported_parameters": [
+              "reasoning",
+              "include_reasoning",
+              "max_tokens",
+              "temperature",
+              "top_p",
+              "seed",
+              "response_format",
+              "tools",
+              "tool_choice",
+              "stop",
+              "structured_outputs",
+              "reasoning_effort"
+            ],
+            "supports_tool_choice": {
+              "none": true,
+              "auto": true,
+              "required": true,
+              "function": true
+            },
+            "status": 0,
+            "uptime_last_30m": 100,
+            "uptime_last_5m": 100,
+            "uptime_last_1d": 98.47222222222223,
+            "supports_implicit_caching": false,
+            "native_tools": {
+              "openrouter:web_search": {
+                "type": "google_search"
+              }
+            },
+            "supports_voice_cloning": false,
+            "supports_multiple_audio_references": false,
+            "supports_image_reference": false,
+            "supports_diarization": false,
+            "latency_last_30m": null,
+            "throughput_last_30m": null
+          },
+          {
+            "name": "Google AI Studio | google/gemini-4-hydrogen-20261112",
+            "model_id": "google/gemini-4-hydrogen",
+            "model_name": "Google: Gemini 4 Hydrogen",
+            "context_length": 1048576,
+            "pricing": {
+              "prompt": "0.0000015",
+              "completion": "0.0000075",
+              "image": "0.0000015",
+              "audio": "0.0000015",
+              "input_audio_cache": "0.000000075",
+              "web_search": "0.014",
+              "internal_reasoning": "0.0000075",
+              "input_cache_read": "0.000000075",
+              "input_cache_write": "0.0000000833333333333333",
+              "discount": 0
+            },
+            "provider_name": "Google AI Studio",
+            "tag": "google-ai-studio",
+            "service_tier": null,
+            "quantization": "unknown",
+            "max_completion_tokens": 65536,
+            "max_prompt_tokens": null,
+            "supported_parameters": [
+              "reasoning",
+              "include_reasoning",
+              "max_tokens",
+              "temperature",
+              "top_p",
+              "seed",
+              "response_format",
+              "tools",
+              "tool_choice",
+              "structured_outputs",
+              "reasoning_effort"
+            ],
+            "supports_tool_choice": {
+              "none": true,
+              "auto": true,
+              "required": true,
+              "function": true
+            },
+            "status": 0,
+            "uptime_last_30m": 96.66666666666667,
+            "uptime_last_5m": 100,
+            "uptime_last_1d": 99.93055555555556,
+            "supports_implicit_caching": false,
+            "native_tools": {
+              "openrouter:web_search": {
+                "type": "google_search"
+              }
+            },
+            "supports_voice_cloning": false,
+            "supports_multiple_audio_references": false,
+            "supports_image_reference": false,
+            "supports_diarization": false,
+            "latency_last_30m": null,
+            "throughput_last_30m": null
+          },
+          {
+            "name": "Google | google/gemini-4-hydrogen-20261112",
+            "model_id": "google/gemini-4-hydrogen",
+            "model_name": "Google: Gemini 4 Hydrogen",
+            "context_length": 1048576,
+            "pricing": {
+              "prompt": "0.0000027",
+              "completion": "0.0000135",
+              "image": "0.0000027",
+              "audio": "0.0000027",
+              "input_audio_cache": "0.000000135",
+              "web_search": "0.014",
+              "internal_reasoning": "0.0000135",
+              "input_cache_read": "0.000000135",
+              "input_cache_write": "0.00000015",
+              "discount": 0
+            },
+            "provider_name": "Google",
+            "tag": "google-vertex/global/priority",
+            "service_tier": "priority",
+            "quantization": "unknown",
+            "max_completion_tokens": 943718,
+            "max_prompt_tokens": null,
+            "supported_parameters": [
+              "reasoning",
+              "include_reasoning",
+              "max_tokens",
+              "temperature",
+              "top_p",
+              "seed",
+              "response_format",
+              "tools",
+              "tool_choice",
+              "stop",
+              "structured_outputs",
+              "reasoning_effort"
+            ],
+            "supports_tool_choice": {
+              "none": true,
+              "auto": true,
+              "required": true,
+              "function": true
+            },
+            "status": 0,
+            "uptime_last_30m": 100,
+            "uptime_last_5m": null,
+            "uptime_last_1d": 100,
+            "supports_implicit_caching": false,
+            "native_tools": {
+              "openrouter:web_search": {
+                "type": "google_search"
+              }
+            },
+            "supports_voice_cloning": false,
+            "supports_multiple_audio_references": false,
+            "supports_image_reference": false,
+            "supports_diarization": false,
+            "latency_last_30m": null,
+            "throughput_last_30m": null
+          },
+          {
+            "name": "Google AI Studio | google/gemini-4-hydrogen-20261112",
+            "model_id": "google/gemini-4-hydrogen",
+            "model_name": "Google: Gemini 4 Hydrogen",
+            "context_length": 1048576,
+            "pricing": {
+              "prompt": "0.0000027",
+              "completion": "0.0000135",
+              "image": "0.0000027",
+              "audio": "0.0000027",
+              "input_audio_cache": "0.000000135",
+              "web_search": "0.014",
+              "internal_reasoning": "0.0000135",
+              "input_cache_read": "0.000000135",
+              "input_cache_write": "0.00000015",
+              "discount": 0
+            },
+            "provider_name": "Google AI Studio",
+            "tag": "google-ai-studio/priority",
+            "service_tier": "priority",
+            "quantization": "unknown",
+            "max_completion_tokens": 943718,
+            "max_prompt_tokens": null,
+            "supported_parameters": [
+              "reasoning",
+              "include_reasoning",
+              "max_tokens",
+              "temperature",
+              "top_p",
+              "seed",
+              "response_format",
+              "tools",
+              "tool_choice",
+              "structured_outputs",
+              "reasoning_effort"
+            ],
+            "supports_tool_choice": {
+              "none": true,
+              "auto": true,
+              "required": true,
+              "function": true
+            },
+            "status": 0,
+            "uptime_last_30m": 100,
+            "uptime_last_5m": 100,
+            "uptime_last_1d": 100,
+            "supports_implicit_caching": false,
+            "native_tools": {
+              "openrouter:web_search": {
+                "type": "google_search"
+              }
+            },
+            "supports_voice_cloning": false,
+            "supports_multiple_audio_references": false,
+            "supports_image_reference": false,
+            "supports_diarization": false,
+            "latency_last_30m": null,
+            "throughput_last_30m": null
+          }
+        ]
+      }
+    },
+    {
+      "model": "google/gemini-4-neon",
+      "model_data": {
+        "id": "google/gemini-4-neon",
+        "canonical_slug": "google/gemini-4-neon-20261118",
+        "hugging_face_id": null,
+        "is_open_weight": false,
+        "name": "Google: Gemini 4 Neon",
+        "created": 1795006977,
+        "description": "Gemini 4 Neon is a fast, mid-priced model in the Gemini 4 family from Google, built for coding and agentic work. It is suited for repository and terminal coding, web...",
+        "context_length": 1048576,
+        "architecture": {
+          "modality": "text+image+file+audio+video->text",
+          "input_modalities": [
+            "audio",
+            "file",
+            "image",
+            "text",
+            "video"
+          ],
+          "output_modalities": [
+            "text"
+          ],
+          "tokenizer": "Gemini",
+          "instruct_type": null
+        },
+        "pricing": {
+          "prompt": "0.000003",
+          "completion": "0.000015",
+          "image": "0.000003",
+          "audio": "0.000003",
+          "input_audio_cache": "0.00000015",
+          "web_search": "0.014",
+          "internal_reasoning": "0.000015",
+          "input_cache_read": "0.00000015",
+          "input_cache_write": "0.0000000833333333333333"
+        },
+        "top_provider": {
+          "context_length": 1048576,
+          "max_completion_tokens": 943718,
+          "is_moderated": false
+        },
+        "per_request_limits": null,
+        "supported_parameters": [
+          "include_reasoning",
+          "max_tokens",
+          "reasoning",
+          "reasoning_effort",
+          "response_format",
+          "seed",
+          "stop",
+          "structured_outputs",
+          "temperature",
+          "tool_choice",
+          "tools",
+          "top_p"
+        ],
+        "default_parameters": {},
+        "supported_voices": null,
+        "knowledge_cutoff": null,
+        "expiration_date": null,
+        "links": {
+          "details": "/api/v1/models/google/gemini-4-neon-20261118/endpoints"
+        },
+        "endpoints": [
+          "/api/v1/chat/completions",
+          "/api/v1/completions",
+          "/api/v1/messages",
+          "/api/v1/responses"
+        ],
+        "benchmarks": {
+          "design_arena": [
+            {
+              "arena": "agents",
+              "category": "codetovideo",
+              "elo": 1364,
+              "win_rate": 75.5,
+              "rank": 2
+            },
+            {
+              "arena": "agents",
+              "category": "fullstack",
+              "elo": 1386,
+              "win_rate": 62,
+              "rank": 5
+            },
+            {
+              "arena": "agents",
+              "category": "pdf",
+              "elo": 1296,
+              "win_rate": 64.6,
+              "rank": 4
+            },
+            {
+              "arena": "agents",
+              "category": "spreadsheet",
+              "elo": 1272,
+              "win_rate": 71,
+              "rank": 10
+            },
+            {
+              "arena": "agents",
+              "category": "webapps",
+              "elo": 1292,
+              "win_rate": 62,
+              "rank": 4
+            },
+            {
+              "arena": "models",
+              "category": "3d",
+              "elo": 1486,
+              "win_rate": 75.2,
+              "rank": 2
+            },
+            {
+              "arena": "models",
+              "category": "asciiart",
+              "elo": 1472,
+              "win_rate": 76.2,
+              "rank": 1
+            },
+            {
+              "arena": "models",
+              "category": "codecategories",
+              "elo": 1434,
+              "win_rate": 62.4,
+              "rank": 5
+            },
+            {
+              "arena": "models",
+              "category": "dataviz",
+              "elo": 1307,
+              "win_rate": 59.8,
+              "rank": 14
+            },
+            {
+              "arena": "models",
+              "category": "gamedev",
+              "elo": 1405,
+              "win_rate": 66.1,
+              "rank": 5
+            },
+            {
+              "arena": "models",
+              "category": "uicomponent",
+              "elo": 1342,
+              "win_rate": 59.4,
+              "rank": 8
+            },
+            {
+              "arena": "models",
+              "category": "website",
+              "elo": 1382,
+              "win_rate": 57,
+              "rank": 7
+            }
+          ],
+          "artificial_analysis": {
+            "intelligence_index": 62,
+            "coding_index": null,
+            "agentic_index": null,
+            "finance_and_accounting_index": 65,
+            "strategy_and_ops_index": 64,
+            "legal_index": 64,
+            "healthcare_and_medical_index": 60,
+            "engineering_index": 67,
+            "economics_index": 62,
+            "cyber_index": null,
+            "openness_index": null,
+            "multilingual_index": null,
+            "decision_index": null
+          }
+        },
+        "reasoning": {
+          "mandatory": true,
+          "supported_efforts": [
+            "xhigh",
+            "high",
+            "medium",
+            "low"
+          ],
+          "default_effort": "medium"
+        }
+      },
+      "endpoints": {
+        "id": "google/gemini-4-neon",
+        "name": "Google: Gemini 4 Neon",
+        "created": 1795006977,
+        "description": "Gemini 4 Neon is a fast, mid-priced model in the Gemini 4 family from Google, built for coding and agentic work. It is suited for repository and terminal coding, web...",
+        "architecture": {
+          "tokenizer": "Gemini",
+          "instruct_type": null,
+          "modality": "text+image+file+audio+video->text",
+          "input_modalities": [
+            "audio",
+            "file",
+            "image",
+            "text",
+            "video"
+          ],
+          "output_modalities": [
+            "text"
+          ]
+        },
+        "endpoints": [
+          {
+            "name": "Google AI Studio | google/gemini-4-neon-20261118",
+            "model_id": "google/gemini-4-neon",
+            "model_name": "Google: Gemini 4 Neon",
+            "context_length": 1048576,
+            "pricing": {
+              "prompt": "0.0000015",
+              "completion": "0.0000075",
+              "image": "0.0000015",
+              "audio": "0.0000015",
+              "input_audio_cache": "0.000000075",
+              "web_search": "0.014",
+              "internal_reasoning": "0.0000075",
+              "input_cache_read": "0.000000075",
+              "input_cache_write": "0.0000000416666666666667",
+              "discount": 0
+            },
+            "provider_name": "Google AI Studio",
+            "tag": "google-ai-studio/flex",
+            "service_tier": "flex",
+            "quantization": "unknown",
+            "max_completion_tokens": 943718,
+            "max_prompt_tokens": null,
+            "supported_parameters": [
+              "reasoning",
+              "include_reasoning",
+              "max_tokens",
+              "temperature",
+              "top_p",
+              "seed",
+              "response_format",
+              "tools",
+              "tool_choice",
+              "structured_outputs",
+              "reasoning_effort"
+            ],
+            "supports_tool_choice": {
+              "none": true,
+              "auto": true,
+              "required": true,
+              "function": true
+            },
+            "status": 0,
+            "uptime_last_30m": 100,
+            "uptime_last_5m": 100,
+            "uptime_last_1d": 100,
+            "supports_implicit_caching": false,
+            "native_tools": {
+              "openrouter:web_search": {
+                "type": "google_search"
+              }
+            },
+            "supports_voice_cloning": false,
+            "supports_multiple_audio_references": false,
+            "supports_image_reference": false,
+            "supports_diarization": false,
+            "latency_last_30m": null,
+            "throughput_last_30m": null
+          },
+          {
+            "name": "Google AI Studio | google/gemini-4-neon-20261118",
+            "model_id": "google/gemini-4-neon",
+            "model_name": "Google: Gemini 4 Neon",
+            "context_length": 1048576,
+            "pricing": {
+              "prompt": "0.000003",
+              "completion": "0.000015",
+              "image": "0.000003",
+              "audio": "0.000003",
+              "input_audio_cache": "0.00000015",
+              "web_search": "0.014",
+              "internal_reasoning": "0.000015",
+              "input_cache_read": "0.00000015",
+              "input_cache_write": "0.0000000833333333333333",
+              "discount": 0
+            },
+            "provider_name": "Google AI Studio",
+            "tag": "google-ai-studio",
+            "service_tier": null,
+            "quantization": "unknown",
+            "max_completion_tokens": 65536,
+            "max_prompt_tokens": null,
+            "supported_parameters": [
+              "reasoning",
+              "include_reasoning",
+              "max_tokens",
+              "temperature",
+              "top_p",
+              "seed",
+              "response_format",
+              "tools",
+              "tool_choice",
+              "structured_outputs",
+              "reasoning_effort"
+            ],
+            "supports_tool_choice": {
+              "none": true,
+              "auto": true,
+              "required": true,
+              "function": true
+            },
+            "status": -2,
+            "uptime_last_30m": 63.33333333333333,
+            "uptime_last_5m": 100,
+            "uptime_last_1d": 98.47222222222223,
+            "supports_implicit_caching": false,
+            "native_tools": {
+              "openrouter:web_search": {
+                "type": "google_search"
+              }
+            },
+            "supports_voice_cloning": false,
+            "supports_multiple_audio_references": false,
+            "supports_image_reference": false,
+            "supports_diarization": false,
+            "latency_last_30m": null,
+            "throughput_last_30m": null
+          },
+          {
+            "name": "Google | google/gemini-4-neon-20261118",
+            "model_id": "google/gemini-4-neon",
+            "model_name": "Google: Gemini 4 Neon",
+            "context_length": 1048576,
+            "pricing": {
+              "prompt": "0.000003",
+              "completion": "0.000015",
+              "image": "0.000003",
+              "audio": "0.000003",
+              "input_audio_cache": "0.00000015",
+              "web_search": "0.014",
+              "internal_reasoning": "0.000015",
+              "input_cache_read": "0.00000015",
+              "input_cache_write": "0.0000000833333333333333",
+              "discount": 0
+            },
+            "provider_name": "Google",
+            "tag": "google-vertex/global",
+            "service_tier": null,
+            "quantization": "unknown",
+            "max_completion_tokens": 943718,
+            "max_prompt_tokens": null,
+            "supported_parameters": [
+              "reasoning",
+              "include_reasoning",
+              "max_tokens",
+              "temperature",
+              "top_p",
+              "seed",
+              "response_format",
+              "tools",
+              "tool_choice",
+              "stop",
+              "structured_outputs",
+              "reasoning_effort"
+            ],
+            "supports_tool_choice": {
+              "none": true,
+              "auto": true,
+              "required": true,
+              "function": true
+            },
+            "status": 0,
+            "uptime_last_30m": 100,
+            "uptime_last_5m": 100,
+            "uptime_last_1d": 100,
+            "supports_implicit_caching": false,
+            "native_tools": {
+              "openrouter:web_search": {
+                "type": "google_search"
+              }
+            },
+            "supports_voice_cloning": false,
+            "supports_multiple_audio_references": false,
+            "supports_image_reference": false,
+            "supports_diarization": false,
+            "latency_last_30m": null,
+            "throughput_last_30m": null
+          },
+          {
+            "name": "Google | google/gemini-4-neon-20261118",
+            "model_id": "google/gemini-4-neon",
+            "model_name": "Google: Gemini 4 Neon",
+            "context_length": 1048576,
+            "pricing": {
+              "prompt": "0.0000054",
+              "completion": "0.000027",
+              "image": "0.0000054",
+              "audio": "0.0000054",
+              "input_audio_cache": "0.00000027",
+              "web_search": "0.014",
+              "internal_reasoning": "0.000027",
+              "input_cache_read": "0.00000027",
+              "input_cache_write": "0.00000015",
+              "discount": 0
+            },
+            "provider_name": "Google",
+            "tag": "google-vertex/global/priority",
+            "service_tier": "priority",
+            "quantization": "unknown",
+            "max_completion_tokens": 943718,
+            "max_prompt_tokens": null,
+            "supported_parameters": [
+              "reasoning",
+              "include_reasoning",
+              "max_tokens",
+              "temperature",
+              "top_p",
+              "seed",
+              "response_format",
+              "tools",
+              "tool_choice",
+              "stop",
+              "structured_outputs",
+              "reasoning_effort"
+            ],
+            "supports_tool_choice": {
+              "none": true,
+              "auto": true,
+              "required": true,
+              "function": true
+            },
+            "status": 0,
+            "uptime_last_30m": 100,
+            "uptime_last_5m": null,
+            "uptime_last_1d": 100,
+            "supports_implicit_caching": false,
+            "native_tools": {
+              "openrouter:web_search": {
+                "type": "google_search"
+              }
+            },
+            "supports_voice_cloning": false,
+            "supports_multiple_audio_references": false,
+            "supports_image_reference": false,
+            "supports_diarization": false,
+            "latency_last_30m": null,
+            "throughput_last_30m": null
+          },
+          {
+            "name": "Google AI Studio | google/gemini-4-neon-20261118",
+            "model_id": "google/gemini-4-neon",
+            "model_name": "Google: Gemini 4 Neon",
+            "context_length": 1048576,
+            "pricing": {
+              "prompt": "0.0000054",
+              "completion": "0.000027",
+              "image": "0.0000054",
+              "audio": "0.0000054",
+              "input_audio_cache": "0.00000027",
+              "web_search": "0.014",
+              "internal_reasoning": "0.000027",
+              "input_cache_read": "0.00000027",
+              "input_cache_write": "0.00000015",
+              "discount": 0
+            },
+            "provider_name": "Google AI Studio",
+            "tag": "google-ai-studio/priority",
+            "service_tier": "priority",
+            "quantization": "unknown",
+            "max_completion_tokens": 943718,
+            "max_prompt_tokens": null,
+            "supported_parameters": [
+              "reasoning",
+              "include_reasoning",
+              "max_tokens",
+              "temperature",
+              "top_p",
+              "seed",
+              "response_format",
+              "tools",
+              "tool_choice",
+              "structured_outputs",
+              "reasoning_effort"
+            ],
+            "supports_tool_choice": {
+              "none": true,
+              "auto": true,
+              "required": true,
+              "function": true
+            },
+            "status": 0,
+            "uptime_last_30m": null,
+            "uptime_last_5m": null,
+            "uptime_last_1d": 100,
+            "supports_implicit_caching": false,
+            "native_tools": {
+              "openrouter:web_search": {
+                "type": "google_search"
+              }
+            },
+            "supports_voice_cloning": false,
+            "supports_multiple_audio_references": false,
+            "supports_image_reference": false,
+            "supports_diarization": false,
+            "latency_last_30m": null,
+            "throughput_last_30m": null
+          }
+        ]
+      }
+    }
+  ]
+}
