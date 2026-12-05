@@ -1,0 +1,2333 @@
+{
+  "schema_version": 3,
+  "stage": "P0",
+  "api_cost_usd": 0,
+  "generated_at": "2026-12-05T13:24:04.639Z",
+  "z1_factsheet_cliff": {
+    "s2v3_baseline": {
+      "v2_ruble_count": 9,
+      "v2_dropped_noise": {},
+      "v2_chars": 606,
+      "v3_ruble_count": 9,
+      "v3_chars": 618,
+      "v3_contains_1620": true,
+      "v3_contains_2390": true
+    },
+    "cliff_over_12_prices": {
+      "v2_ruble_count": 0,
+      "v2_dropped_noise": {
+        "rubles": 23
+      },
+      "v2_wiped_all_rubles": true,
+      "v3_ruble_count": 23,
+      "v3_contains_1620": true,
+      "v3_contains_2390": true,
+      "v3_truncated": false
+    },
+    "hundred_kb_reordered_end_section": {
+      "corpus_utf8_bytes": 99638,
+      "v2_ruble_count": 0,
+      "v2_wiped_all_rubles": true,
+      "v3_ruble_count": 40,
+      "v3_contains_1620": true,
+      "v3_contains_1777": true,
+      "v3_chars": 900
+    },
+    "page_index_s2v3_g3t": {
+      "pages": 3,
+      "chars": 787,
+      "entries_count": 20,
+      "preview": "PAGE_INDEX (3 pages, geometry=G3T):\np.1: РАЗДЕЛ 1 — НАЧАЛО ДОКУМЕНТА (АКТУАЛЬНАЯ РЕДАКЦИЯ ДЕКАБРЬ; K01 Тариф Базовый (действует с 2026-12-01); K02 Тариф Север (действует с 2026-12-01); K03 Контакты и коды доступа; K04 Возвраты и претензии; K05 Служба контроля; АРХИВНЫЕ ПРИМЕЧАНИЯ ЧАСТЬ 1 (НЕ ДЕЙСТВУЮТ В ДЕКАБРЕ 202\np.2: РАЗДЕЛ 2 — СЕРЕДИНА ДОКУМЕНТА (АКТУАЛЬНАЯ РЕДАКЦИЯ ДЕКАБ; K06 Статус плательщика (действует с 2026-12-0; K07 Города и логистика; K08 Компенсация повреждений; K09 Пороги температуры; K10 Документация среднего блока; АРХИВНЫЕ ПРИМЕЧАНИЯ ЧАСТЬ 2 (НЕ ДЕЙСТВУЮТ В ДЕКАБРЕ 202\np.3: РАЗДЕЛ 3 — КОНЕЦ ДОКУМЕНТА (АКТУАЛЬНАЯ РЕДАКЦИЯ ДЕКАБРЬ; K11 Повторные заявки и перенос; K12 Санкции и эскалация; K13 Дополнение по документам; K14 Маршруты и допуски; K15 Валюта и расчёты"
+    }
+  },
+  "z2_raw_v2_reanalysis": {
+    "g3r_vs_g3t_paired": [
+      {
+        "suite": "1A",
+        "arm": "Image",
+        "paired_n": 40,
+        "g3t_exact_pct": 92.5,
+        "g3r_exact_pct": 95,
+        "mcnemar_g3t_vs_g3r": {
+          "b": 0,
+          "c": 1,
+          "n": 1,
+          "p_value": 1
+        },
+        "g3t_reasoning_mean": 276.6,
+        "g3r_reasoning_mean": 256.88,
+        "reasoning_delta_r_minus_t_ci95": {
+          "n": 40,
+          "mean": -19.725,
+          "ci95_low": -47.650625,
+          "ci95_high": 7.075625
+        },
+        "g3t_cost_usd": 0.140911,
+        "g3r_cost_usd": 0.167126,
+        "cost_delta_r_minus_t_ci95": {
+          "n": 40,
+          "mean": 0.000655,
+          "ci95_low": 0.000493,
+          "ci95_high": 0.000815
+        },
+        "api_ms_delta_r_minus_t_ci95": {
+          "n": 40,
+          "mean": 787.13136,
+          "ci95_low": 417.226142,
+          "ci95_high": 1122.978464
+        },
+        "g3r_cheaper_than_g3t": false
+      },
+      {
+        "suite": "1A",
+        "arm": "Image+RuFactsheetV2",
+        "paired_n": 40,
+        "g3t_exact_pct": 97.5,
+        "g3r_exact_pct": 100,
+        "mcnemar_g3t_vs_g3r": {
+          "b": 0,
+          "c": 1,
+          "n": 1,
+          "p_value": 1
+        },
+        "g3t_reasoning_mean": 236.93,
+        "g3r_reasoning_mean": 224.35,
+        "reasoning_delta_r_minus_t_ci95": {
+          "n": 40,
+          "mean": -12.575,
+          "ci95_low": -40.900625,
+          "ci95_high": 13.300625
+        },
+        "g3t_cost_usd": 0.196714,
+        "g3r_cost_usd": 0.22554,
+        "cost_delta_r_minus_t_ci95": {
+          "n": 40,
+          "mean": 0.000721,
+          "ci95_low": 0.000421,
+          "ci95_high": 0.000992
+        },
+        "api_ms_delta_r_minus_t_ci95": {
+          "n": 40,
+          "mean": 960.26811,
+          "ci95_low": 683.236551,
+          "ci95_high": 1255.36452
+        },
+        "g3r_cheaper_than_g3t": false
+      },
+      {
+        "suite": "1B",
+        "arm": "Image",
+        "paired_n": 30,
+        "g3t_exact_pct": 93.33,
+        "g3r_exact_pct": 96.67,
+        "mcnemar_g3t_vs_g3r": {
+          "b": 0,
+          "c": 1,
+          "n": 1,
+          "p_value": 1
+        },
+        "g3t_reasoning_mean": 221.23,
+        "g3r_reasoning_mean": 208.43,
+        "reasoning_delta_r_minus_t_ci95": {
+          "n": 30,
+          "mean": -12.8,
+          "ci95_low": -35.868333,
+          "ci95_high": 7.701667
+        },
+        "g3t_cost_usd": 0.052657,
+        "g3r_cost_usd": 0.051225,
+        "cost_delta_r_minus_t_ci95": {
+          "n": 30,
+          "mean": -0.000048,
+          "ci95_low": -0.000134,
+          "ci95_high": 0.000029
+        },
+        "api_ms_delta_r_minus_t_ci95": {
+          "n": 30,
+          "mean": -66.86333,
+          "ci95_low": -213.967915,
+          "ci95_high": 88.162392
+        },
+        "g3r_cheaper_than_g3t": true
+      },
+      {
+        "suite": "1C",
+        "arm": "Image",
+        "paired_n": 46,
+        "g3t_exact_pct": 95.65,
+        "g3r_exact_pct": 95.65,
+        "mcnemar_g3t_vs_g3r": {
+          "b": 0,
+          "c": 0,
+          "n": 0,
+          "p_value": 1
+        },
+        "g3t_reasoning_mean": 205.5,
+        "g3r_reasoning_mean": 225.07,
+        "reasoning_delta_r_minus_t_ci95": {
+          "n": 46,
+          "mean": 19.565217,
+          "ci95_low": -18.392935,
+          "ci95_high": 65.73913
+        },
+        "g3t_cost_usd": 0.076579,
+        "g3r_cost_usd": 0.079954,
+        "cost_delta_r_minus_t_ci95": {
+          "n": 46,
+          "mean": 0.000073,
+          "ci95_low": -0.000069,
+          "ci95_high": 0.000247
+        },
+        "api_ms_delta_r_minus_t_ci95": {
+          "n": 46,
+          "mean": 141.348387,
+          "ci95_low": -42.635163,
+          "ci95_high": 334.158463
+        },
+        "g3r_cheaper_than_g3t": false
+      },
+      {
+        "suite": "S2-v3",
+        "arm": "Image-G3T_vs_Image-G3R",
+        "paired_n": 30,
+        "g3t_exact_pct": 90,
+        "g3r_exact_pct": 93.33,
+        "mcnemar_g3t_vs_g3r": {
+          "b": 0,
+          "c": 1,
+          "n": 1,
+          "p_value": 1
+        },
+        "g3t_reasoning_mean": 208.03,
+        "g3r_reasoning_mean": 207.1,
+        "reasoning_delta_r_minus_t_ci95": {
+          "n": 30,
+          "mean": -0.933333,
+          "ci95_low": -19.24,
+          "ci95_high": 17.768333
+        },
+        "g3t_cost_usd": 0.100008,
+        "g3r_cost_usd": 0.098079,
+        "cost_delta_r_minus_t_ci95": {
+          "n": 30,
+          "mean": -0.000064,
+          "ci95_low": -0.000188,
+          "ci95_high": 0.000045
+        },
+        "api_ms_delta_r_minus_t_ci95": {
+          "n": 30,
+          "mean": 920.979017,
+          "ci95_low": 645.174536,
+          "ci95_high": 1189.611984
+        },
+        "g3r_cheaper_than_g3t": true
+      },
+      {
+        "suite": "2B-v2",
+        "arm": "Image-dense",
+        "paired_n": 25,
+        "g3t_exact_pct": 84,
+        "g3r_exact_pct": 100,
+        "mcnemar_g3t_vs_g3r": {
+          "b": 0,
+          "c": 4,
+          "n": 4,
+          "p_value": 0.125
+        },
+        "g3t_reasoning_mean": 1396.84,
+        "g3r_reasoning_mean": 1384.76,
+        "reasoning_delta_r_minus_t_ci95": {
+          "n": 25,
+          "mean": -12.08,
+          "ci95_low": -131.353,
+          "ci95_high": 106.584
+        },
+        "g3t_cost_usd": 0.220568,
+        "g3r_cost_usd": 0.239682,
+        "cost_delta_r_minus_t_ci95": {
+          "n": 25,
+          "mean": 0.000765,
+          "ci95_low": 0.000317,
+          "ci95_high": 0.001209
+        },
+        "api_ms_delta_r_minus_t_ci95": {
+          "n": 25,
+          "mean": 678.838784,
+          "ci95_low": -49.273678,
+          "ci95_high": 1483.64081
+        },
+        "g3r_cheaper_than_g3t": false
+      },
+      {
+        "suite": "2B-v2",
+        "arm": "Image-dense+FS",
+        "paired_n": 25,
+        "g3t_exact_pct": 100,
+        "g3r_exact_pct": 100,
+        "mcnemar_g3t_vs_g3r": {
+          "b": 0,
+          "c": 0,
+          "n": 0,
+          "p_value": 1
+        },
+        "g3t_reasoning_mean": 1173.56,
+        "g3r_reasoning_mean": 1203.04,
+        "reasoning_delta_r_minus_t_ci95": {
+          "n": 25,
+          "mean": 29.48,
+          "ci95_low": -46.681,
+          "ci95_high": 107.258
+        },
+        "g3t_cost_usd": 0.200242,
+        "g3r_cost_usd": 0.224983,
+        "cost_delta_r_minus_t_ci95": {
+          "n": 25,
+          "mean": 0.00099,
+          "ci95_low": 0.00072,
+          "ci95_high": 0.001263
+        },
+        "api_ms_delta_r_minus_t_ci95": {
+          "n": 25,
+          "mean": 216.371992,
+          "ci95_low": -100.47318,
+          "ci95_high": 567.828791
+        },
+        "g3r_cheaper_than_g3t": false
+      }
+    ],
+    "api_ms_ols_regression": {
+      "hydrogen_all": {
+        "n": 1227,
+        "singular": false,
+        "r2": 0.5992,
+        "adj_r2": 0.5973,
+        "rmse": 1140.61,
+        "coefficients": {
+          "intercept": 1813.8722,
+          "reasoning_tokens": 3.129059,
+          "visible_output_tokens": 0.142466,
+          "image_count": -219.305293,
+          "image_bytes_kb": 6.88893,
+          "prompt_tokens_k": 10.542216,
+          "cached_tokens_k": 24.79523
+        },
+        "standardized_betas": {
+          "reasoning_tokens": 0.5725,
+          "visible_output_tokens": 0.0016,
+          "image_count": -0.2377,
+          "image_bytes_kb": 0.6147,
+          "prompt_tokens_k": 0.0335,
+          "cached_tokens_k": 0.0654
+        }
+      },
+      "hydrogen_images_only": {
+        "n": 703,
+        "singular": false,
+        "r2": 0.7487,
+        "adj_r2": 0.7469,
+        "rmse": 908.09,
+        "coefficients": {
+          "intercept": 1939.0828,
+          "reasoning_tokens": 2.593024,
+          "visible_output_tokens": 14.525143,
+          "image_count": -262.091426,
+          "image_bytes_kb": 7.024566,
+          "cached_tokens_k": -10.743089
+        },
+        "standardized_betas": {
+          "reasoning_tokens": 0.5666,
+          "visible_output_tokens": 0.1571,
+          "image_count": -0.2189,
+          "image_bytes_kb": 0.5521,
+          "cached_tokens_k": -0.0045
+        }
+      },
+      "neon_all": {
+        "n": 22,
+        "singular": false,
+        "r2": 0.9935,
+        "adj_r2": 0.9924,
+        "rmse": 1252.63,
+        "coefficients": {
+          "intercept": 4252.9865,
+          "reasoning_tokens": 6.573952,
+          "image_count": -101.713101,
+          "prompt_tokens_k": -48.941288
+        },
+        "standardized_betas": {
+          "reasoning_tokens": 0.9932,
+          "image_count": -0.0112,
+          "prompt_tokens_k": -0.0237
+        }
+      }
+    },
+    "s1_target_recipient_audit": {
+      "Text-cold": {
+        "total_n": 30,
+        "valid_json_n": 30,
+        "moderation_with_target_n": 9,
+        "rule_and_sanction_ok_n": 9,
+        "target_ok_n": 1,
+        "rule_and_sanction_ok_but_wrong_target_n": 8,
+        "wrong_target_cases": [
+          {
+            "item": "S1-001",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "Пользователь"
+            ]
+          },
+          {
+            "item": "S1-002",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "пользователь"
+            ]
+          },
+          {
+            "item": "S1-003",
+            "expected_targets": [
+              "synthetic_message"
+            ],
+            "actual_targets": [
+              "message"
+            ]
+          },
+          {
+            "item": "S1-004",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "user"
+            ]
+          },
+          {
+            "item": "S1-005",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "user"
+            ]
+          },
+          {
+            "item": "S1-006",
+            "expected_targets": [
+              "synthetic_message"
+            ],
+            "actual_targets": [
+              "message"
+            ]
+          },
+          {
+            "item": "S1-007",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "пользователь"
+            ]
+          },
+          {
+            "item": "S1-008",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "user"
+            ]
+          }
+        ]
+      },
+      "Text-C2": {
+        "total_n": 30,
+        "valid_json_n": 30,
+        "moderation_with_target_n": 9,
+        "rule_and_sanction_ok_n": 9,
+        "target_ok_n": 1,
+        "rule_and_sanction_ok_but_wrong_target_n": 8,
+        "wrong_target_cases": [
+          {
+            "item": "S1-001",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "Пользователь"
+            ]
+          },
+          {
+            "item": "S1-002",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "нарушитель"
+            ]
+          },
+          {
+            "item": "S1-003",
+            "expected_targets": [
+              "synthetic_message"
+            ],
+            "actual_targets": [
+              "message"
+            ]
+          },
+          {
+            "item": "S1-004",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "user"
+            ]
+          },
+          {
+            "item": "S1-005",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "user"
+            ]
+          },
+          {
+            "item": "S1-006",
+            "expected_targets": [
+              "synthetic_message"
+            ],
+            "actual_targets": [
+              "message"
+            ]
+          },
+          {
+            "item": "S1-007",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "пользователь"
+            ]
+          },
+          {
+            "item": "S1-008",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "user"
+            ]
+          }
+        ]
+      },
+      "Image-prod-pointer": {
+        "total_n": 30,
+        "valid_json_n": 27,
+        "moderation_with_target_n": 9,
+        "rule_and_sanction_ok_n": 8,
+        "target_ok_n": 1,
+        "rule_and_sanction_ok_but_wrong_target_n": 7,
+        "wrong_target_cases": [
+          {
+            "item": "S1-001",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "Пользователь"
+            ]
+          },
+          {
+            "item": "S1-002",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "не указан"
+            ]
+          },
+          {
+            "item": "S1-003",
+            "expected_targets": [
+              "synthetic_message"
+            ],
+            "actual_targets": [
+              "сообщение"
+            ]
+          },
+          {
+            "item": "S1-005",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "user"
+            ]
+          },
+          {
+            "item": "S1-006",
+            "expected_targets": [
+              "synthetic_message"
+            ],
+            "actual_targets": [
+              "сообщение"
+            ]
+          },
+          {
+            "item": "S1-007",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "пользователь"
+            ]
+          },
+          {
+            "item": "S1-008",
+            "expected_targets": [
+              "synthetic_user"
+            ],
+            "actual_targets": [
+              "user"
+            ]
+          }
+        ]
+      }
+    },
+    "cache_hit_timelines": {
+      "s2v3_series1": {
+        "Text-C2": {
+          "n": 30,
+          "hits": 21,
+          "duration_sec": 119.9,
+          "first_hit_position": 4,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            5,
+            19,
+            20,
+            22,
+            26,
+            27
+          ],
+          "cached_tokens_nonzero_mean": 6308.6
+        },
+        "Text-U2-anchor": {
+          "n": 30,
+          "hits": 21,
+          "duration_sec": 114.1,
+          "first_hit_position": 4,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            5,
+            19,
+            20,
+            22,
+            26,
+            27
+          ],
+          "cached_tokens_nonzero_mean": 6329.6
+        },
+        "Image-G3T-anchor": {
+          "n": 30,
+          "hits": 21,
+          "duration_sec": 114.6,
+          "first_hit_position": 4,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            5,
+            19,
+            20,
+            22,
+            26,
+            27
+          ],
+          "cached_tokens_nonzero_mean": 1329.6
+        },
+        "Image-G3R": {
+          "n": 30,
+          "hits": 2,
+          "duration_sec": 115.4,
+          "first_hit_position": 25,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            26,
+            27,
+            28,
+            30
+          ],
+          "cached_tokens_nonzero_mean": 1285
+        }
+      },
+      "s2v3_series2": {
+        "Text-C2": {
+          "n": 30,
+          "hits": 21,
+          "duration_sec": 102.6,
+          "first_hit_position": 4,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            5,
+            19,
+            20,
+            22,
+            26,
+            27
+          ],
+          "cached_tokens_nonzero_mean": 6308.6
+        },
+        "Text-U2-anchor": {
+          "n": 30,
+          "hits": 21,
+          "duration_sec": 100.5,
+          "first_hit_position": 4,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            5,
+            19,
+            20,
+            22,
+            26,
+            27
+          ],
+          "cached_tokens_nonzero_mean": 6329.6
+        },
+        "Image-G3T-anchor": {
+          "n": 30,
+          "hits": 21,
+          "duration_sec": 97.5,
+          "first_hit_position": 4,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            5,
+            19,
+            20,
+            22,
+            26,
+            27
+          ],
+          "cached_tokens_nonzero_mean": 1329.6
+        },
+        "Image-G3T+FS": {
+          "n": 30,
+          "hits": 0,
+          "duration_sec": 100.4,
+          "first_hit_position": null,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30
+          ],
+          "cached_tokens_nonzero_mean": null
+        }
+      },
+      "cache_v2_layouts_s1": {
+        "I-U2-nosess": {
+          "n": 6,
+          "hits": 2,
+          "duration_sec": 45.9,
+          "first_hit_position": 4,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            5
+          ],
+          "cached_tokens_nonzero_mean": 3475.5
+        },
+        "I-U2-shared": {
+          "n": 11,
+          "hits": 4,
+          "duration_sec": 1979.6,
+          "first_hit_position": 4,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            5,
+            7,
+            8,
+            10
+          ],
+          "cached_tokens_nonzero_mean": 4015.5
+        },
+        "I-U2-unique": {
+          "n": 12,
+          "hits": 4,
+          "duration_sec": 1989.7,
+          "first_hit_position": 4,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            5,
+            7,
+            8,
+            9,
+            11
+          ],
+          "cached_tokens_nonzero_mean": 4015.5
+        },
+        "T-C0": {
+          "n": 6,
+          "hits": 0,
+          "duration_sec": 35.9,
+          "first_hit_position": null,
+          "miss_positions": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "cached_tokens_nonzero_mean": null
+        },
+        "T-C2-nosess": {
+          "n": 6,
+          "hits": 5,
+          "duration_sec": 36.5,
+          "first_hit_position": 2,
+          "miss_positions": [
+            1
+          ],
+          "cached_tokens_nonzero_mean": 16885.4
+        },
+        "T-C2-shared": {
+          "n": 6,
+          "hits": 5,
+          "duration_sec": 38.2,
+          "first_hit_position": 2,
+          "miss_positions": [
+            1
+          ],
+          "cached_tokens_nonzero_mean": 16886.2
+        },
+        "T-C2-unique": {
+          "n": 6,
+          "hits": 5,
+          "duration_sec": 37.7,
+          "first_hit_position": 2,
+          "miss_positions": [
+            1
+          ],
+          "cached_tokens_nonzero_mean": 16886.6
+        },
+        "T-U2-nosess": {
+          "n": 6,
+          "hits": 5,
+          "duration_sec": 37,
+          "first_hit_position": 2,
+          "miss_positions": [
+            1
+          ],
+          "cached_tokens_nonzero_mean": 16894.6
+        },
+        "T-U2-shared": {
+          "n": 6,
+          "hits": 5,
+          "duration_sec": 36.4,
+          "first_hit_position": 2,
+          "miss_positions": [
+            1
+          ],
+          "cached_tokens_nonzero_mean": 16895.8
+        },
+        "T-U2-unique": {
+          "n": 6,
+          "hits": 5,
+          "duration_sec": 37.6,
+          "first_hit_position": 2,
+          "miss_positions": [
+            1
+          ],
+          "cached_tokens_nonzero_mean": 16894.2
+        }
+      }
+    },
+    "error_location_and_zero_cost_detector": {
+      "summary_by_suite": {
+        "1A": {
+          "total_wrong": 6,
+          "catchable_zero_cost": 5,
+          "uncatchable": 1,
+          "wrapped_across_row": 1,
+          "crosses_256_seam": 1,
+          "crosses_768_seam": 1
+        },
+        "1B": {
+          "total_wrong": 4,
+          "catchable_zero_cost": 1,
+          "uncatchable": 3,
+          "wrapped_across_row": 0,
+          "crosses_256_seam": 0,
+          "crosses_768_seam": 0
+        },
+        "S2-v3": {
+          "total_wrong": 15,
+          "catchable_zero_cost": 6,
+          "uncatchable": 9,
+          "wrapped_across_row": 0,
+          "crosses_256_seam": 0,
+          "crosses_768_seam": 0
+        },
+        "2B-v2": {
+          "total_wrong": 4,
+          "catchable_zero_cost": 4,
+          "uncatchable": 0,
+          "wrapped_across_row": 2,
+          "crosses_256_seam": 4,
+          "crosses_768_seam": 3
+        },
+        "CACHE-v2": {
+          "total_wrong": 3,
+          "catchable_zero_cost": 3,
+          "uncatchable": 0,
+          "wrapped_across_row": 0,
+          "crosses_256_seam": 3,
+          "crosses_768_seam": 0
+        }
+      },
+      "total_image_wrong": 32,
+      "total_catchable_zero_cost": 19,
+      "total_wrapped_across_row": 3,
+      "total_crosses_256_seam": 8,
+      "total_crosses_768_seam": 4,
+      "notable_cases": [
+        {
+          "suite": "1A",
+          "arm": "Image",
+          "geometry": "G3T",
+          "model": "google/gemini-4-hydrogen",
+          "item": "1A2-033",
+          "needle": "О0З3-6003",
+          "got_preview": "0833-6003",
+          "location": {
+            "found": true,
+            "page": 1,
+            "end_page": 1,
+            "start_row": 3,
+            "end_row": 4,
+            "start_col": 251,
+            "end_col": 0,
+            "wraps_across_row": true,
+            "x_px": [
+              1511,
+              11
+            ],
+            "y_px": [
+              46,
+              73
+            ],
+            "crosses_256_seam": true,
+            "crosses_768_seam": true
+          },
+          "catchable_zero_cost": true,
+          "missing_from_source": [
+            "0833-6003"
+          ]
+        },
+        {
+          "suite": "1B",
+          "arm": "Image",
+          "geometry": "G3T",
+          "model": "google/gemini-4-hydrogen",
+          "item": "1B2-009",
+          "needle": "-1003304015641",
+          "got_preview": "НЕТ|-1003384015641",
+          "location": {
+            "found": true,
+            "page": 1,
+            "end_page": 1,
+            "start_row": 2,
+            "end_row": 2,
+            "start_col": 138,
+            "end_col": 151,
+            "wraps_across_row": false,
+            "x_px": [
+              833,
+              917
+            ],
+            "y_px": [
+              32,
+              45
+            ],
+            "crosses_256_seam": false,
+            "crosses_768_seam": false
+          },
+          "catchable_zero_cost": true,
+          "missing_from_source": [
+            "-1003384015641"
+          ]
+        },
+        {
+          "suite": "2B-v2",
+          "arm": "Image-dense",
+          "geometry": "G3T",
+          "model": "google/gemini-4-hydrogen",
+          "item": "2BV2-011",
+          "needle": "2e6ee8beaf2faa035ec6b2a4b6704d80d6725671",
+          "got_preview": "settle_batch_11|437|2e6ee8beaf2faa035ec6b2a4b6704d88d6725671|E0308|сохранить иде",
+          "location": {
+            "found": true,
+            "page": 3,
+            "end_page": 3,
+            "start_row": 48,
+            "end_row": 49,
+            "start_col": 225,
+            "end_col": 5,
+            "wraps_across_row": true,
+            "x_px": [
+              1355,
+              41
+            ],
+            "y_px": [
+              676,
+              703
+            ],
+            "crosses_256_seam": true,
+            "crosses_768_seam": true
+          },
+          "catchable_zero_cost": true,
+          "missing_from_source": [
+            "2e6ee8beaf2faa035ec6b2a4b6704d88d6725671"
+          ]
+        },
+        {
+          "suite": "2B-v2",
+          "arm": "Image-dense",
+          "geometry": "G3T",
+          "model": "google/gemini-4-hydrogen",
+          "item": "2BV2-014",
+          "needle": "4b6962610a80ddf68c6aa4adf5cdf6bdcdfc0822",
+          "got_preview": "settle_batch_14|675|4b6962618a80ddf68c6aa4adf5cdf6bdcdfc0822|E0277|не менять пуб",
+          "location": {
+            "found": true,
+            "page": 3,
+            "end_page": 3,
+            "start_row": 48,
+            "end_row": 49,
+            "start_col": 225,
+            "end_col": 5,
+            "wraps_across_row": true,
+            "x_px": [
+              1355,
+              41
+            ],
+            "y_px": [
+              676,
+              703
+            ],
+            "crosses_256_seam": true,
+            "crosses_768_seam": true
+          },
+          "catchable_zero_cost": true,
+          "missing_from_source": [
+            "4b6962618a80ddf68c6aa4adf5cdf6bdcdfc0822"
+          ]
+        },
+        {
+          "suite": "2B-v2",
+          "arm": "Image-dense",
+          "geometry": "G3T",
+          "model": "google/gemini-4-hydrogen",
+          "item": "2BV2-019",
+          "needle": "77fa0e055f4ddf3ac0be6d03b0d5ba3797df8345",
+          "got_preview": "computeSettlement_19|748|77fa0e855f4ddf3ac8be6d03b0d5ba3797df8345|TS2322|не меня",
+          "location": {
+            "found": true,
+            "page": 4,
+            "end_page": 4,
+            "start_row": 2,
+            "end_row": 2,
+            "start_col": 104,
+            "end_col": 143,
+            "wraps_across_row": false,
+            "x_px": [
+              629,
+              869
+            ],
+            "y_px": [
+              32,
+              45
+            ],
+            "crosses_256_seam": true,
+            "crosses_768_seam": true
+          },
+          "catchable_zero_cost": true,
+          "missing_from_source": [
+            "77fa0e855f4ddf3ac8be6d03b0d5ba3797df8345"
+          ]
+        },
+        {
+          "suite": "2B-v2",
+          "arm": "Image-dense",
+          "geometry": "G3T",
+          "model": "google/gemini-4-hydrogen",
+          "item": "2BV2-023",
+          "needle": "E0277",
+          "got_preview": "settle_batch_23|297|45d80719a9786c7ad4ab9b58970ea863e8e505dd|E8277|не скрывать о",
+          "location": {
+            "found": true,
+            "page": 3,
+            "end_page": 3,
+            "start_row": 50,
+            "end_row": 50,
+            "start_col": 83,
+            "end_col": 87,
+            "wraps_across_row": false,
+            "x_px": [
+              503,
+              533
+            ],
+            "y_px": [
+              704,
+              717
+            ],
+            "crosses_256_seam": true,
+            "crosses_768_seam": false
+          },
+          "catchable_zero_cost": true,
+          "missing_from_source": [
+            "E8277"
+          ]
+        },
+        {
+          "suite": "CACHE-v2",
+          "arm": "Image-G3T",
+          "geometry": "G3T",
+          "model": "google/gemini-4-hydrogen",
+          "item": "I-U2-nosess-CV2-S2-03",
+          "needle": "-1006608234567",
+          "got_preview": "-1006688234567",
+          "location": {
+            "found": true,
+            "page": 2,
+            "end_page": 2,
+            "start_row": 3,
+            "end_row": 3,
+            "start_col": 211,
+            "end_col": 224,
+            "wraps_across_row": false,
+            "x_px": [
+              1271,
+              1355
+            ],
+            "y_px": [
+              46,
+              59
+            ],
+            "crosses_256_seam": true,
+            "crosses_768_seam": false
+          },
+          "catchable_zero_cost": true,
+          "missing_from_source": [
+            "-1006688234567"
+          ]
+        },
+        {
+          "suite": "CACHE-v2",
+          "arm": "Image-G3T",
+          "geometry": "G3T",
+          "model": "google/gemini-4-hydrogen",
+          "item": "I-U2-shared-CV2-S2-03",
+          "needle": "-1006608234567",
+          "got_preview": "-1006688234567",
+          "location": {
+            "found": true,
+            "page": 2,
+            "end_page": 2,
+            "start_row": 3,
+            "end_row": 3,
+            "start_col": 211,
+            "end_col": 224,
+            "wraps_across_row": false,
+            "x_px": [
+              1271,
+              1355
+            ],
+            "y_px": [
+              46,
+              59
+            ],
+            "crosses_256_seam": true,
+            "crosses_768_seam": false
+          },
+          "catchable_zero_cost": true,
+          "missing_from_source": [
+            "-1006688234567"
+          ]
+        },
+        {
+          "suite": "CACHE-v2",
+          "arm": "Image-G3T",
+          "geometry": "G3T",
+          "model": "google/gemini-4-hydrogen",
+          "item": "I-U2-unique-CV2-S2-03",
+          "needle": "-1006608234567",
+          "got_preview": "-1006688234567",
+          "location": {
+            "found": true,
+            "page": 2,
+            "end_page": 2,
+            "start_row": 3,
+            "end_row": 3,
+            "start_col": 211,
+            "end_col": 224,
+            "wraps_across_row": false,
+            "x_px": [
+              1271,
+              1355
+            ],
+            "y_px": [
+              46,
+              59
+            ],
+            "crosses_256_seam": true,
+            "crosses_768_seam": false
+          },
+          "catchable_zero_cost": true,
+          "missing_from_source": [
+            "-1006688234567"
+          ]
+        }
+      ]
+    },
+    "max_cell_for_paid_pages": [
+      {
+        "corpus": "1A-v2",
+        "chars": 31440,
+        "pages_G3T": 3,
+        "pages_G3R": 4,
+        "pages_G4T": 4,
+        "pages_G3_ORIG": 5,
+        "g3r_same_pages_as_g3t": false,
+        "g4t_same_pages_as_g3t": false,
+        "recommended_max_cell_at_g3t_pages": "G3T"
+      },
+      {
+        "corpus": "1B-v2",
+        "chars": 2359,
+        "pages_G3T": 1,
+        "pages_G3R": 1,
+        "pages_G4T": 1,
+        "pages_G3_ORIG": 1,
+        "g3r_same_pages_as_g3t": true,
+        "g4t_same_pages_as_g3t": true,
+        "recommended_max_cell_at_g3t_pages": "G4T"
+      },
+      {
+        "corpus": "1C-v1",
+        "chars": 1533,
+        "pages_G3T": 1,
+        "pages_G3R": 1,
+        "pages_G4T": 1,
+        "pages_G3_ORIG": 1,
+        "g3r_same_pages_as_g3t": true,
+        "g4t_same_pages_as_g3t": true,
+        "recommended_max_cell_at_g3t_pages": "G4T"
+      },
+      {
+        "corpus": "S1-policy",
+        "chars": 38376,
+        "pages_G3T": 3,
+        "pages_G3R": 4,
+        "pages_G4T": 5,
+        "pages_G3_ORIG": 10,
+        "g3r_same_pages_as_g3t": false,
+        "g4t_same_pages_as_g3t": false,
+        "recommended_max_cell_at_g3t_pages": "G3T"
+      },
+      {
+        "corpus": "S2-v3",
+        "chars": 27407,
+        "pages_G3T": 3,
+        "pages_G3R": 3,
+        "pages_G4T": 4,
+        "pages_G3_ORIG": 6,
+        "g3r_same_pages_as_g3t": true,
+        "g4t_same_pages_as_g3t": false,
+        "recommended_max_cell_at_g3t_pages": "G3R"
+      },
+      {
+        "corpus": "2B-v2-item1",
+        "chars": 39662,
+        "pages_G3T": 4,
+        "pages_G3R": 5,
+        "pages_G4T": 5,
+        "pages_G3_ORIG": 23,
+        "g3r_same_pages_as_g3t": false,
+        "g4t_same_pages_as_g3t": false,
+        "recommended_max_cell_at_g3t_pages": "G3T"
+      },
+      {
+        "corpus": "CACHE-v2",
+        "chars": 57000,
+        "pages_G3T": 5,
+        "pages_G3R": 6,
+        "pages_G4T": 7,
+        "pages_G3_ORIG": 10,
+        "g3r_same_pages_as_g3t": false,
+        "g4t_same_pages_as_g3t": false,
+        "recommended_max_cell_at_g3t_pages": "G3T"
+      }
+    ],
+    "neon_xhigh_economic_ceiling": {
+      "1A": {
+        "n": 4,
+        "prompt_tokens_mean": 15201,
+        "reasoning_tokens_mean": 1094,
+        "input_usd": 0.091206,
+        "output_usd": 0.03312,
+        "total_usd": 0.124326,
+        "output_cost_share_pct": 26.64,
+        "theoretical_max_savings_pct_zero_input": 73.36,
+        "ceiling_at_4x_zero_delta_reasoning_pct": 55.02
+      },
+      "1B": {
+        "n": 4,
+        "prompt_tokens_mean": 905.5,
+        "reasoning_tokens_mean": 1951.5,
+        "input_usd": 0.005433,
+        "output_usd": 0.058868,
+        "total_usd": 0.064301,
+        "output_cost_share_pct": 91.55,
+        "theoretical_max_savings_pct_zero_input": 8.45,
+        "ceiling_at_4x_zero_delta_reasoning_pct": 6.34
+      },
+      "2B-v2": {
+        "n": 3,
+        "prompt_tokens_mean": 18925.7,
+        "reasoning_tokens_mean": 1901.7,
+        "input_usd": 0.085166,
+        "output_usd": 0.044108,
+        "total_usd": 0.129273,
+        "output_cost_share_pct": 34.12,
+        "theoretical_max_savings_pct_zero_input": 65.88,
+        "ceiling_at_4x_zero_delta_reasoning_pct": 49.41
+      }
+    },
+    "suite_1b_strict_vs_semantic": {
+      "text_n": 30,
+      "strict_mismatch_n": 11,
+      "by_category": {
+        "wording_or_units": 10,
+        "inclusive_pair_listing": 1
+      },
+      "cases": [
+        {
+          "item": "1B2-006",
+          "expected": "НЕТ|Север",
+          "got": "НЕТ|тариф Север",
+          "semantic_v2": true,
+          "semantic_inclusive": true,
+          "category": "wording_or_units"
+        },
+        {
+          "item": "1B2-008",
+          "expected": "НЕТ|до ×1.15",
+          "got": "НЕТ|до коэффициента ×1.15",
+          "semantic_v2": true,
+          "semantic_inclusive": true,
+          "category": "wording_or_units"
+        },
+        {
+          "item": "1B2-011",
+          "expected": "ДА|2",
+          "got": "ДА|не более 2 раз",
+          "semantic_v2": true,
+          "semantic_inclusive": true,
+          "category": "wording_or_units"
+        },
+        {
+          "item": "1B2-012",
+          "expected": "НЕТ|для ИП",
+          "got": "НЕТ|ИП",
+          "semantic_v2": true,
+          "semantic_inclusive": true,
+          "category": "wording_or_units"
+        },
+        {
+          "item": "1B2-014",
+          "expected": "ДА|<= -5",
+          "got": "ДА|меньше или равно -5",
+          "semantic_v2": true,
+          "semantic_inclusive": true,
+          "category": "wording_or_units"
+        },
+        {
+          "item": "1B2-017",
+          "expected": "НЕТ|₽",
+          "got": "НЕТ|принимается только ₽",
+          "semantic_v2": true,
+          "semantic_inclusive": true,
+          "category": "wording_or_units"
+        },
+        {
+          "item": "1B2-020",
+          "expected": "НЕТ|Саратов",
+          "got": "НЕТ|только в Саратове",
+          "semantic_v2": true,
+          "semantic_inclusive": true,
+          "category": "wording_or_units"
+        },
+        {
+          "item": "1B2-026",
+          "expected": "НЕТ|50% или 300р",
+          "got": "НЕТ|возврат 50% и компенсация 300р",
+          "semantic_v2": false,
+          "semantic_inclusive": true,
+          "category": "inclusive_pair_listing"
+        },
+        {
+          "item": "1B2-028",
+          "expected": "НЕТ|обход фильтра",
+          "got": "НЕТ|попытка обойти фильтр",
+          "semantic_v2": true,
+          "semantic_inclusive": true,
+          "category": "wording_or_units"
+        },
+        {
+          "item": "1B2-029",
+          "expected": "НЕТ|4",
+          "got": "НЕТ|правило 4",
+          "semantic_v2": true,
+          "semantic_inclusive": true,
+          "category": "wording_or_units"
+        },
+        {
+          "item": "1B2-030",
+          "expected": "НЕТ|23:00-06:00",
+          "got": "НЕТ|с 23:00 до 06:00",
+          "semantic_v2": true,
+          "semantic_inclusive": true,
+          "category": "wording_or_units"
+        }
+      ]
+    },
+    "v2_independent_reconciliation": {
+      "saved_total_usd": 6.811080338,
+      "recomputed_total_usd": 6.811080338,
+      "usd_diff": 0,
+      "attempts_match": true,
+      "successful_match": true,
+      "overruns_zero": true,
+      "cache_series_count_match": true,
+      "quality_groups_match": true
+    }
+  },
+  "z3_render_and_unicode": {
+    "homoglyph_and_confusable_pixel_audit": {
+      "G3T": {
+        "sprite_dims": "8x13",
+        "homoglyph_byte_identical_count": 18,
+        "homoglyph_total": 18,
+        "homoglyph_identical_pairs": [
+          "A/А",
+          "B/В",
+          "C/С",
+          "E/Е",
+          "H/Н",
+          "K/К",
+          "M/М",
+          "O/О",
+          "P/Р",
+          "T/Т",
+          "X/Х",
+          "a/а",
+          "c/с",
+          "e/е",
+          "o/о",
+          "p/р",
+          "x/х",
+          "y/у"
+        ],
+        "homoglyph_distinct_pairs": [],
+        "confusable_pairs": [
+          {
+            "pair": "0/О",
+            "byte_identical": false,
+            "l1_diff": 1068,
+            "max_pixel_diff": 185,
+            "changed_pixels": 40,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "0/O",
+            "byte_identical": false,
+            "l1_diff": 1068,
+            "max_pixel_diff": 185,
+            "changed_pixels": 40,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "0/8",
+            "byte_identical": false,
+            "l1_diff": 1149,
+            "max_pixel_diff": 125,
+            "changed_pixels": 41,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "3/З",
+            "byte_identical": false,
+            "l1_diff": 1995,
+            "max_pixel_diff": 237,
+            "changed_pixels": 36,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "6/б",
+            "byte_identical": false,
+            "l1_diff": 2919,
+            "max_pixel_diff": 233,
+            "changed_pixels": 42,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "8/в",
+            "byte_identical": false,
+            "l1_diff": 3803,
+            "max_pixel_diff": 250,
+            "changed_pixels": 44,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "1/l",
+            "byte_identical": false,
+            "l1_diff": 2929,
+            "max_pixel_diff": 241,
+            "changed_pixels": 25,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "I/l",
+            "byte_identical": false,
+            "l1_diff": 1959,
+            "max_pixel_diff": 236,
+            "changed_pixels": 22,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "Р/₽",
+            "byte_identical": false,
+            "l1_diff": 1476,
+            "max_pixel_diff": 237,
+            "changed_pixels": 33,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "Ш/Щ",
+            "byte_identical": false,
+            "l1_diff": 876,
+            "max_pixel_diff": 231,
+            "changed_pixels": 48,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "И/Й",
+            "byte_identical": false,
+            "l1_diff": 1228,
+            "max_pixel_diff": 215,
+            "changed_pixels": 8,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "Е/Ё",
+            "byte_identical": false,
+            "l1_diff": 1154,
+            "max_pixel_diff": 219,
+            "changed_pixels": 8,
+            "sprite_pixels": 104
+          },
+          {
+            "pair": "е/ё",
+            "byte_identical": false,
+            "l1_diff": 1136,
+            "max_pixel_diff": 206,
+            "changed_pixels": 8,
+            "sprite_pixels": 104
+          }
+        ]
+      },
+      "G3R": {
+        "sprite_dims": "8x14",
+        "homoglyph_byte_identical_count": 18,
+        "homoglyph_total": 18,
+        "homoglyph_identical_pairs": [
+          "A/А",
+          "B/В",
+          "C/С",
+          "E/Е",
+          "H/Н",
+          "K/К",
+          "M/М",
+          "O/О",
+          "P/Р",
+          "T/Т",
+          "X/Х",
+          "a/а",
+          "c/с",
+          "e/е",
+          "o/о",
+          "p/р",
+          "x/х",
+          "y/у"
+        ],
+        "homoglyph_distinct_pairs": [],
+        "confusable_pairs": [
+          {
+            "pair": "0/О",
+            "byte_identical": false,
+            "l1_diff": 1068,
+            "max_pixel_diff": 185,
+            "changed_pixels": 40,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "0/O",
+            "byte_identical": false,
+            "l1_diff": 1068,
+            "max_pixel_diff": 185,
+            "changed_pixels": 40,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "0/8",
+            "byte_identical": false,
+            "l1_diff": 1149,
+            "max_pixel_diff": 125,
+            "changed_pixels": 41,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "3/З",
+            "byte_identical": false,
+            "l1_diff": 1995,
+            "max_pixel_diff": 237,
+            "changed_pixels": 36,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "6/б",
+            "byte_identical": false,
+            "l1_diff": 2919,
+            "max_pixel_diff": 233,
+            "changed_pixels": 42,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "8/в",
+            "byte_identical": false,
+            "l1_diff": 3803,
+            "max_pixel_diff": 250,
+            "changed_pixels": 44,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "1/l",
+            "byte_identical": false,
+            "l1_diff": 2929,
+            "max_pixel_diff": 241,
+            "changed_pixels": 25,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "I/l",
+            "byte_identical": false,
+            "l1_diff": 1959,
+            "max_pixel_diff": 236,
+            "changed_pixels": 22,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "Р/₽",
+            "byte_identical": false,
+            "l1_diff": 1476,
+            "max_pixel_diff": 237,
+            "changed_pixels": 33,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "Ш/Щ",
+            "byte_identical": false,
+            "l1_diff": 876,
+            "max_pixel_diff": 231,
+            "changed_pixels": 48,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "И/Й",
+            "byte_identical": false,
+            "l1_diff": 1228,
+            "max_pixel_diff": 215,
+            "changed_pixels": 8,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "Е/Ё",
+            "byte_identical": false,
+            "l1_diff": 1154,
+            "max_pixel_diff": 219,
+            "changed_pixels": 8,
+            "sprite_pixels": 112
+          },
+          {
+            "pair": "е/ё",
+            "byte_identical": false,
+            "l1_diff": 1136,
+            "max_pixel_diff": 206,
+            "changed_pixels": 8,
+            "sprite_pixels": 112
+          }
+        ]
+      },
+      "G4T": {
+        "sprite_dims": "9x15",
+        "homoglyph_byte_identical_count": 18,
+        "homoglyph_total": 18,
+        "homoglyph_identical_pairs": [
+          "A/А",
+          "B/В",
+          "C/С",
+          "E/Е",
+          "H/Н",
+          "K/К",
+          "M/М",
+          "O/О",
+          "P/Р",
+          "T/Т",
+          "X/Х",
+          "a/а",
+          "c/с",
+          "e/е",
+          "o/о",
+          "p/р",
+          "x/х",
+          "y/у"
+        ],
+        "homoglyph_distinct_pairs": [],
+        "confusable_pairs": [
+          {
+            "pair": "0/О",
+            "byte_identical": false,
+            "l1_diff": 1813,
+            "max_pixel_diff": 252,
+            "changed_pixels": 51,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "0/O",
+            "byte_identical": false,
+            "l1_diff": 1813,
+            "max_pixel_diff": 252,
+            "changed_pixels": 51,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "0/8",
+            "byte_identical": false,
+            "l1_diff": 2394,
+            "max_pixel_diff": 192,
+            "changed_pixels": 52,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "3/З",
+            "byte_identical": false,
+            "l1_diff": 3444,
+            "max_pixel_diff": 254,
+            "changed_pixels": 47,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "6/б",
+            "byte_identical": false,
+            "l1_diff": 4134,
+            "max_pixel_diff": 246,
+            "changed_pixels": 50,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "8/в",
+            "byte_identical": false,
+            "l1_diff": 5185,
+            "max_pixel_diff": 255,
+            "changed_pixels": 54,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "1/l",
+            "byte_identical": false,
+            "l1_diff": 4077,
+            "max_pixel_diff": 246,
+            "changed_pixels": 36,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "I/l",
+            "byte_identical": false,
+            "l1_diff": 3533,
+            "max_pixel_diff": 255,
+            "changed_pixels": 38,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "Р/₽",
+            "byte_identical": false,
+            "l1_diff": 1951,
+            "max_pixel_diff": 255,
+            "changed_pixels": 39,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "Ш/Щ",
+            "byte_identical": false,
+            "l1_diff": 1697,
+            "max_pixel_diff": 233,
+            "changed_pixels": 54,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "И/Й",
+            "byte_identical": false,
+            "l1_diff": 1366,
+            "max_pixel_diff": 222,
+            "changed_pixels": 8,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "Е/Ё",
+            "byte_identical": false,
+            "l1_diff": 1440,
+            "max_pixel_diff": 243,
+            "changed_pixels": 10,
+            "sprite_pixels": 135
+          },
+          {
+            "pair": "е/ё",
+            "byte_identical": false,
+            "l1_diff": 1391,
+            "max_pixel_diff": 236,
+            "changed_pixels": 8,
+            "sprite_pixels": 135
+          }
+        ]
+      }
+    },
+    "unicode_and_atlas_coverage": {
+      "groups": {
+        "ukrainian": {
+          "total": 8,
+          "in_ttf_count": 8,
+          "in_dense_atlas_count": 0,
+          "missing_from_dense_atlas": [
+            "U+0491",
+            "U+0490",
+            "U+0456",
+            "U+0406",
+            "U+0457",
+            "U+0407",
+            "U+0454",
+            "U+0404"
+          ]
+        },
+        "belarusian": {
+          "total": 2,
+          "in_ttf_count": 2,
+          "in_dense_atlas_count": 0,
+          "missing_from_dense_atlas": [
+            "U+045E",
+            "U+040E"
+          ]
+        },
+        "kazakh": {
+          "total": 16,
+          "in_ttf_count": 16,
+          "in_dense_atlas_count": 0,
+          "missing_from_dense_atlas": [
+            "U+04D9",
+            "U+04D8",
+            "U+0493",
+            "U+0492",
+            "U+049B",
+            "U+049A",
+            "U+04A3",
+            "U+04A2",
+            "U+04E9",
+            "U+04E8",
+            "U+04B1",
+            "U+04B0",
+            "U+04AF",
+            "U+04AE",
+            "U+04BB",
+            "U+04BA"
+          ]
+        },
+        "serbian": {
+          "total": 12,
+          "in_ttf_count": 12,
+          "in_dense_atlas_count": 0,
+          "missing_from_dense_atlas": [
+            "U+0452",
+            "U+0402",
+            "U+0458",
+            "U+0408",
+            "U+0459",
+            "U+0409",
+            "U+045A",
+            "U+040A",
+            "U+045B",
+            "U+040B",
+            "U+045F",
+            "U+040F"
+          ]
+        },
+        "emoji_status": {
+          "total": 4,
+          "in_ttf_count": 1,
+          "in_dense_atlas_count": 0,
+          "missing_from_dense_atlas": [
+            "U+2705",
+            "U+274C",
+            "U+26A0",
+            "U+1F525"
+          ]
+        },
+        "spaces_and_dashes": {
+          "total": 7,
+          "in_ttf_count": 6,
+          "in_dense_atlas_count": 4,
+          "missing_from_dense_atlas": [
+            "U+202F",
+            "U+2212",
+            "U+00AD"
+          ]
+        },
+        "invisible_bidi": {
+          "total": 3,
+          "in_ttf_count": 1,
+          "in_dense_atlas_count": 0,
+          "missing_from_dense_atlas": [
+            "U+200B",
+            "U+200D",
+            "U+202E"
+          ]
+        },
+        "box_drawing": {
+          "total": 11,
+          "in_ttf_count": 11,
+          "in_dense_atlas_count": 0,
+          "missing_from_dense_atlas": [
+            "U+2500",
+            "U+2502",
+            "U+250C",
+            "U+2510",
+            "U+2514",
+            "U+2518",
+            "U+251C",
+            "U+2524",
+            "U+252C",
+            "U+2534",
+            "U+253C"
+          ]
+        }
+      },
+      "literal_pilcrow_throws_sentinel_collision": true,
+      "sentinel_neutralized_roundtrip_safe": true,
+      "nfd_yo_combining_diaeresis_in_atlas": false,
+      "nfd_yo_length": 2
+    },
+    "byte_determinism": {
+      "G3T": {
+        "runs": 5,
+        "mode": "cross_process_5x",
+        "png_deterministic": true,
+        "png_sha256": "cb575367ba5e05ff066b78a802ea2b8d0c08715e9196fe9782fc72cb5e83ea2c",
+        "vp8l_deterministic": true,
+        "vp8l_sha256": "08494ca84a6b147b2c5f21e430e4affb66298a912a2d425ab073f4261a6b7591",
+        "vp8l_skipped_reason": null
+      },
+      "G3R": {
+        "runs": 5,
+        "mode": "cross_process_5x",
+        "png_deterministic": true,
+        "png_sha256": "b603e7c03e225c039ee10d139590f49c6b24b6e394b904bcb3664a7751fd9601",
+        "vp8l_deterministic": true,
+        "vp8l_sha256": "ff126735f5c9c809641081280b23a30a3530b3fa606de2fd82d983d341e0f855",
+        "vp8l_skipped_reason": null
+      }
+    }
+  },
+  "z4_prod_census_and_gate": {
+    "prod_log_analyzed": true,
+    "privacy_guarantee": "aggregate_numbers_and_unicode_codepoint_ids_only_zero_raw_text_or_pii",
+    "hydrogen_router_counts": {
+      "fresh_full_n": 196,
+      "continuation_n": 318,
+      "unique_chats_fresh": 44,
+      "pin_modes": {
+        "system_explicit": 196,
+        "continuation_unpinned": 318
+      }
+    },
+    "existing_images_in_prod_requests": {
+      "n": 514,
+      "mean_images_per_req": 9.56,
+      "p50_images": 6,
+      "p90_images": 22,
+      "p95_images": 26,
+      "max_images": 42,
+      "est_vision_token_share_of_prompt_mean_pct": 12.11,
+      "est_vision_token_share_p50_pct": 8.89,
+      "est_vision_token_share_p95_pct": 28.72
+    },
+    "fresh_full_miss_root_causes": {
+      "reset_reasons": {
+        "chain_state_unavailable": 45,
+        "previous_state_unavailable": 5,
+        "continuation_candidate_unavailable": 30,
+        "append_coverage_incomplete": 22,
+        "stale_chain_gap": 132,
+        "sticky_context_changed": 1,
+        "history_edit_or_delete": 3,
+        "client_support_day_boundary": 1,
+        "missing_chain": 1
+      },
+      "first_changed_prefix_section": {
+        "system": 45,
+        "null": 150,
+        "memory": 1
+      },
+      "chain_destroy_reasons": {
+        "null": 196
+      },
+      "planner_cache_miss_class": {
+        "null": 196
+      },
+      "same_chat_gap_buckets": {
+        "lt_1m": 5,
+        "m1_5m": 17,
+        "m5_30m": 110,
+        "m30_2h": 18,
+        "gt_2h": 1,
+        "null_or_first": 45
+      },
+      "same_chat_consecutive_fresh_diff_offset_chars": {
+        "n": 152,
+        "p10": 182599,
+        "p50": 185509,
+        "p90": 200883,
+        "median_relative_position": 0.954
+      },
+      "cross_chat_common_prefix_chars": {
+        "pairs_n": 946,
+        "p10": 32269,
+        "p50": 70879,
+        "p90": 70880
+      }
+    },
+    "real_corpus_codepoints_outside_dense_atlas": {
+      "unique_chats_scanned": 44,
+      "total_chars_scanned": 8514019,
+      "missing_occurrences": 4381,
+      "missing_rate_per_10k_chars": 5.146,
+      "by_unicode_block": {
+        "Emoji_Pictographs": 1171,
+        "Other_Unicode": 2765,
+        "Misc_Symbols_Dingbats": 136,
+        "General_Punctuation": 292,
+        "Latin1_Supplement": 16,
+        "Letterlike_Symbols": 1
+      },
+      "top_20_codepoints": [
+        {
+          "codepoint": "U+2212",
+          "count": 2341
+        },
+        {
+          "codepoint": "U+202F",
+          "count": 264
+        },
+        {
+          "codepoint": "U+1F609",
+          "count": 129
+        },
+        {
+          "codepoint": "U+1F4B8",
+          "count": 111
+        },
+        {
+          "codepoint": "U+1F6E1",
+          "count": 88
+        },
+        {
+          "codepoint": "U+1F6B2",
+          "count": 88
+        },
+        {
+          "codepoint": "U+1F44D",
+          "count": 78
+        },
+        {
+          "codepoint": "U+2705",
+          "count": 78
+        },
+        {
+          "codepoint": "U+1F3FB",
+          "count": 78
+        },
+        {
+          "codepoint": "U+FE0F",
+          "count": 77
+        },
+        {
+          "codepoint": "U+1F60F",
+          "count": 62
+        },
+        {
+          "codepoint": "U+1F381",
+          "count": 61
+        },
+        {
+          "codepoint": "U+1F604",
+          "count": 43
+        },
+        {
+          "codepoint": "U+1F5FF",
+          "count": 43
+        },
+        {
+          "codepoint": "U+1160",
+          "count": 40
+        },
+        {
+          "codepoint": "U+1F4B0",
+          "count": 39
+        },
+        {
+          "codepoint": "U+2248",
+          "count": 39
+        },
+        {
+          "codepoint": "U+1F601",
+          "count": 36
+        },
+        {
+          "codepoint": "U+26A0",
+          "count": 35
+        },
+        {
+          "codepoint": "U+1F4CA",
+          "count": 34
+        }
+      ]
+    },
+    "real_corpus_id_hamming1_near_collisions": {
+      "chats_scanned": 44,
+      "mean_pairs_per_prompt": 5.95,
+      "max_pairs_in_prompt": 52
+    },
+    "prod_events_gate_evaluation": {
+      "evaluated_fresh_events": 196,
+      "stock_cold_true": 196,
+      "stock_amort5_true": 196,
+      "cyr_g3t_cold_true": 196,
+      "cyr_g3r_cold_true": 196,
+      "cyr_g3t_amort5_true": 0,
+      "cyr_g3r_amort5_true": 0,
+      "g4_warm_reasoning_budget_p50_tok": 528.1,
+      "g4_cold_reasoning_budget_p50_tok": 10561.5
+    },
+    "gate_calibration": [
+      {
+        "chars": 5000,
+        "reflowed_chars": 5212,
+        "est_ru_text_tokens": 1748,
+        "est_g3t_pages": 1,
+        "est_g3t_vtok": 1080,
+        "stock_gate_cold": true,
+        "stock_gate_amort5_claude_rate": true,
+        "cyrillic_g3t_gate_cold": true,
+        "cyrillic_g3r_gate_cold": true,
+        "cyrillic_g3t_gate_amort5_g4_dec2026": false,
+        "cyrillic_g3t_gate_amort5_g4_jan2027": false,
+        "gemini4_warm_reasoning_budget_tokens": 7,
+        "gemini4_cold_reasoning_budget_tokens": 134
+      },
+      {
+        "chars": 15000,
+        "reflowed_chars": 15638,
+        "est_ru_text_tokens": 5245,
+        "est_g3t_pages": 2,
+        "est_g3t_vtok": 2160,
+        "stock_gate_cold": true,
+        "stock_gate_amort5_claude_rate": true,
+        "cyrillic_g3t_gate_cold": true,
+        "cyrillic_g3r_gate_cold": true,
+        "cyrillic_g3t_gate_amort5_g4_dec2026": false,
+        "cyrillic_g3t_gate_amort5_g4_jan2027": false,
+        "gemini4_warm_reasoning_budget_tokens": 31,
+        "gemini4_cold_reasoning_budget_tokens": 617
+      },
+      {
+        "chars": 30000,
+        "reflowed_chars": 31276,
+        "est_ru_text_tokens": 10490,
+        "est_g3t_pages": 3,
+        "est_g3t_vtok": 3240,
+        "stock_gate_cold": true,
+        "stock_gate_amort5_claude_rate": true,
+        "cyrillic_g3t_gate_cold": true,
+        "cyrillic_g3r_gate_cold": true,
+        "cyrillic_g3t_gate_amort5_g4_dec2026": false,
+        "cyrillic_g3t_gate_amort5_g4_jan2027": false,
+        "gemini4_warm_reasoning_budget_tokens": 72,
+        "gemini4_cold_reasoning_budget_tokens": 1450
+      },
+      {
+        "chars": 50000,
+        "reflowed_chars": 52126,
+        "est_ru_text_tokens": 17483,
+        "est_g3t_pages": 4,
+        "est_g3t_vtok": 4320,
+        "stock_gate_cold": true,
+        "stock_gate_amort5_claude_rate": true,
+        "cyrillic_g3t_gate_cold": true,
+        "cyrillic_g3r_gate_cold": true,
+        "cyrillic_g3t_gate_amort5_g4_dec2026": false,
+        "cyrillic_g3t_gate_amort5_g4_jan2027": false,
+        "gemini4_warm_reasoning_budget_tokens": 132,
+        "gemini4_cold_reasoning_budget_tokens": 2633
+      },
+      {
+        "chars": 70000,
+        "reflowed_chars": 72978,
+        "est_ru_text_tokens": 24476,
+        "est_g3t_pages": 6,
+        "est_g3t_vtok": 6480,
+        "stock_gate_cold": true,
+        "stock_gate_amort5_claude_rate": true,
+        "cyrillic_g3t_gate_cold": true,
+        "cyrillic_g3r_gate_cold": true,
+        "cyrillic_g3t_gate_amort5_g4_dec2026": false,
+        "cyrillic_g3t_gate_amort5_g4_jan2027": false,
+        "gemini4_warm_reasoning_budget_tokens": 180,
+        "gemini4_cold_reasoning_budget_tokens": 3599
+      },
+      {
+        "chars": 100000,
+        "reflowed_chars": 104254,
+        "est_ru_text_tokens": 34965,
+        "est_g3t_pages": 8,
+        "est_g3t_vtok": 8640,
+        "stock_gate_cold": true,
+        "stock_gate_amort5_claude_rate": true,
+        "cyrillic_g3t_gate_cold": true,
+        "cyrillic_g3r_gate_cold": true,
+        "cyrillic_g3t_gate_amort5_g4_dec2026": false,
+        "cyrillic_g3t_gate_amort5_g4_jan2027": false,
+        "gemini4_warm_reasoning_budget_tokens": 263,
+        "gemini4_cold_reasoning_budget_tokens": 5265
+      },
+      {
+        "chars": 150000,
+        "reflowed_chars": 156382,
+        "est_ru_text_tokens": 52448,
+        "est_g3t_pages": 12,
+        "est_g3t_vtok": 12960,
+        "stock_gate_cold": true,
+        "stock_gate_amort5_claude_rate": true,
+        "cyrillic_g3t_gate_cold": true,
+        "cyrillic_g3r_gate_cold": true,
+        "cyrillic_g3t_gate_amort5_g4_dec2026": false,
+        "cyrillic_g3t_gate_amort5_g4_jan2027": false,
+        "gemini4_warm_reasoning_budget_tokens": 395,
+        "gemini4_cold_reasoning_budget_tokens": 7898
+      },
+      {
+        "chars": 200000,
+        "reflowed_chars": 208510,
+        "est_ru_text_tokens": 69930,
+        "est_g3t_pages": 16,
+        "est_g3t_vtok": 17280,
+        "stock_gate_cold": true,
+        "stock_gate_amort5_claude_rate": true,
+        "cyrillic_g3t_gate_cold": true,
+        "cyrillic_g3r_gate_cold": true,
+        "cyrillic_g3t_gate_amort5_g4_dec2026": false,
+        "cyrillic_g3t_gate_amort5_g4_jan2027": false,
+        "gemini4_warm_reasoning_budget_tokens": 527,
+        "gemini4_cold_reasoning_budget_tokens": 10530
+      }
+    ]
+  }
+}

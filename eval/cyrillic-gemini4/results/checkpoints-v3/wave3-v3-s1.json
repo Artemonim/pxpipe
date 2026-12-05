@@ -1,0 +1,108 @@
+{
+  "schema_version": 3,
+  "run": "wave3-v3-s1",
+  "stages": [
+    {
+      "stage": "p6",
+      "planned": 46,
+      "completed_new": 2,
+      "failures_count": 0,
+      "failures": []
+    },
+    {
+      "stage": "p7_confirm",
+      "planned": 90,
+      "completed_new": 0,
+      "failures_count": 0,
+      "failures": []
+    }
+  ],
+  "total_failures": 0,
+  "key_usage_baseline": {
+    "usage": 30.210827094,
+    "usage_daily": 24.565253169,
+    "usage_weekly": 30.210827094,
+    "usage_monthly": 30.210827094,
+    "limit": 50,
+    "limit_remaining": 25.434746831
+  },
+  "key_usage_final": {
+    "usage": 30.266105094,
+    "usage_daily": 24.620531169,
+    "usage_weekly": 30.266105094,
+    "usage_monthly": 30.266105094,
+    "limit": 50,
+    "limit_remaining": 25.379468831
+  },
+  "budget": {
+    "hard_max_usd": 30,
+    "soft_stop_usd": 29,
+    "combined": {
+      "v2_total": 6.811080338,
+      "v3_total": 5.424043725,
+      "confirmed": 12.180899813,
+      "ambiguous": 0.05422425,
+      "estimated": 0,
+      "total": 12.235124063
+    },
+    "v3": {
+      "confirmed": 5.391955725,
+      "ambiguous": 0.032088,
+      "estimated": 0,
+      "total": 5.424043725
+    },
+    "by_envelope": {
+      "p1_diagnostics": {
+        "limit_usd": 2.9,
+        "confirmed": 0.776554125,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.776554125
+      },
+      "p2_s2_memory": {
+        "limit_usd": 4.5,
+        "confirmed": 0.940200375,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.940200375
+      },
+      "p3_s1_hybrid": {
+        "limit_usd": 3,
+        "confirmed": 0.3943638,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.3943638
+      },
+      "p4_techlead_neon": {
+        "limit_usd": 6.8,
+        "confirmed": 2.43406665,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 2.43406665
+      },
+      "p5_fonts_optics": {
+        "limit_usd": 1,
+        "confirmed": 0.385899,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.385899
+      },
+      "p6_modalities_ops": {
+        "limit_usd": 1.8,
+        "confirmed": 0.223993275,
+        "ambiguous": 0.032088,
+        "estimated": 0,
+        "total": 0.256081275
+      },
+      "p7_confirm": {
+        "limit_usd": 2,
+        "confirmed": 0.2368785,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.2368785
+      }
+    }
+  },
+  "status": "completed",
+  "updated_at": "2026-12-05T15:53:01.862Z"
+}
