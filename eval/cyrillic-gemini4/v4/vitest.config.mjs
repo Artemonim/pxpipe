@@ -1,0 +1,9 @@
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  root: 'eval/cyrillic-gemini4/v4',
+  test: {
+    include: ['w0-contract.test.mjs'],
+    environment: 'node',
+  },
+});

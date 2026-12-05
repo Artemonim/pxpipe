@@ -1,0 +1,166 @@
+{
+  "extractor": {
+    "seed": 20261205,
+    "cases": 160,
+    "budget_violations": 0,
+    "unstable_output": 0,
+    "invented_values": 0,
+    "ordinary_amounts": 3175,
+    "missing_extracted_amounts": 0,
+    "missing_printed_amounts": 0
+  },
+  "detector": {
+    "substring": {
+      "arithmetic": {
+        "correct": 1,
+        "false_alarm": 1,
+        "incorrect": 1,
+        "missed_error": 0
+      },
+      "inflection": {
+        "correct": 1,
+        "false_alarm": 1,
+        "incorrect": 1,
+        "missed_error": 0
+      },
+      "attribution": {
+        "correct": 1,
+        "false_alarm": 0,
+        "incorrect": 1,
+        "missed_error": 1
+      },
+      "negation": {
+        "correct": 1,
+        "false_alarm": 0,
+        "incorrect": 1,
+        "missed_error": 1
+      }
+    },
+    "scoped_polarity": {
+      "cases": 4,
+      "decisions_correct": 4
+    }
+  },
+  "renderer": {
+    "python": "3.13.11",
+    "pillow": "11.3.0",
+    "canvas_comparison": {
+      "public_ru": {
+        "node_pages": 1,
+        "pillow_pages": 1,
+        "paired_pixels": 1141504,
+        "different_pixels": 3070,
+        "union_ink_pixels": 3086,
+        "mean_absolute_gray_difference": 0.24995532210136803,
+        "node_png_bytes": 4076,
+        "pillow_png_bytes": 4115
+      },
+      "telegram_holdout": {
+        "node_pages": 1,
+        "pillow_pages": 1,
+        "paired_pixels": 1141504,
+        "different_pixels": 12894,
+        "union_ink_pixels": 12938,
+        "mean_absolute_gray_difference": 1.0698043984077148,
+        "node_png_bytes": 9339,
+        "pillow_png_bytes": 9666
+      },
+      "multipage_layout": {
+        "node_pages": 10,
+        "pillow_pages": 10,
+        "paired_pixels": 11415040,
+        "different_pixels": 736800,
+        "union_ink_pixels": 740640,
+        "mean_absolute_gray_difference": 5.998927730432833,
+        "node_png_bytes": 304223,
+        "pillow_png_bytes": 310832
+      }
+    },
+    "g3t_comparison": {
+      "public_ru": {
+        "unsupported_codepoints_n": 0,
+        "comparison": {
+          "node_pages": 1,
+          "pillow_pages": 1,
+          "paired_pixels": 1141504,
+          "different_pixels": 2019,
+          "union_ink_pixels": 2030,
+          "mean_absolute_gray_difference": 0.07477503363982956,
+          "node_png_bytes": 4068,
+          "pillow_png_bytes": 4109
+        }
+      },
+      "telegram_holdout": {
+        "unsupported_codepoints_n": 6,
+        "comparison": null
+      },
+      "multipage_layout": {
+        "unsupported_codepoints_n": 0,
+        "comparison": {
+          "node_pages": 2,
+          "pillow_pages": 2,
+          "paired_pixels": 2283008,
+          "different_pixels": 495360,
+          "union_ink_pixels": 499200,
+          "mean_absolute_gray_difference": 9.204908611796366,
+          "node_png_bytes": 19949,
+          "pillow_png_bytes": 22837
+        }
+      }
+    },
+    "gil_enabled": true,
+    "workload_utf8_bytes": [
+      659,
+      323,
+      285,
+      291,
+      311,
+      268,
+      305,
+      322,
+      286,
+      296
+    ],
+    "benchmarks": [
+      {
+        "workers": 1,
+        "jobs": 10,
+        "batch_wall_s": 0.11461259995121509,
+        "jobs_per_s": 87.25044196062653,
+        "service_p50_ms": 10.557400004472584,
+        "service_p95_ms": 19.384399987757206
+      },
+      {
+        "workers": 10,
+        "jobs": 10,
+        "batch_wall_s": 0.08195359993260354,
+        "jobs_per_s": 122.02026522597829,
+        "service_p50_ms": 49.80690003139898,
+        "service_p95_ms": 81.59029996022582
+      },
+      {
+        "workers": 10,
+        "jobs": 10,
+        "batch_wall_s": 0.08068110002204776,
+        "jobs_per_s": 123.9447652209414,
+        "service_p50_ms": 68.9632500289008,
+        "service_p95_ms": 76.5242000343278
+      },
+      {
+        "workers": 1,
+        "jobs": 10,
+        "batch_wall_s": 0.11183449998497963,
+        "jobs_per_s": 89.41784513136008,
+        "service_p50_ms": 10.296899999957532,
+        "service_p95_ms": 19.208000041544437
+      }
+    ]
+  },
+  "load": {
+    "input_utf8_bytes": 1000000,
+    "pages": 41,
+    "encoded_bytes": 440487,
+    "wall_ms": 668.0636000000004,
+    "process_peak_rss_kib": 253064
+  }
+}
