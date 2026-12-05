@@ -12,6 +12,7 @@ import {
   GEMINI_3_6_FLASH_PROFILE,
 } from '../src/core/gemini-model-profiles.js';
 import { visionTokensForModel } from '../src/core/openai.js';
+import { openAICacheReadRate } from '../src/core/openai-savings.js';
 import { resolveGptProfile } from '../src/core/gpt-model-profiles.js';
 
 describe('Gemini Model Profiles & Identification', () => {
@@ -98,6 +99,17 @@ describe('Gemini Model Profiles & Identification', () => {
     expect(resolveGeminiProfile('gemini-4-custom')).toBe(GEMINI_PROFILE);
     expect(resolveGeminiProfile('gemini-3.9-flash')).toBe(GEMINI_LEGACY_PROFILE);
     expect(resolveGeminiProfile()).toBe(GEMINI_PROFILE);
+
+    // * Gemini 4+ pricing: 95% cache-read discount (0.05) and 5x output/reasoning rate;
+    // * legacy Gemini 3.x retains 0.25 / 4.
+    expect(GEMINI_PROFILE.cacheReadRate).toBe(0.05);
+    expect(GEMINI_PROFILE.outputRate).toBe(5);
+    expect(openAICacheReadRate('gemini-4-flash')).toBe(0.05);
+    expect(openAICacheReadRate('gemini-4-hydrogen')).toBe(0.05);
+    expect(resolveGptProfile('gemini-4-hydrogen').outputRate).toBe(5);
+    expect(GEMINI_LEGACY_PROFILE.cacheReadRate).toBe(0.25);
+    expect(GEMINI_LEGACY_PROFILE.outputRate).toBe(4);
+    expect(openAICacheReadRate('gemini-3.6-flash')).toBe(0.25);
   });
 
   it('uses the measured production-geometry image cost', () => {

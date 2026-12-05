@@ -1,0 +1,101 @@
+{
+  "schema_version": 2,
+  "run": "cache-v2-s1-e96d2a3672",
+  "command": "cache-v2",
+  "series": 1,
+  "planned_calls": 12,
+  "completed_new": 11,
+  "failures": [
+    {
+      "item": "I-U2-shared-CV2-S1-02",
+      "arm": "Image-G3R",
+      "code": "network_error",
+      "message": "[openrouter] fetch failed"
+    }
+  ],
+  "key_usage_baseline": {
+    "usage": 24.833820342,
+    "usage_daily": 19.188246417,
+    "usage_weekly": 24.833820342,
+    "usage_monthly": 24.833820342,
+    "limit": 50,
+    "limit_remaining": 30.811753583
+  },
+  "key_usage_final": {
+    "usage": 24.874655704,
+    "usage_daily": 19.229081779,
+    "usage_weekly": 24.874655704,
+    "usage_monthly": 24.874655704,
+    "limit": 50,
+    "limit_remaining": 30.770918221
+  },
+  "budget": {
+    "hard_max_usd": 30,
+    "soft_stop_usd": 29,
+    "confirmed": 6.788944088,
+    "ambiguous": 0.02213625,
+    "estimated": 0,
+    "total": 6.811080338,
+    "projected_usd": 6.811080338,
+    "by_envelope": {
+      "smoke_probe": {
+        "limit_usd": 0.6,
+        "confirmed": 0.10483725,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.10483725
+      },
+      "cache_v2": {
+        "limit_usd": 2.8,
+        "confirmed": 0.5408745,
+        "ambiguous": 0.02213625,
+        "estimated": 0,
+        "total": 0.56301075
+      },
+      "phase1_v2": {
+        "limit_usd": 4.5,
+        "confirmed": 1.558275712,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 1.558275712
+      },
+      "s1_v2": {
+        "limit_usd": 4,
+        "confirmed": 0.474259575,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.474259575
+      },
+      "s2_v3": {
+        "limit_usd": 4.2,
+        "confirmed": 0.860688563,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.860688563
+      },
+      "techlead_2b_v2": {
+        "limit_usd": 6.5,
+        "confirmed": 1.5981198,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 1.5981198
+      },
+      "neon_targeted": {
+        "limit_usd": 3,
+        "confirmed": 0.9561735,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.9561735
+      },
+      "replication": {
+        "limit_usd": 3.4,
+        "confirmed": 0.695715188,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.695715188
+      }
+    }
+  },
+  "status": "failed",
+  "updated_at": "2026-12-05T10:51:01.316Z"
+}

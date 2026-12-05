@@ -47,9 +47,13 @@ export const GEMINI_3_6_FLASH_PROFILE: GptModelProfile = GEMINI_LEGACY_PROFILE;
 /** Dedicated Gemini 4+ profile. Shares the validated 1568×728 (49×22 patch)
  *  canvas geometry while raising the history page ceiling from the legacy 32-page
  *  cap to 96 pages (matching CLAUDE_PROFILE) and using 'mixed' responses grouping
- *  so long multi-hundred-turn agent sessions stay collapsed past 32 pages. */
+ *  so long multi-hundred-turn agent sessions stay collapsed past 32 pages.
+ *  Gemini 4 implicit cache reads bill at 5% of base input (95% discount) and
+ *  output/reasoning tokens bill at 5× base input across Flex/Standard tiers. */
 export const GEMINI_PROFILE: GptModelProfile = {
   ...GEMINI_LEGACY_PROFILE,
+  cacheReadRate: 0.05,
+  outputRate: 5,
   history: {
     ...GEMINI_LEGACY_PROFILE.history,
     maxImages: 96,

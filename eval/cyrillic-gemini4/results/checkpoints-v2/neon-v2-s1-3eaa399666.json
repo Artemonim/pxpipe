@@ -1,0 +1,119 @@
+{
+  "schema_version": 2,
+  "run": "neon-v2-s1-3eaa399666",
+  "command": "neon-v2",
+  "series": 1,
+  "planned_calls": 26,
+  "completed_new": 22,
+  "failures": [
+    {
+      "item": "1A2-033",
+      "arm": "Image",
+      "code": "truncated",
+      "message": "[openrouter] truncated completion finish_reason=length; technical/transport error, not OCR"
+    },
+    {
+      "item": "1A2-034",
+      "arm": "Image",
+      "code": "truncated",
+      "message": "[openrouter] truncated completion finish_reason=length; technical/transport error, not OCR"
+    },
+    {
+      "item": "1A2-035",
+      "arm": "Image",
+      "code": "truncated",
+      "message": "[openrouter] truncated completion finish_reason=length; technical/transport error, not OCR"
+    },
+    {
+      "item": "1A2-036",
+      "arm": "Image",
+      "code": "truncated",
+      "message": "[openrouter] truncated completion finish_reason=length; technical/transport error, not OCR"
+    }
+  ],
+  "key_usage_baseline": {
+    "usage": 23.685385359,
+    "usage_daily": 18.039811434,
+    "usage_weekly": 23.685385359,
+    "usage_monthly": 23.685385359,
+    "limit": 50,
+    "limit_remaining": 31.960188566
+  },
+  "key_usage_final": {
+    "usage": 24.383483032,
+    "usage_daily": 18.737909107,
+    "usage_weekly": 24.383483032,
+    "usage_monthly": 24.383483032,
+    "limit": 50,
+    "limit_remaining": 31.262090893
+  },
+  "budget": {
+    "hard_max_usd": 30,
+    "soft_stop_usd": 29,
+    "confirmed": 6.5876871,
+    "ambiguous": 0,
+    "estimated": 0,
+    "total": 6.5876871,
+    "projected_usd": 6.5876871,
+    "by_envelope": {
+      "smoke_probe": {
+        "limit_usd": 0.6,
+        "confirmed": 0.10483725,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.10483725
+      },
+      "cache_v2": {
+        "limit_usd": 2.8,
+        "confirmed": 0.339617513,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.339617513
+      },
+      "phase1_v2": {
+        "limit_usd": 4.5,
+        "confirmed": 1.558275712,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 1.558275712
+      },
+      "s1_v2": {
+        "limit_usd": 4,
+        "confirmed": 0.474259575,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.474259575
+      },
+      "s2_v3": {
+        "limit_usd": 4.2,
+        "confirmed": 0.860688563,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.860688563
+      },
+      "techlead_2b_v2": {
+        "limit_usd": 6.5,
+        "confirmed": 1.5981198,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 1.5981198
+      },
+      "neon_targeted": {
+        "limit_usd": 3,
+        "confirmed": 0.9561735,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.9561735
+      },
+      "replication": {
+        "limit_usd": 3.4,
+        "confirmed": 0.695715188,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.695715188
+      }
+    }
+  },
+  "status": "failed",
+  "updated_at": "2026-12-05T10:43:20.884Z"
+}

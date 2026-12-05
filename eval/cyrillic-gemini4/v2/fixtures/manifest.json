@@ -1,0 +1,27 @@
+{
+  "schema_version": 2,
+  "seed": 20261205,
+  "deterministic": true,
+  "synthetic_only": true,
+  "generator": "eval/cyrillic-gemini4/v2/fixtures-v2.mjs",
+  "files": {
+    "suite-s2-v3.json": {
+      "sha256": "bf7682488371bc73dcb4ade63bf0627d2afb63c58466b07981ca56f6a835f5a4",
+      "bytes": 61599,
+      "fixture_id": "suite-s2-v3",
+      "protocol": "S2-v3"
+    },
+    "suite-2b-v2.json": {
+      "sha256": "18ce97c5e32a2158b88e6d4e140a3894916713741f83ce49d9bd781607cd184c",
+      "bytes": 1953367,
+      "fixture_id": "suite-2b-v2",
+      "protocol": "2B-v2"
+    },
+    "cache-v2.json": {
+      "sha256": "335bfe43385763cdb21b7789c1185b124b6d63ca8559bfa95fa95bf383893f00",
+      "bytes": 201424,
+      "fixture_id": "cache-v2",
+      "protocol": "CACHE-v2"
+    }
+  }
+}

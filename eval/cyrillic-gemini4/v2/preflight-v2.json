@@ -1,0 +1,393 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-12-05T10:09:54.304Z",
+  "geometries": [
+    {
+      "id": "G3_ORIG",
+      "kind": "v1_baseline",
+      "description": "v1 G3 baseline (JetBrains Mono 10px, 8x16 cell, no reflow)",
+      "fontPx": 10,
+      "reflow": false,
+      "cellW": 8,
+      "cellH": 16,
+      "cellPitchH": 16,
+      "spriteW": 8,
+      "spriteH": 16,
+      "leftOverhang": 0,
+      "rightOverhang": 0,
+      "cols": 195,
+      "rows": 45,
+      "capacity": 8775,
+      "glyphCount": 396,
+      "canvas": "1568x728",
+      "primaryOnly": true,
+      "fallbackRegistered": false,
+      "fontSha256": null,
+      "inkBounds": null,
+      "requiredCheckCodepointCount": 273,
+      "sentinelCodepoint": "U+00B6",
+      "sample_png_bytes": 28122,
+      "corpora": {
+        "1A-v2": {
+          "pages": 5,
+          "source_chars": 31440,
+          "est_vision_tokens": 5400
+        },
+        "S1-policy": {
+          "pages": 10,
+          "source_chars": 38376,
+          "est_vision_tokens": 10800
+        },
+        "S2-v2": {
+          "pages": 7,
+          "source_chars": 27059,
+          "est_vision_tokens": 7560
+        },
+        "S2-v3": {
+          "pages": 6,
+          "source_chars": 27407,
+          "est_vision_tokens": 6480
+        },
+        "2B-v2-item1": {
+          "pages": 23,
+          "source_chars": 39662,
+          "est_vision_tokens": 24840
+        },
+        "CACHE-v2": {
+          "pages": 10,
+          "source_chars": 57000,
+          "est_vision_tokens": 10800
+        },
+        "real-scale": {
+          "pages": 50,
+          "source_chars": 198155,
+          "est_vision_tokens": 54000
+        },
+        "2B-v2-all25": {
+          "total_pages": 615,
+          "min_pages": 22,
+          "max_pages": 29
+        }
+      },
+      "encode_bench": null
+    },
+    {
+      "id": "G3R",
+      "kind": "v1_trimmed",
+      "description": "Audit candidate G3R (v1 G3 trimmed to 8x14, reflow with ¶)",
+      "fontPx": 10,
+      "reflow": true,
+      "cellW": 8,
+      "cellH": 14,
+      "cellPitchH": 14,
+      "spriteW": 8,
+      "spriteH": 14,
+      "leftOverhang": 0,
+      "rightOverhang": 0,
+      "cols": 195,
+      "rows": 51,
+      "capacity": 9945,
+      "glyphCount": 395,
+      "canvas": "1568x728",
+      "primaryOnly": true,
+      "fallbackRegistered": false,
+      "fontSha256": null,
+      "inkBounds": null,
+      "requiredCheckCodepointCount": 273,
+      "sentinelCodepoint": "U+00B6",
+      "sample_png_bytes": 24214,
+      "corpora": {
+        "1A-v2": {
+          "pages": 4,
+          "source_chars": 31440,
+          "est_vision_tokens": 4320
+        },
+        "S1-policy": {
+          "pages": 4,
+          "source_chars": 38376,
+          "est_vision_tokens": 4320
+        },
+        "S2-v2": {
+          "pages": 3,
+          "source_chars": 27059,
+          "est_vision_tokens": 3240
+        },
+        "S2-v3": {
+          "pages": 3,
+          "source_chars": 27407,
+          "est_vision_tokens": 3240
+        },
+        "2B-v2-item1": {
+          "pages": 5,
+          "source_chars": 39662,
+          "est_vision_tokens": 5400
+        },
+        "CACHE-v2": {
+          "pages": 6,
+          "source_chars": 57000,
+          "est_vision_tokens": 6480
+        },
+        "real-scale": {
+          "pages": 21,
+          "source_chars": 198155,
+          "est_vision_tokens": 22680
+        },
+        "2B-v2-all25": {
+          "total_pages": 125,
+          "min_pages": 5,
+          "max_pages": 5
+        }
+      },
+      "encode_bench": {
+        "corpus": "S2-v3",
+        "pages": 3,
+        "png_parallel_ms": 12.2,
+        "png_bytes": 264930,
+        "vp8l_seq_ms": 325.5,
+        "vp8l_parallel_ms": 122.4,
+        "vp8l_bytes": 90272,
+        "vp8l_byte_identical_seq_vs_par": true
+      }
+    },
+    {
+      "id": "G3T",
+      "kind": "native_pitch",
+      "description": "Native-pitch JetBrains Mono 10px (6px advance, unclipped overhang, tight row pitch, reflow with ¶)",
+      "fontPx": 10,
+      "reflow": true,
+      "cellW": 6,
+      "cellH": 13,
+      "cellPitchH": 14,
+      "spriteW": 8,
+      "spriteH": 13,
+      "leftOverhang": 1,
+      "rightOverhang": 1,
+      "cols": 259,
+      "rows": 51,
+      "capacity": 13209,
+      "glyphCount": 225,
+      "canvas": "1568x728",
+      "primaryOnly": true,
+      "fallbackRegistered": false,
+      "fontSha256": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
+      "inkBounds": {
+        "minX": -1,
+        "maxX": 6,
+        "minY": -11,
+        "maxY": 1
+      },
+      "requiredCheckCodepointCount": 273,
+      "sentinelCodepoint": "U+00B6",
+      "sample_png_bytes": 22508,
+      "corpora": {
+        "1A-v2": {
+          "pages": 3,
+          "source_chars": 31440,
+          "est_vision_tokens": 3240
+        },
+        "S1-policy": {
+          "pages": 3,
+          "source_chars": 38376,
+          "est_vision_tokens": 3240
+        },
+        "S2-v2": {
+          "pages": 3,
+          "source_chars": 27059,
+          "est_vision_tokens": 3240
+        },
+        "S2-v3": {
+          "pages": 3,
+          "source_chars": 27407,
+          "est_vision_tokens": 3240
+        },
+        "2B-v2-item1": {
+          "pages": 4,
+          "source_chars": 39662,
+          "est_vision_tokens": 4320
+        },
+        "CACHE-v2": {
+          "pages": 5,
+          "source_chars": 57000,
+          "est_vision_tokens": 5400
+        },
+        "real-scale": {
+          "pages": 16,
+          "source_chars": 198155,
+          "est_vision_tokens": 17280
+        },
+        "2B-v2-all25": {
+          "total_pages": 100,
+          "min_pages": 4,
+          "max_pages": 4
+        }
+      },
+      "encode_bench": {
+        "corpus": "S2-v3",
+        "pages": 3,
+        "png_parallel_ms": 15.6,
+        "png_bytes": 221293,
+        "vp8l_seq_ms": 298.8,
+        "vp8l_parallel_ms": 118.8,
+        "vp8l_bytes": 69476,
+        "vp8l_byte_identical_seq_vs_par": true
+      }
+    },
+    {
+      "id": "G4T",
+      "kind": "native_pitch",
+      "description": "Native-pitch JetBrains Mono 12px (8px advance, unclipped overhang, tight row pitch, reflow with ¶)",
+      "fontPx": 12,
+      "reflow": true,
+      "cellW": 8,
+      "cellH": 15,
+      "cellPitchH": 16,
+      "spriteW": 9,
+      "spriteH": 15,
+      "leftOverhang": 1,
+      "rightOverhang": 0,
+      "cols": 194,
+      "rows": 45,
+      "capacity": 8730,
+      "glyphCount": 225,
+      "canvas": "1568x728",
+      "primaryOnly": true,
+      "fallbackRegistered": false,
+      "fontSha256": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
+      "inkBounds": {
+        "minX": -1,
+        "maxX": 7,
+        "minY": -12,
+        "maxY": 2
+      },
+      "requiredCheckCodepointCount": 273,
+      "sentinelCodepoint": "U+00B6",
+      "sample_png_bytes": 27598,
+      "corpora": {
+        "1A-v2": {
+          "pages": 4,
+          "source_chars": 31440,
+          "est_vision_tokens": 4320
+        },
+        "S1-policy": {
+          "pages": 5,
+          "source_chars": 38376,
+          "est_vision_tokens": 5400
+        },
+        "S2-v2": {
+          "pages": 4,
+          "source_chars": 27059,
+          "est_vision_tokens": 4320
+        },
+        "S2-v3": {
+          "pages": 4,
+          "source_chars": 27407,
+          "est_vision_tokens": 4320
+        },
+        "2B-v2-item1": {
+          "pages": 5,
+          "source_chars": 39662,
+          "est_vision_tokens": 5400
+        },
+        "CACHE-v2": {
+          "pages": 7,
+          "source_chars": 57000,
+          "est_vision_tokens": 7560
+        },
+        "real-scale": {
+          "pages": 24,
+          "source_chars": 198155,
+          "est_vision_tokens": 25920
+        },
+        "2B-v2-all25": {
+          "total_pages": 133,
+          "min_pages": 5,
+          "max_pages": 6
+        }
+      },
+      "encode_bench": null
+    }
+  ],
+  "factsheet_v2_audit": {
+    "1A-v2": {
+      "extractor": "ru-factsheet-eval-v2",
+      "source_sha256": "2be2c72aa16d52db78ab01bf01f2dd2ffaf70cddaa1ace85475851bd6fbc5ba4",
+      "source_chars": 31440,
+      "source_utf8_bytes": 38953,
+      "fixture_id": "suite-1a-v2",
+      "fixture_sha256": null,
+      "question_aware": false,
+      "gold_aware": false,
+      "production_factsheet_module_used": false,
+      "excluded_categories": [],
+      "mixed_code_bindings_count": 80,
+      "category_counts": {
+        "hashes": 0,
+        "error_codes": 0,
+        "chat_ids": 0,
+        "usernames": 2,
+        "cyrillic_markdown_paths": 0,
+        "clauses": 2,
+        "multipliers": 3,
+        "rubles": 6
+      },
+      "dropped_noise_categories": {
+        "chat_ids": 80,
+        "cyrillic_markdown_paths": 80
+      },
+      "max_chars": 3200,
+      "truncated": false
+    },
+    "S2-v3": {
+      "extractor": "ru-factsheet-eval-v2",
+      "source_sha256": "7d4e1554313acb461df0480d3ee516b1a2492c38ce072186be8cf623a70656d1",
+      "source_chars": 27407,
+      "source_utf8_bytes": 48401,
+      "fixture_id": "suite-s2-v3",
+      "fixture_sha256": null,
+      "question_aware": false,
+      "gold_aware": false,
+      "production_factsheet_module_used": false,
+      "excluded_categories": [],
+      "mixed_code_bindings_count": 3,
+      "category_counts": {
+        "hashes": 0,
+        "error_codes": 0,
+        "chat_ids": 2,
+        "usernames": 3,
+        "cyrillic_markdown_paths": 3,
+        "clauses": 2,
+        "multipliers": 4,
+        "rubles": 9
+      },
+      "dropped_noise_categories": {},
+      "max_chars": 3200,
+      "truncated": false
+    },
+    "2B-v2-item1": {
+      "extractor": "ru-factsheet-eval-v2",
+      "source_sha256": "5953aec66198059553fe9690a5ad32a1098d431ff5f5818a7fadb3b02c5cb2a1",
+      "source_chars": 39662,
+      "source_utf8_bytes": 40929,
+      "fixture_id": "suite-2b-v2",
+      "fixture_sha256": null,
+      "question_aware": false,
+      "gold_aware": false,
+      "production_factsheet_module_used": false,
+      "excluded_categories": [],
+      "mixed_code_bindings_count": 0,
+      "category_counts": {
+        "hashes": 2,
+        "error_codes": 2,
+        "chat_ids": 0,
+        "usernames": 0,
+        "cyrillic_markdown_paths": 0,
+        "clauses": 0,
+        "multipliers": 0,
+        "rubles": 0
+      },
+      "dropped_noise_categories": {},
+      "max_chars": 3200,
+      "truncated": false
+    }
+  }
+}

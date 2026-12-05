@@ -1,0 +1,94 @@
+{
+  "schema_version": 2,
+  "run": "s1-v2-s1-36284f73f5",
+  "command": "s1-v2",
+  "series": 1,
+  "planned_calls": 90,
+  "completed_new": 90,
+  "failures": [],
+  "key_usage_baseline": {
+    "usage": 20.071887963,
+    "usage_daily": 14.426314038,
+    "usage_weekly": 20.071887963,
+    "usage_monthly": 20.071887963,
+    "limit": 50,
+    "limit_remaining": 35.573685962
+  },
+  "key_usage_final": {
+    "usage": 20.53704613,
+    "usage_daily": 14.891472205,
+    "usage_weekly": 20.53704613,
+    "usage_monthly": 20.53704613,
+    "limit": 50,
+    "limit_remaining": 35.108527795
+  },
+  "budget": {
+    "hard_max_usd": 30,
+    "soft_stop_usd": 29,
+    "confirmed": 2.47699005,
+    "ambiguous": 0,
+    "estimated": 0,
+    "total": 2.47699005,
+    "projected_usd": 2.47699005,
+    "by_envelope": {
+      "smoke_probe": {
+        "limit_usd": 0.6,
+        "confirmed": 0.10483725,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.10483725
+      },
+      "cache_v2": {
+        "limit_usd": 2.8,
+        "confirmed": 0.339617513,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.339617513
+      },
+      "phase1_v2": {
+        "limit_usd": 4.5,
+        "confirmed": 1.558275712,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 1.558275712
+      },
+      "s1_v2": {
+        "limit_usd": 4,
+        "confirmed": 0.474259575,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0.474259575
+      },
+      "s2_v3": {
+        "limit_usd": 4.2,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0
+      },
+      "techlead_2b_v2": {
+        "limit_usd": 6.5,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0
+      },
+      "neon_targeted": {
+        "limit_usd": 3,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0
+      },
+      "replication": {
+        "limit_usd": 3.4,
+        "confirmed": 0,
+        "ambiguous": 0,
+        "estimated": 0,
+        "total": 0
+      }
+    }
+  },
+  "status": "completed",
+  "updated_at": "2026-12-05T10:29:08.328Z"
+}
