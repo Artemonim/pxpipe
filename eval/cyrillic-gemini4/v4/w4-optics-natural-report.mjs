@@ -19,7 +19,7 @@ const by = (rows, key, f) => Object.fromEntries([...Map.groupBy(rows, key)].map(
 const aggregation = (values) => ({ n: values.length, mean: mean(values, (x) => x),
   p95: percentile(values, 0.95), max: values.length ? Math.max(...values) : null });
 
-function observation(audit, record) {
+export function observation(audit, record) {
   const { rows, span, stratum, kind } = FIXTURES.get(audit.key);
   const slots = valid(record ?? {}) ? record.result.slots : null;
   const lines = rows.map((text, i) => inspectLine(text, slots?.[i], span?.line === i
@@ -46,7 +46,7 @@ function observation(audit, record) {
     hit: metrics.ambiguous.filter(Boolean).length, denominator: letters.length };
 }
 
-function accounting(rows, charged, includeAccuracy = true) {
+export function accounting(rows, charged, includeAccuracy = true) {
   const started = rows.filter((r) => r.reserve), billed = rows.filter(metered), done = rows.filter(completed);
   const verified = sum(billed, (r) => r.result.observed_usd);
   const observed = billed.length && billed.length === started.length ? verified : null;
@@ -98,7 +98,7 @@ function errors(rows) {
     by_area: by(entries, (e) => e.area, counts) };
 }
 
-function cell(rows, charged) {
+export function cell(rows, charged) {
   const costs = accounting(rows, charged);
   const names = new Set(rows.flatMap((r) => Object.keys(r.metrics)));
   const metrics = Object.fromEntries([...names].map((name) => [name, metric(rows, name)]));

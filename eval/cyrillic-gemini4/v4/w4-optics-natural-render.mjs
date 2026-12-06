@@ -20,16 +20,20 @@ function load(kind, path) {
 }
 
 // * Probe a padded surface. Keep all gray fringes, including overhang beyond the nominal pitch.
-function glyphs({ fontPx, pitch, baseline, line }) {
+function glyphs(spec) {
   const fonts = { mono: load('mono', FONT_PATH),
     serif: load('serif', new URL('./w4-optics-assets/PT_Serif-Caption-Web-Regular.ttf', import.meta.url)) };
+  return glyphLookup(spec, fonts, (arm, ch) => arm === 'split' && /\p{Script=Cyrillic}/u.test(ch) ? 'serif' : 'mono');
+}
+
+export function glyphLookup({ fontPx, pitch, baseline, line }, fonts, fontFor) {
   const cache = new Map();
   const pad = 24, width = pitch + 2 * pad, height = line + 2 * pad;
   const ctx = createCanvas(width, height).getContext('2d');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   return (arm, ch) => {
-    const kind = arm === 'split' && /\p{Script=Cyrillic}/u.test(ch) ? 'serif' : 'mono';
+    const kind = fontFor(arm, ch);
     const key = kind + ch;
     if (cache.has(key)) return cache.get(key);
     const { font, family } = fonts[kind];
@@ -58,7 +62,7 @@ function glyphs({ fontPx, pitch, baseline, line }) {
 }
 
 // * The occupancy check compares different glyphs only. No sample may be overwritten or touch a dark neighbor.
-function page({ key, rows }, arm, spec, lookup) {
+export function page({ key, rows }, arm, spec, lookup) {
   const { pitch, line, pad } = spec;
   const width = Math.max(...rows.map((s) => [...s].length)) * pitch + 2 * pad;
   const height = rows.length * line + 2 * pad;

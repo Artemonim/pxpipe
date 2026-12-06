@@ -45,15 +45,19 @@ function align(text, answer) {
   return { path: codes.reverse().join(''), classes: classes.reverse().join('') };
 }
 
-export function gradeNatural(content, gold) {
-  if (gold.length === 4) return grade(content, gold);
+export function parseRows(content, gold) {
   let data;
   try { data = JSON.parse(content); } catch { return null; }
   const rows = data?.rows;
   if (!Array.isArray(rows) || Object.keys(data).length !== 1 || rows.length !== gold.length
       || !rows.every((row) => typeof row === 'string' && row.length <= 2048 && row.isWellFormed())
       || content.match(/"(?:[^"\\]|\\.)*"/gu)?.length !== rows.length + 1) return null;
-  return rows.map((row, i) => align(gold[i], row));
+  return rows;
+}
+
+export function gradeNatural(content, gold) {
+  if (gold.length === 4) return grade(content, gold);
+  return parseRows(content, gold)?.map((row, i) => align(gold[i], row)) ?? null;
 }
 
 export function validSlots(slots, gold) {
