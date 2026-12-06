@@ -11,15 +11,18 @@ import { checkCiSandbox } from './w1-ci-sandbox.mjs';
 import { buildMemoryJobs, memoryCells, summarizeMemory, validMemoryReservation, validMemoryScore } from './w1-memory.mjs';
 import { buildStackJobs, stackCells, STACK_WAVE, summarizeStack, validStackReservation, validStackScore } from './w1-stack.mjs';
 import { ENDPOINT, hash, localSender, measureRequest, prepareRequest, routeAssessment, validReservation } from './w1-traffic.mjs';
+import { cells as w2Cells, W2_LIMITS } from './w2-plan.mjs';
+import { validW2Block, validW2Reservation, validW2Result } from './w2-journal.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UNIT = 1_000_000_000;
-const PHASE_LIMIT = 40 * UNIT;
-const W64_RESERVE = 300_000_000;
+export const PHASE_LIMIT = 40 * UNIT;
+export const W64_RESERVE = 300_000_000;
 const CI_COMBINED_LIMIT = 1_150_000_000;
 const CI_DIAGNOSTIC_ONLY_LIMIT = 220_000_000;
 const LIMITS = new Map([
   ['w1.0', 250_000_000], ['w1.1', 950_000_000], [STAGE_A, CI_COMBINED_LIMIT], [DIAGNOSTIC, CI_COMBINED_LIMIT], ['w1.3', 700_000_000],
+  ...W2_LIMITS,
 ]);
 const PLANS = new Map([
   ['w1.0', { cells: cacheCells, build: buildCacheJobs, summarize: summarizeCache }],
@@ -43,11 +46,11 @@ Stage A (36) and diagnostics (12) share $1.15, including all earlier diagnostic 
 
 const nonnegativeInteger = (n) => Number.isSafeInteger(n) && n >= 0;
 const usd = (n) => n / UNIT;
-const fileFor = (wave) => `raw-${wave.replaceAll('.', '-')}.jsonl`;
+export const fileFor = (wave) => `raw-${wave.replaceAll('.', '-')}.jsonl`;
 const dispatchedSuccessfully = (record) => ['completed', 'unverified'].includes(record?.result?.status);
 const waveLimit = (wave, stageAStarted) => wave === DIAGNOSTIC && !stageAStarted ? CI_DIAGNOSTIC_ONLY_LIMIT : LIMITS.get(wave);
 
-function append(path, row) {
+export function append(path, row) {
   const file = openSync(path, 'a', 0o600);
   try {
     writeFileSync(file, `${JSON.stringify(row)}\n`, 'utf8');
@@ -57,7 +60,7 @@ function append(path, row) {
   }
 }
 
-function charged(record) {
+export function charged(record) {
   const result = record.result;
   const observed = Math.ceil((result?.observed_usd ?? 0) * UNIT);
   if (!result || ['ambiguous', 'policy_stop'].includes(result.status) || result.observed_usd === null) {
@@ -67,6 +70,7 @@ function charged(record) {
 }
 
 function validResult(row, reserve) {
+  if (W2_LIMITS.has(reserve.wave)) return validW2Result(row, reserve);
   const { usage, route } = row;
   if (reserve.wave === 'w1.1' && !validMemoryScore(row, reserve)) return false;
   if (isCiWave(reserve.wave) && !validCiScore(row)) return false;
@@ -98,7 +102,10 @@ function validResult(row, reserve) {
 }
 
 function parseJournal(path, wave, cellsById) {
+  const w2 = W2_LIMITS.has(wave);
+  if (w2 && !cellsById) cellsById = new Map(w2Cells(wave).map((cell) => [cell.id, cell]));
   const records = new Map();
+  const preflights = new Map();
   let nonce = null;
   let accounted = 0;
   let lastCiSeq = 0;
@@ -106,7 +113,7 @@ function parseJournal(path, wave, cellsById) {
   try {
     contents = readFileSync(path, 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') return { records, nonce, accounted };
+    if (error.code === 'ENOENT') return { records, preflights, nonce, accounted };
     throw error;
   }
   if (!contents.endsWith('\n')) throw new Error(`Incomplete journal: ${basename(path)}.`);
@@ -117,7 +124,7 @@ function parseJournal(path, wave, cellsById) {
     try { row = JSON.parse(line); } catch { invalid(); }
     if (!row || row.wave !== wave || !nonnegativeInteger(row.at)) invalid();
     if (index === 0) {
-      if (row.event !== 'experiment' || row.version !== 1 || typeof row.nonce !== 'string' || !/^[a-f0-9]{32}$/.test(row.nonce)) invalid();
+      if (row.event !== 'experiment' || row.version !== (w2 ? 2 : 1) || typeof row.nonce !== 'string' || !/^[a-f0-9]{32}$/.test(row.nonce)) invalid();
       nonce = row.nonce;
       continue;
     }
@@ -127,8 +134,14 @@ function parseJournal(path, wave, cellsById) {
       lastCiSeq = row.ci_seq;
     }
     const record = records.get(row.id);
+    if (w2 && row.event === 'preflight_blocked') {
+      if (record || !validW2Block(row, cellsById.get(row.id))) invalid();
+      preflights.set(row.id, row);
+      continue;
+    }
     if (row.event === 'reserve') {
-      if (record || !validReservation(row) || accounted + row.reserve_nusd > LIMITS.get(wave)) invalid();
+      if (record || !(w2 ? validW2Reservation(row, cellsById.get(row.id), nonce) : validReservation(row))
+          || accounted + row.reserve_nusd > LIMITS.get(wave)) invalid();
       if (wave === 'w1.1' && !validMemoryReservation(row)) invalid();
       if (isCiWave(wave) && !validCiReservation(row, wave)) invalid();
       if (wave === STACK_WAVE && !validStackReservation(row, nonce)) invalid();
@@ -136,9 +149,10 @@ function parseJournal(path, wave, cellsById) {
       if (cell && !Object.entries(cell).every(([key, value]) => row[key] === value)) invalid();
       if (cell?.dependsOn) {
         const warm = records.get(cell.dependsOn);
-        if (!dispatchedSuccessfully(warm) || row.at < warm.result.at + cell.delayMs) invalid();
+        if (!(w2 ? warm?.result?.model_completed : dispatchedSuccessfully(warm)) || row.at < warm.result.at + cell.delayMs) invalid();
       }
       records.set(row.id, { reserve: row });
+      preflights.delete(row.id);
       accounted += row.reserve_nusd;
     } else {
       if (row.event !== 'result' || !record || record.result || !validResult(row, record.reserve)) invalid();
@@ -148,15 +162,18 @@ function parseJournal(path, wave, cellsById) {
       accounted += charged(record) - record.reserve.reserve_nusd;
     }
   }
-  return { records, nonce, accounted };
+  return { records, preflights, nonce, accounted };
 }
 
-function loadPhase(journal, wave, cells) {
+export function loadPhase(journal, wave, cells) {
   const folder = dirname(journal);
   const active = parseJournal(journal, wave, new Map(cells.map((cell) => [cell.id, cell])));
   const ciJournals = isCiWave(wave) ? [active] : [];
   let phaseAccounted = active.accounted;
-  let exceeded = [...active.records.values()].some((record) => record.result?.reason === 'reservation_bound_exceeded');
+  let w2Accounted = W2_LIMITS.has(wave) ? active.accounted : 0;
+  const billingStop = (record) => record.result?.reason === 'reservation_bound_exceeded'
+    || (W2_LIMITS.has(record.reserve.wave) && record.result?.status === 'policy_stop');
+  let exceeded = [...active.records.values()].some(billingStop);
   for (const file of readdirSync(folder)) {
     if (!/^raw-w.*\.jsonl$/i.test(file) || file === basename(journal)) continue;
     const siblingWave = [...LIMITS.keys()].find((key) => fileFor(key) === file);
@@ -164,8 +181,9 @@ function loadPhase(journal, wave, cells) {
     const sibling = parseJournal(join(folder, file), siblingWave, null);
     if (isCiWave(siblingWave)) ciJournals.push(sibling);
     phaseAccounted += sibling.accounted;
+    if (W2_LIMITS.has(siblingWave)) w2Accounted += sibling.accounted;
     exceeded ||= sibling.accounted > LIMITS.get(siblingWave)
-      || [...sibling.records.values()].some((record) => record.result?.reason === 'reservation_bound_exceeded');
+      || [...sibling.records.values()].some(billingStop);
   }
   // * A sequence assigned under the shared writer lock orders reservations and settlements even within one millisecond.
   const events = ciJournals.flatMap((ledger) => [...ledger.records.values()].flatMap((record) => {
@@ -183,7 +201,7 @@ function loadPhase(journal, wave, cells) {
     if (event.reserve && event.wave === STAGE_A) stageAStarted = true;
     ciAccounted += event.delta;
   }
-  return { ...active, phaseAccounted, exceeded: exceeded || ciAccounted > waveLimit(DIAGNOSTIC, stageAStarted),
+  return { ...active, phaseAccounted, w2Accounted, exceeded: exceeded || ciAccounted > waveLimit(DIAGNOSTIC, stageAStarted),
     ciAccounted, stageAStarted, ciSeq: events.length };
 }
 
@@ -194,7 +212,7 @@ function observedBilling(records) {
     known_prices: costs.length, missing_prices: records.size - costs.length };
 }
 
-async function lockPhase(folder) {
+export async function lockPhase(folder) {
   // * A single-machine kernel-owned listener covers every wave and is released even on process termination.
   // * Windows names the pipe; Linux abstract sockets need no stale file or operator deletion.
   const canonical = realpathSync(folder);
@@ -229,6 +247,7 @@ export async function runW1({
   if (mode === 'sandbox-check' && wave === STAGE_A) return { wave, mode, ...checkCiSandbox() };
   if (!plan || !['dry-run', 'live', 'report'].includes(mode)) throw new Error('Choose a registered wave and exactly one mode. See --help.');
   const journal = resolve(journalPath ?? join(HERE, fileFor(wave)));
+  if (mode === 'live' && !send && journal !== resolve(HERE, fileFor(wave))) throw new Error('Real traffic requires the canonical phase journal.');
   const cells = plan.cells();
   const release = mode === 'live' ? await lockPhase(dirname(journal)) : null;
   try {
