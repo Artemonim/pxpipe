@@ -15,6 +15,8 @@ import { cells as w2Cells, W2_LIMITS } from './w2-plan.mjs';
 import { validW2Block, validW2Reservation, validW2Result } from './w2-journal.mjs';
 import { LIMITS as W3_LIMITS } from './w3-plan.mjs';
 import { validW3Block, validW3CanaryRecovery, validW3Reconciliation, validW3Reservation, validW3Result } from './w3-journal.mjs';
+import { LIMIT as W4_LIMIT, WAVE as W4_TEXT } from './w4-plan.mjs';
+import { parseW4Journal } from './w4-journal.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UNIT = 1_000_000_000;
@@ -26,6 +28,7 @@ const LIMITS = new Map([
   ['w1.0', 250_000_000], ['w1.1', 950_000_000], [STAGE_A, CI_COMBINED_LIMIT], [DIAGNOSTIC, CI_COMBINED_LIMIT], ['w1.3', 700_000_000],
   ...W2_LIMITS,
   ...W3_LIMITS,
+  [W4_TEXT, W4_LIMIT],
 ]);
 const PLANS = new Map([
   ['w1.0', { cells: cacheCells, build: buildCacheJobs, summarize: summarizeCache }],
@@ -124,6 +127,7 @@ function parseJournal(path, wave, cellsById) {
     throw error;
   }
   if (!contents.endsWith('\n')) throw new Error(`Incomplete journal: ${basename(path)}.`);
+  if (wave === W4_TEXT) return parseW4Journal(contents, charged);
   const lines = contents.slice(0, -1).split('\n');
   for (const [index, line] of lines.entries()) {
     const invalid = () => { throw new Error(`Invalid journal ${basename(path)} at row ${index + 1}.`); };

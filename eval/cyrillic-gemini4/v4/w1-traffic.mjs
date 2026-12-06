@@ -169,7 +169,7 @@ function answerOutcome(choice) {
   }
 }
 
-function hasUnpricedComponents(meter) {
+export function hasUnpricedComponents(meter) {
   // * Unrecognized charge-bearing fields disable price-based tier inference. Explicit tier evidence is independent.
   const extra = (object, known) => Object.entries(object ?? {}).some(([key, value]) =>
     !known.includes(key) && value !== null && value !== false && value !== 0);
