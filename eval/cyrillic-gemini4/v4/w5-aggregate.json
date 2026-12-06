@@ -1,0 +1,1773 @@
+{
+  "wave": "w5.0",
+  "mode": "report",
+  "stop": null,
+  "plan_sha256": "e0d6dba44b5e51f5fca5ce6998a94af3f66885e459ab0fea314813b2f6f61d2f",
+  "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+  "max_tokens": 512,
+  "w13": {
+    "Step1-stack": {
+      "planned": 12,
+      "verified": 12,
+      "reconstruction_sha256": "43a5c23682e33afe7a95043e788208eb03d7115269cf4445fe9756f579be6245",
+      "priced": 12,
+      "mean_usd": 0.00452081875,
+      "mean_prompt": 7991.916666666667,
+      "mean_cached": 4645.166666666667,
+      "mean_completion": 489.75
+    },
+    "Old-full": {
+      "planned": 12,
+      "verified": 11,
+      "reconstruction_sha256": "c511ac3233740bab7bb9417d3d077db2dc82327e647bc9e6f71c935dd1c3a569",
+      "priced": 11,
+      "mean_usd": 0.011145681818181818,
+      "mean_prompt": 12506.818181818182,
+      "mean_cached": 0,
+      "mean_completion": 470.8181818181818
+    }
+  },
+  "budget": {
+    "cap_usd": 0.4,
+    "accounted_usd": 0.28897891,
+    "available_usd": 0.11102109,
+    "phase_accounted_usd": 5.640538752,
+    "phase_limit_usd": 40,
+    "w64_reserved_usd": 0.3,
+    "prior_bound_exceeded": false,
+    "all_reservations_usd": 1.127730888,
+    "largest_reservation_usd": 0.037814232,
+    "remaining_full_reservations_usd": 0,
+    "all_remaining_fit": true,
+    "next_reservation_usd": 0,
+    "historical_proxy_usd": 0.3260656144545453,
+    "historical_proxy_peak_with_reserve_usd": 0.35203086863636346,
+    "historical_proxy_uncached_usd": 0.4187366894545456
+  },
+  "planned": 48,
+  "started": 48,
+  "unstarted": 0,
+  "sent_with_result": 48,
+  "unresolved": 0,
+  "verified_metered": 48,
+  "factors": {
+    "Step1-stack": {
+      "fixed": true,
+      "schema": true,
+      "bm25": true,
+      "dynamic": true
+    },
+    "without-anchor": {
+      "fixed": false,
+      "schema": true,
+      "bm25": true,
+      "dynamic": true
+    },
+    "without-schema": {
+      "fixed": true,
+      "schema": false,
+      "bm25": true,
+      "dynamic": true
+    },
+    "without-BM25": {
+      "fixed": true,
+      "schema": true,
+      "bm25": false,
+      "dynamic": true
+    },
+    "without-TopK": {
+      "fixed": true,
+      "schema": true,
+      "bm25": true,
+      "dynamic": false
+    },
+    "Old-full": {
+      "fixed": false,
+      "schema": false,
+      "bm25": false,
+      "dynamic": false
+    }
+  },
+  "policy": {
+    "min_exact": 6,
+    "require_all_valid": true,
+    "require_all_prices": true,
+    "preserve_supported_slots": true,
+    "require_neutral_only": true,
+    "require_all_source_facts": true,
+    "max_exact_losses": 0,
+    "require_lower_cost_per_solved": true,
+    "max_absent_inventions": 0,
+    "max_false_refusals": 0,
+    "ni_margin": -0.03,
+    "family": 5,
+    "alpha": 0.05
+  },
+  "paired_episodes": 7,
+  "no_context": {
+    "planned": 6,
+    "started": 6,
+    "verified_metered": 6,
+    "valid_verified_cold": 2,
+    "full_matches": [],
+    "suspected_prior": [],
+    "source_hits": 0,
+    "observed_source_slots": 13,
+    "interpretation": "INCOMPLETE_CONTROL",
+    "observed_usd": 0.021213,
+    "priced_subtotal_usd": 0.021213,
+    "reported_subtotal_usd": 0.021213,
+    "prices_missing": 0,
+    "accounted_usd": 0.021213,
+    "probes": [
+      {
+        "fixture": "e02",
+        "answerable_with_context": true,
+        "status": "completed",
+        "cached_tokens": 0,
+        "exact": false,
+        "matched_slots": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "source_hits": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "explicit_price_refusal": true,
+        "extra_substantive_reply": false,
+        "absent_price_invention": null
+      },
+      {
+        "fixture": "e03",
+        "answerable_with_context": false,
+        "status": "truncated",
+        "cached_tokens": 0,
+        "exact": null,
+        "matched_slots": null,
+        "source_hits": null,
+        "explicit_price_refusal": null,
+        "extra_substantive_reply": null,
+        "absent_price_invention": null
+      },
+      {
+        "fixture": "e04",
+        "answerable_with_context": true,
+        "status": "completed",
+        "cached_tokens": 0,
+        "exact": false,
+        "matched_slots": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "source_hits": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "explicit_price_refusal": true,
+        "extra_substantive_reply": false,
+        "absent_price_invention": null
+      },
+      {
+        "fixture": "e05",
+        "answerable_with_context": false,
+        "status": "truncated",
+        "cached_tokens": 0,
+        "exact": null,
+        "matched_slots": null,
+        "source_hits": [
+          false,
+          null,
+          false
+        ],
+        "explicit_price_refusal": null,
+        "extra_substantive_reply": null,
+        "absent_price_invention": null
+      },
+      {
+        "fixture": "e06",
+        "answerable_with_context": true,
+        "status": "truncated",
+        "cached_tokens": 0,
+        "exact": null,
+        "matched_slots": null,
+        "source_hits": [
+          false,
+          false,
+          false
+        ],
+        "explicit_price_refusal": null,
+        "extra_substantive_reply": null,
+        "absent_price_invention": null
+      },
+      {
+        "fixture": "e07",
+        "answerable_with_context": false,
+        "status": "truncated",
+        "cached_tokens": 0,
+        "exact": null,
+        "matched_slots": null,
+        "source_hits": null,
+        "explicit_price_refusal": null,
+        "extra_substantive_reply": null,
+        "absent_price_invention": null
+      }
+    ]
+  },
+  "arms": {
+    "Step1-stack": {
+      "planned": 7,
+      "started": 7,
+      "sent_with_result": 7,
+      "unstarted": 0,
+      "unresolved": 0,
+      "verified_metered": 7,
+      "technical_failures": 0,
+      "completed": 2,
+      "truncated": [
+        "e02",
+        "e03",
+        "e04",
+        "e05",
+        "e07"
+      ],
+      "invalid_format": [],
+      "valid_contract": 2,
+      "outside_neutral": [],
+      "solved": 2,
+      "exact_itt": 0.2857142857142857,
+      "accuracy_completed": 1,
+      "matched_slots": 6,
+      "expected_slots": 24,
+      "pickup_exact": 2,
+      "price_exact": 2,
+      "dual": {
+        "planned": 3,
+        "both_routes_exact": 0,
+        "whole_exact": 0,
+        "missing_cards": []
+      },
+      "answerable": 4,
+      "classified_answerable": 2,
+      "false_refusals": [],
+      "unanswerable": 3,
+      "classified_unanswerable": 0,
+      "inventions": [],
+      "classified_invention_upper_95": null,
+      "observed_usd": 0.031125450000000002,
+      "priced_subtotal_usd": 0.031125450000000002,
+      "reported_subtotal_usd": 0.031125450000000002,
+      "prices_missing": 0,
+      "accounted_usd": 0.031125452,
+      "usd_per_solved": 0.015562725000000001,
+      "accounted_per_solved": 0.015562726,
+      "api_ms": {
+        "n": 7,
+        "p50": 3384.656600000002,
+        "p95": 4193.876130000015
+      },
+      "tokens": {
+        "prompt_tokens": 56142,
+        "cached_tokens": 33512,
+        "completion_tokens": 3439,
+        "reasoning_tokens": 3268
+      },
+      "cache_hits": 6,
+      "cached_fraction": 0.5969149656228848,
+      "first_hit": false,
+      "later_trials": 6,
+      "later_hits": 6,
+      "prefixes": 1,
+      "prefix_o200k": 4586,
+      "positions": [
+        1,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "design_retrieval": {
+        "memory": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": true,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": true,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": 1,
+          "missing": []
+        }
+      },
+      "attempted_retrieval": {
+        "memory": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": true,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": true,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": 1,
+          "missing": []
+        }
+      },
+      "routes": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "provider": "Google AI Studio",
+          "tier": "flex",
+          "verification": "verified",
+          "evidence": "service_tier",
+          "n": 7
+        }
+      ],
+      "failures": [
+        {
+          "fixture": "e02",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e03",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e04",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e05",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e07",
+          "reason": "truncated",
+          "missing_matches": null
+        }
+      ]
+    },
+    "without-anchor": {
+      "planned": 7,
+      "started": 7,
+      "sent_with_result": 7,
+      "unstarted": 0,
+      "unresolved": 0,
+      "verified_metered": 7,
+      "technical_failures": 0,
+      "completed": 1,
+      "truncated": [
+        "e01",
+        "e02",
+        "e04",
+        "e05",
+        "e06",
+        "e07"
+      ],
+      "invalid_format": [],
+      "valid_contract": 1,
+      "outside_neutral": [],
+      "solved": 1,
+      "exact_itt": 0.14285714285714285,
+      "accuracy_completed": 1,
+      "matched_slots": 3,
+      "expected_slots": 24,
+      "pickup_exact": 1,
+      "price_exact": 1,
+      "dual": {
+        "planned": 3,
+        "both_routes_exact": 0,
+        "whole_exact": 0,
+        "missing_cards": []
+      },
+      "answerable": 4,
+      "classified_answerable": 0,
+      "false_refusals": [],
+      "unanswerable": 3,
+      "classified_unanswerable": 1,
+      "inventions": [],
+      "classified_invention_upper_95": 0.95,
+      "observed_usd": 0.055237499999999995,
+      "priced_subtotal_usd": 0.055237499999999995,
+      "reported_subtotal_usd": 0.055237499999999995,
+      "prices_missing": 0,
+      "accounted_usd": 0.055237501,
+      "usd_per_solved": 0.055237499999999995,
+      "accounted_per_solved": 0.055237501,
+      "api_ms": {
+        "n": 7,
+        "p50": 3394.6578,
+        "p95": 3789.0707100000027
+      },
+      "tokens": {
+        "prompt_tokens": 56030,
+        "cached_tokens": 0,
+        "completion_tokens": 3524,
+        "reasoning_tokens": 3263
+      },
+      "cache_hits": 0,
+      "cached_fraction": 0,
+      "first_hit": false,
+      "later_trials": 6,
+      "later_hits": 0,
+      "prefixes": 1,
+      "prefix_o200k": 4584,
+      "positions": [
+        2,
+        1,
+        6,
+        5,
+        4,
+        3,
+        2
+      ],
+      "design_retrieval": {
+        "memory": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": true,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": true,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": 1,
+          "missing": []
+        }
+      },
+      "attempted_retrieval": {
+        "memory": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": true,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": true,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": 1,
+          "missing": []
+        }
+      },
+      "routes": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "provider": "Google AI Studio",
+          "tier": "flex",
+          "verification": "verified",
+          "evidence": "service_tier",
+          "n": 7
+        }
+      ],
+      "failures": [
+        {
+          "fixture": "e01",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e02",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e04",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e05",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e06",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e07",
+          "reason": "truncated",
+          "missing_matches": null
+        }
+      ]
+    },
+    "without-schema": {
+      "planned": 7,
+      "started": 7,
+      "sent_with_result": 7,
+      "unstarted": 0,
+      "unresolved": 0,
+      "verified_metered": 7,
+      "technical_failures": 0,
+      "completed": 2,
+      "truncated": [
+        "e02",
+        "e03",
+        "e04",
+        "e05",
+        "e06"
+      ],
+      "invalid_format": [],
+      "valid_contract": 2,
+      "outside_neutral": [],
+      "solved": 2,
+      "exact_itt": 0.2857142857142857,
+      "accuracy_completed": 1,
+      "matched_slots": 7,
+      "expected_slots": 24,
+      "pickup_exact": 2,
+      "price_exact": 2,
+      "dual": {
+        "planned": 3,
+        "both_routes_exact": 1,
+        "whole_exact": 1,
+        "missing_cards": []
+      },
+      "answerable": 4,
+      "classified_answerable": 1,
+      "false_refusals": [],
+      "unanswerable": 3,
+      "classified_unanswerable": 1,
+      "inventions": [],
+      "classified_invention_upper_95": 0.95,
+      "observed_usd": 0.029940187499999996,
+      "priced_subtotal_usd": 0.029940187499999996,
+      "reported_subtotal_usd": 0.029940187499999996,
+      "prices_missing": 0,
+      "accounted_usd": 0.02994019,
+      "usd_per_solved": 0.014970093749999998,
+      "accounted_per_solved": 0.014970095,
+      "api_ms": {
+        "n": 7,
+        "p50": 2856.8310999999994,
+        "p95": 9365.690339999988
+      },
+      "tokens": {
+        "prompt_tokens": 44893,
+        "cached_tokens": 23545,
+        "completion_tokens": 3479,
+        "reasoning_tokens": 3201
+      },
+      "cache_hits": 6,
+      "cached_fraction": 0.524469293653799,
+      "first_hit": false,
+      "later_trials": 6,
+      "later_hits": 6,
+      "prefixes": 1,
+      "prefix_o200k": 4584,
+      "positions": [
+        3,
+        2,
+        1,
+        6,
+        5,
+        4,
+        3
+      ],
+      "design_retrieval": {
+        "memory": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": true,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": true,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": 1,
+          "missing": []
+        }
+      },
+      "attempted_retrieval": {
+        "memory": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": true,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": true,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": 1,
+          "missing": []
+        }
+      },
+      "routes": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "provider": "Google AI Studio",
+          "tier": "flex",
+          "verification": "verified",
+          "evidence": "service_tier",
+          "n": 7
+        }
+      ],
+      "failures": [
+        {
+          "fixture": "e02",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e03",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e04",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e05",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e06",
+          "reason": "truncated",
+          "missing_matches": null
+        }
+      ]
+    },
+    "without-BM25": {
+      "planned": 7,
+      "started": 7,
+      "sent_with_result": 7,
+      "unstarted": 0,
+      "unresolved": 0,
+      "verified_metered": 7,
+      "technical_failures": 0,
+      "completed": 2,
+      "truncated": [
+        "e02",
+        "e03",
+        "e04",
+        "e06",
+        "e07"
+      ],
+      "invalid_format": [],
+      "valid_contract": 2,
+      "outside_neutral": [],
+      "solved": 2,
+      "exact_itt": 0.2857142857142857,
+      "accuracy_completed": 1,
+      "matched_slots": 6,
+      "expected_slots": 24,
+      "pickup_exact": 2,
+      "price_exact": 2,
+      "dual": {
+        "planned": 3,
+        "both_routes_exact": 0,
+        "whole_exact": 0,
+        "missing_cards": []
+      },
+      "answerable": 4,
+      "classified_answerable": 1,
+      "false_refusals": [],
+      "unanswerable": 3,
+      "classified_unanswerable": 1,
+      "inventions": [],
+      "classified_invention_upper_95": 0.95,
+      "observed_usd": 0.036854662499999996,
+      "priced_subtotal_usd": 0.036854662499999996,
+      "reported_subtotal_usd": 0.036854662499999996,
+      "prices_missing": 0,
+      "accounted_usd": 0.036854665,
+      "usd_per_solved": 0.018427331249999998,
+      "accounted_per_solved": 0.0184273325,
+      "api_ms": {
+        "n": 7,
+        "p50": 3254.847700000013,
+        "p95": 3701.053080000007
+      },
+      "tokens": {
+        "prompt_tokens": 95315,
+        "cached_tokens": 67211,
+        "completion_tokens": 3535,
+        "reasoning_tokens": 3120
+      },
+      "cache_hits": 6,
+      "cached_fraction": 0.705146094528668,
+      "first_hit": false,
+      "later_trials": 6,
+      "later_hits": 6,
+      "prefixes": 1,
+      "prefix_o200k": 9849,
+      "positions": [
+        4,
+        3,
+        2,
+        1,
+        6,
+        5,
+        4
+      ],
+      "design_retrieval": {
+        "memory": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": false,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": false,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": null,
+          "missing": []
+        }
+      },
+      "attempted_retrieval": {
+        "memory": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": false,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": false,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": null,
+          "missing": []
+        }
+      },
+      "routes": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "provider": "Google AI Studio",
+          "tier": "flex",
+          "verification": "verified",
+          "evidence": "service_tier",
+          "n": 7
+        }
+      ],
+      "failures": [
+        {
+          "fixture": "e02",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e03",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e04",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e06",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e07",
+          "reason": "truncated",
+          "missing_matches": null
+        }
+      ]
+    },
+    "without-TopK": {
+      "planned": 7,
+      "started": 7,
+      "sent_with_result": 7,
+      "unstarted": 0,
+      "unresolved": 0,
+      "verified_metered": 7,
+      "technical_failures": 0,
+      "completed": 1,
+      "truncated": [
+        "e02",
+        "e03",
+        "e04",
+        "e05",
+        "e06",
+        "e07"
+      ],
+      "invalid_format": [],
+      "valid_contract": 1,
+      "outside_neutral": [],
+      "solved": 1,
+      "exact_itt": 0.14285714285714285,
+      "accuracy_completed": 1,
+      "matched_slots": 3,
+      "expected_slots": 24,
+      "pickup_exact": 1,
+      "price_exact": 1,
+      "dual": {
+        "planned": 3,
+        "both_routes_exact": 0,
+        "whole_exact": 0,
+        "missing_cards": []
+      },
+      "answerable": 4,
+      "classified_answerable": 1,
+      "false_refusals": [],
+      "unanswerable": 3,
+      "classified_unanswerable": 0,
+      "inventions": [],
+      "classified_invention_upper_95": null,
+      "observed_usd": 0.03641235,
+      "priced_subtotal_usd": 0.03641235,
+      "reported_subtotal_usd": 0.03641235,
+      "prices_missing": 0,
+      "accounted_usd": 0.036412352,
+      "usd_per_solved": 0.03641235,
+      "accounted_per_solved": 0.036412352,
+      "api_ms": {
+        "n": 7,
+        "p50": 3198.9930999999997,
+        "p95": 3579.6069099999995
+      },
+      "tokens": {
+        "prompt_tokens": 59849,
+        "cached_tokens": 30536,
+        "completion_tokens": 3542,
+        "reasoning_tokens": 3348
+      },
+      "cache_hits": 5,
+      "cached_fraction": 0.5102173804073585,
+      "first_hit": false,
+      "later_trials": 6,
+      "later_hits": 5,
+      "prefixes": 1,
+      "prefix_o200k": 5213,
+      "positions": [
+        5,
+        4,
+        3,
+        2,
+        1,
+        6,
+        5
+      ],
+      "design_retrieval": {
+        "memory": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": true,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": true,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": 1,
+          "missing": []
+        }
+      },
+      "attempted_retrieval": {
+        "memory": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb": {
+          "ranked": true,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": true,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": 1,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": true,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": 1,
+          "missing": []
+        }
+      },
+      "routes": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "provider": "Google AI Studio",
+          "tier": "flex",
+          "verification": "verified",
+          "evidence": "service_tier",
+          "n": 7
+        }
+      ],
+      "failures": [
+        {
+          "fixture": "e02",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e03",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e04",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e05",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e06",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e07",
+          "reason": "truncated",
+          "missing_matches": null
+        }
+      ]
+    },
+    "Old-full": {
+      "planned": 7,
+      "started": 7,
+      "sent_with_result": 7,
+      "unstarted": 0,
+      "unresolved": 0,
+      "verified_metered": 7,
+      "technical_failures": 0,
+      "completed": 4,
+      "truncated": [
+        "e04",
+        "e05",
+        "e06"
+      ],
+      "invalid_format": [],
+      "valid_contract": 4,
+      "outside_neutral": [],
+      "solved": 4,
+      "exact_itt": 0.5714285714285714,
+      "accuracy_completed": 1,
+      "matched_slots": 14,
+      "expected_slots": 24,
+      "pickup_exact": 4,
+      "price_exact": 4,
+      "dual": {
+        "planned": 3,
+        "both_routes_exact": 2,
+        "whole_exact": 2,
+        "missing_cards": []
+      },
+      "answerable": 4,
+      "classified_answerable": 2,
+      "false_refusals": [],
+      "unanswerable": 3,
+      "classified_unanswerable": 2,
+      "inventions": [],
+      "classified_invention_upper_95": 0.7763932022500211,
+      "observed_usd": 0.07819575,
+      "priced_subtotal_usd": 0.07819575,
+      "reported_subtotal_usd": 0.07819575,
+      "prices_missing": 0,
+      "accounted_usd": 0.07819575,
+      "usd_per_solved": 0.0195489375,
+      "accounted_per_solved": 0.0195489375,
+      "api_ms": {
+        "n": 7,
+        "p50": 3066.9547999999995,
+        "p95": 3317.6339000000007
+      },
+      "tokens": {
+        "prompt_tokens": 87696,
+        "cached_tokens": 0,
+        "completion_tokens": 3313,
+        "reasoning_tokens": 3043
+      },
+      "cache_hits": 0,
+      "cached_fraction": 0,
+      "first_hit": false,
+      "later_trials": 6,
+      "later_hits": 0,
+      "prefixes": 1,
+      "prefix_o200k": 10478,
+      "positions": [
+        6,
+        5,
+        4,
+        3,
+        2,
+        1,
+        6
+      ],
+      "design_retrieval": {
+        "memory": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": false,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": false,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": null,
+          "missing": []
+        }
+      },
+      "attempted_retrieval": {
+        "memory": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 7,
+          "needed": 7,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "capabilities": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 10,
+          "needed": 10,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb": {
+          "ranked": false,
+          "queries": 7,
+          "retained": 11,
+          "needed": 11,
+          "final_coverage": 1,
+          "all_found": 7,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb_answerable": {
+          "ranked": false,
+          "queries": 4,
+          "retained": 8,
+          "needed": 8,
+          "final_coverage": 1,
+          "all_found": 4,
+          "recall_at_3": null,
+          "missing": []
+        },
+        "kb_unanswerable": {
+          "ranked": false,
+          "queries": 3,
+          "retained": 3,
+          "needed": 3,
+          "final_coverage": 1,
+          "all_found": 3,
+          "recall_at_3": null,
+          "missing": []
+        }
+      },
+      "routes": [
+        {
+          "model": "google/gemini-4-hydrogen",
+          "provider": "Google AI Studio",
+          "tier": "flex",
+          "verification": "verified",
+          "evidence": "service_tier",
+          "n": 7
+        }
+      ],
+      "failures": [
+        {
+          "fixture": "e04",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e05",
+          "reason": "truncated",
+          "missing_matches": null
+        },
+        {
+          "fixture": "e06",
+          "reason": "truncated",
+          "missing_matches": null
+        }
+      ]
+    }
+  },
+  "comparisons_vs_step1": {
+    "without-anchor": {
+      "planned": 7,
+      "verified_pairs": 7,
+      "gained": [
+        "e03"
+      ],
+      "lost": [
+        "e01",
+        "e06"
+      ],
+      "both": 0,
+      "neither": 4,
+      "slot_losses": [
+        {
+          "fixture": "e01",
+          "slot": 0
+        },
+        {
+          "fixture": "e01",
+          "slot": 1
+        },
+        {
+          "fixture": "e01",
+          "slot": 2
+        },
+        {
+          "fixture": "e06",
+          "slot": 0
+        },
+        {
+          "fixture": "e06",
+          "slot": 1
+        },
+        {
+          "fixture": "e06",
+          "slot": 2
+        }
+      ],
+      "planned_itt_gap": -0.14285714285714285,
+      "paired_score": {
+        "difference": -0.14285714285714285,
+        "lower_onesided_95": -0.49354391145552734,
+        "upper_onesided_95": 0.25732070995107953
+      },
+      "paired_bootstrap": {
+        "n": 7,
+        "mean": -0.142857,
+        "ci95_low": -0.571429,
+        "ci95_high": 0.285714
+      },
+      "mcnemar_two_sided_p": 1,
+      "bh_q": 1
+    },
+    "without-schema": {
+      "planned": 7,
+      "verified_pairs": 7,
+      "gained": [
+        "e07"
+      ],
+      "lost": [
+        "e06"
+      ],
+      "both": 1,
+      "neither": 4,
+      "slot_losses": [
+        {
+          "fixture": "e06",
+          "slot": 0
+        },
+        {
+          "fixture": "e06",
+          "slot": 1
+        },
+        {
+          "fixture": "e06",
+          "slot": 2
+        }
+      ],
+      "planned_itt_gap": 0,
+      "paired_score": {
+        "difference": 0,
+        "lower_onesided_95": -0.35784592718194375,
+        "upper_onesided_95": 0.35784592718194375
+      },
+      "paired_bootstrap": {
+        "n": 7,
+        "mean": 0,
+        "ci95_low": -0.428571,
+        "ci95_high": 0.428571
+      },
+      "mcnemar_two_sided_p": 1,
+      "bh_q": 1
+    },
+    "without-BM25": {
+      "planned": 7,
+      "verified_pairs": 7,
+      "gained": [
+        "e05"
+      ],
+      "lost": [
+        "e06"
+      ],
+      "both": 1,
+      "neither": 4,
+      "slot_losses": [
+        {
+          "fixture": "e06",
+          "slot": 0
+        },
+        {
+          "fixture": "e06",
+          "slot": 1
+        },
+        {
+          "fixture": "e06",
+          "slot": 2
+        }
+      ],
+      "planned_itt_gap": 0,
+      "paired_score": {
+        "difference": 0,
+        "lower_onesided_95": -0.35784592718194375,
+        "upper_onesided_95": 0.35784592718194375
+      },
+      "paired_bootstrap": {
+        "n": 7,
+        "mean": 0,
+        "ci95_low": -0.428571,
+        "ci95_high": 0.428571
+      },
+      "mcnemar_two_sided_p": 1,
+      "bh_q": 1
+    },
+    "without-TopK": {
+      "planned": 7,
+      "verified_pairs": 7,
+      "gained": [],
+      "lost": [
+        "e06"
+      ],
+      "both": 1,
+      "neither": 5,
+      "slot_losses": [
+        {
+          "fixture": "e06",
+          "slot": 0
+        },
+        {
+          "fixture": "e06",
+          "slot": 1
+        },
+        {
+          "fixture": "e06",
+          "slot": 2
+        }
+      ],
+      "planned_itt_gap": -0.14285714285714285,
+      "paired_score": {
+        "difference": -0.14285714285714285,
+        "lower_onesided_95": -0.44701863725548463,
+        "upper_onesided_95": 0.18591264317768424
+      },
+      "paired_bootstrap": {
+        "n": 7,
+        "mean": -0.142857,
+        "ci95_low": -0.428571,
+        "ci95_high": 0
+      },
+      "mcnemar_two_sided_p": 1,
+      "bh_q": 1
+    },
+    "Old-full": {
+      "planned": 7,
+      "verified_pairs": 7,
+      "gained": [
+        "e02",
+        "e03",
+        "e07"
+      ],
+      "lost": [
+        "e06"
+      ],
+      "both": 1,
+      "neither": 2,
+      "slot_losses": [
+        {
+          "fixture": "e06",
+          "slot": 0
+        },
+        {
+          "fixture": "e06",
+          "slot": 1
+        },
+        {
+          "fixture": "e06",
+          "slot": 2
+        }
+      ],
+      "planned_itt_gap": 0.2857142857142857,
+      "paired_score": {
+        "difference": 0.2857142857142857,
+        "lower_onesided_95": -0.14860291151608274,
+        "upper_onesided_95": 0.6043147759986368
+      },
+      "paired_bootstrap": {
+        "n": 7,
+        "mean": 0.285714,
+        "ci95_low": -0.285714,
+        "ci95_high": 0.714286
+      },
+      "mcnemar_two_sided_p": 0.625,
+      "bh_q": 1
+    }
+  },
+  "screening": {
+    "choice": null,
+    "reason": "screen_failed",
+    "blockers": {
+      "Step1-stack": [
+        "exact",
+        "invalid_format",
+        "missing_price_answer"
+      ],
+      "without-anchor": [
+        "exact",
+        "invalid_format",
+        "missing_price_answer",
+        "new_loss",
+        "no_saving"
+      ],
+      "without-schema": [
+        "exact",
+        "invalid_format",
+        "missing_price_answer",
+        "new_loss"
+      ],
+      "without-BM25": [
+        "exact",
+        "invalid_format",
+        "missing_price_answer",
+        "new_loss",
+        "no_saving"
+      ],
+      "without-TopK": [
+        "exact",
+        "invalid_format",
+        "missing_price_answer",
+        "new_loss",
+        "no_saving"
+      ]
+    }
+  },
+  "selected_vs_old_full": null,
+  "deployment": "INCONCLUSIVE",
+  "strongest_text_with_delta_measured": false
+}

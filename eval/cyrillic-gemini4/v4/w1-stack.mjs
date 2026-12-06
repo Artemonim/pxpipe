@@ -96,21 +96,23 @@ const shown = (source, refs, query, rank) => {
 const section = (label, content) => label + '\n' + content;
 const fixtureAt = (cell) => byFixture.get(cell.fixture);
 
-function buildJob(cell, nonce) {
+/** Assemble the same ordered sections for the historical stack and its single-factor ablations. */
+export function buildJob(cell, nonce, settings = {}) {
   const { group, arm } = cell;
-  const item = fixtureAt(cell);
+  const fixture = settings.item ?? fixtureAt(cell);
+  const item = settings.noContext ? { user: fixture.user, gold: fixture.gold } : fixture;
   const actions = group !== 's2';
   const modern = arm === 'Step1-stack';
-  const dynamic = arm.startsWith('Dynamic-TopK') || modern;
+  const dynamic = settings.dynamic ?? (arm.startsWith('Dynamic-TopK') || modern);
   const c2 = arm === 'Text-C2-anchor';
-  const fixed = c2 || modern || group === 's1';
-  const includeSchema = !actions || arm.endsWith('+schema') || group === 'memory' || modern;
-  const sessionId = `w13-${hash(`${nonce}/${group}/${arm}`).slice(0, 24)}`;
+  const fixed = settings.fixed ?? (c2 || modern || group === 's1');
+  const includeSchema = settings.schema ?? (!actions || arm.endsWith('+schema') || group === 'memory' || modern);
+  const sessionId = settings.sessionId ?? `w13-${hash(`${nonce}/${group}/${arm}`).slice(0, 24)}`;
   const caps = shown(STACK_CAPABILITIES, item.capRefs, item.user, dynamic);
-  const kb = shown(STACK_KB, item.kbRefs, item.user, arm === 'Text-BM25-top3' || modern);
-  const memory = shown(item.memory, item.memoryRefs, item.user, arm === 'BM25-top3' || modern);
+  const kb = shown(STACK_KB, item.kbRefs, item.user, settings.bm25 ?? (arm === 'Text-BM25-top3' || modern));
+  const memory = shown(item.memory, item.memoryRefs, item.user, settings.bm25 ?? (arm === 'BM25-top3' || modern));
   const system = [sessionId, actions ? ROUTER_RULES : KB_RULE];
-  if (group === 's1' || group === 'stack') system.push(ROUTER_REGISTER);
+  if (!settings.noContext && (group === 's1' || group === 'stack')) system.push(ROUTER_REGISTER);
   if (caps && !dynamic) system.push(section('SECTION_CAPABILITIES', caps.text));
   if (kb && !kb.ranked) system.push(section('SECTION_KB', kb.text));
   const tail = [];
@@ -129,7 +131,7 @@ function buildJob(cell, nonce) {
   }]));
   // * Group keys remain stable across scenarios and distinct across arms. Report tokenizer estimates separately from metering.
   const prefixTokens = prefix.reduce((n, message) => n + referenceTokens(message.content), 0);
-  if (fixed && prefixTokens < 4096) throw new Error(`Short W1.3 anchor in ${cell.id} (${prefixTokens} o200k tokens).`);
+  if (fixed && !settings.noContext && prefixTokens < 4096) throw new Error(`Short W1.3 anchor in ${cell.id} (${prefixTokens} o200k tokens).`);
   return { ...cell, fixed_anchor: fixed, stable_schema: includeSchema, shared_prefix_sha256: hash(JSON.stringify(prefix)),
     prefix_o200k_reference: prefixTokens, prompt_content_o200k_reference: prefixTokens + referenceTokens(spec.messages.at(-1).content),
     retrieval, spec, grade: (content) => gradeStack(content, item.gold) };

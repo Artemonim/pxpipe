@@ -1,0 +1,406 @@
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import { buildStrictActionsJsonSchema } from '../v3/fixtures-v3.mjs';
+import { runW1 } from './w1-runner.mjs';
+import { ROUTER_RULES, STACK_CAPABILITIES, STACK_ITEMS, STACK_KB } from './w1-stack-fixtures.mjs';
+import { runW5 } from './w5-runner.mjs';
+
+const MODEL = 'google/gemini-4-hydrogen';
+const FLEX = 'google-ai-studio/flex';
+const BASE = 'Step1-stack';
+const PRIOR = 'no-context';
+const USD = 1_000_000_000;
+const NOW = 1_796_500_000_000;
+const MISSING = 'нет данных';
+
+// * The W5 methods table fixes the six comparisons and their single-factor differences.
+const layouts = {
+  [BASE]: { anchor: true, schema: true, ranked: true, tailCatalog: true },
+  'without-anchor': { anchor: false, schema: true, ranked: true, tailCatalog: true },
+  'without-schema': { anchor: true, schema: false, ranked: true, tailCatalog: true },
+  'without-BM25': { anchor: true, schema: true, ranked: false, tailCatalog: true },
+  'without-TopK': { anchor: true, schema: true, ranked: true, tailCatalog: false },
+  'Old-full': { anchor: false, schema: false, ranked: false, tailCatalog: false },
+};
+const arms = Object.keys(layouts);
+const w1Items = new Map(STACK_ITEMS.map((item) => [item.id, item]));
+const pickup = (city) => ({ type: 'search', query: 'пункт выдачи ' + city, limit: 2 });
+const reply = (text) => ({ type: 'reply', text });
+const read = (query, limit) => ({ type: 'read', query, limit });
+const search = (query, limit) => ({ type: 'search', query, limit });
+const consult = (query) => ({ type: 'ask_consultant', query });
+
+// * The reference replies use the synthetic W1.3 source cards. Compute the two prices from the stated tariffs.
+const episodes = {
+  e01: { sources: ['p05'], actions: [pickup('Яблоневый'), reply('1752'), consult('учёт насечек')] },
+  e02: { sources: ['m02', 'h01', 'r01'],
+    actions: [pickup('Липовый'), reply(String(1340 - 115 + 84)), read('образцы тиснения', 3), consult('реставрация оттисков')] },
+  e03: { sources: ['p08', 'q09-without_id', 'r07'],
+    actions: [pickup('Ореховый'), reply(MISSING), read('дежурства', 2)] },
+  e04: { sources: ['m08', 'q03-without_id', 'r02'],
+    actions: [pickup('Яблоневый'), reply('1426'), search('контрамарка волна', 2), reply('КЛ-804')] },
+  e05: { sources: ['p11', 'q10-conversational', 'r08'],
+    actions: [pickup('Липовый'), reply(MISSING), consult('оборот тары')] },
+  e06: { sources: ['p02', 'h02', 'r09'],
+    actions: [pickup('Ольховый'), reply(String(1348 - 119 + 87)), search('список участников', 4)] },
+  e07: { sources: ['m05', 'q11-without_id', 'r04'],
+    actions: [pickup('Ольховый'), reply(MISSING), reply('ШК-371'), search('ведомость копий', 5)] },
+};
+
+const captured = JSON.parse(readFileSync(new URL('../results/metadata.json', import.meta.url), 'utf8'));
+const catalog = () => ({ data: structuredClone(captured.models.find(({ model }) => model === MODEL).endpoints) });
+const digest = (wire) => createHash('sha256').update(wire).digest('hex');
+const encoded = (actions) => JSON.stringify({ actions });
+
+function newLedger() {
+  const directory = mkdtempSync(join(tmpdir(), 'pxpipe-w5-contract-'));
+  onTestFinished(() => {
+    for (const file of readdirSync(directory)) unlinkSync(join(directory, file));
+    rmdirSync(directory);
+  });
+  return directory;
+}
+
+const journal = (directory) => join(directory, 'raw-w5-0.jsonl');
+const ledgerText = (directory) => readFileSync(journal(directory), 'utf8');
+const ledgerRows = (directory) => ledgerText(directory).trimEnd().split('\n').map((line) => JSON.parse(line));
+const writeLedger = (directory, rows) => writeFileSync(journal(directory), rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
+const live = (directory, send, overrides = {}) => runW5({
+  mode: 'live', directory, send, catalog, now: () => NOW, ...overrides,
+});
+const offline = (directory) => runW5({ mode: 'report', directory });
+
+// * Match the captured Hydrogen response layout and the documented Flex rates, including reasoning in completion.
+function completions() {
+  let serial = 0;
+  return (content, { prompt = 5800, cached = 0, completion = 96, finish = 'stop',
+    tier = 'flex', costOverride } = {}) => {
+    const inputCost = ((prompt - cached) * 750 + cached * 37.5) / USD;
+    const outputCost = completion * 3750 / USD;
+    return Response.json({
+      id: `gen-${NOW}-fixture${++serial}`, model: MODEL, provider: 'Google AI Studio', service_tier: tier,
+      choices: [{ finish_reason: finish, message: { role: 'assistant', content } }],
+      usage: {
+        prompt_tokens: prompt, completion_tokens: completion, total_tokens: prompt + completion,
+        prompt_tokens_details: { cached_tokens: cached, cache_write_tokens: 0 },
+        completion_tokens_details: { reasoning_tokens: 32 }, cost: costOverride ?? (inputCost + outputCost),
+        cost_details: { upstream_inference_prompt_cost: inputCost, upstream_inference_completions_cost: outputCost },
+      },
+    });
+  };
+}
+
+function sections(content) {
+  const chunks = content.split(/^(SECTION_[A-Z_]+)\n/gmu);
+  const result = {};
+  for (let i = 1; i < chunks.length; i += 2) result[chunks[i]] = chunks[i + 1].trimEnd();
+  return result;
+}
+
+function expectCards(text, required, available, ranked) {
+  const ids = text?.match(/^[CMK]\d{2}(?= \|)/gmu) ?? [];
+  expect(ids).toEqual(expect.arrayContaining(required));
+  if (ranked) {
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
+  } else {
+    expect(ids).toEqual(available);
+  }
+}
+
+function expectPairedRequests(calls) {
+  const requests = new Map(calls.map(([wire, id]) => [id, JSON.parse(wire)]));
+  expect(calls).toHaveLength(48);
+  expect(requests.size).toBe(48);
+  const schema = buildStrictActionsJsonSchema();
+  const rules = sections(ROUTER_RULES).SECTION_STATIC_SYSTEM;
+  const sessions = new Map(arms.map((arm) => [arm, new Set()]));
+  const priorSessions = new Set();
+  for (const [index, [fixture, { sources }]] of Object.entries(episodes).entries()) {
+    const baseline = requests.get(fixture + '/' + BASE);
+    const baseHead = sections(baseline.messages[0].content);
+    const baseTail = sections(baseline.messages.at(-1).content);
+    const question = baseTail.SECTION_USER;
+    expect(question).toBeTruthy();
+    expect(baseHead.SECTION_REFERENCE).toBeTruthy();
+    expect(baseTail.SECTION_CONTEXT).toBeTruthy();
+    if (index === 0) expect(question).toBe(w1Items.get('p05').user);
+    const [memory, kb, service] = sources.map((id) => w1Items.get(id));
+    for (const [arm, layout] of Object.entries(layouts)) {
+      const body = requests.get(fixture + '/' + arm);
+      sessions.get(arm).add(body.session_id);
+      const head = sections(body.messages[0].content);
+      const tail = sections(body.messages.at(-1).content);
+      expect(body.messages.map(({ role }) => role)).toEqual(layout.anchor
+        ? ['system', 'user', 'assistant', 'user'] : ['system', 'user']);
+      if (layout.anchor) expect(body.messages.slice(1, -1)).toEqual(baseline.messages.slice(1, -1));
+      expect(head.SECTION_STATIC_SYSTEM).toBe(rules);
+      expect(head.SECTION_REFERENCE).toBe(baseHead.SECTION_REFERENCE);
+      expect(tail.SECTION_USER).toBe(question);
+      expect(tail.SECTION_CONTEXT).toBe(baseTail.SECTION_CONTEXT);
+      if (layout.schema) expect(body.response_format).toEqual(schema);
+      else expect(body).not.toHaveProperty('response_format');
+      expectCards(tail.SECTION_MEMORY, memory.memoryRefs, memory.memory.ids, layout.ranked);
+      expectCards((layout.ranked ? tail : head).SECTION_KB, (kb ?? memory).kbRefs, STACK_KB.ids, layout.ranked);
+      expect((layout.ranked ? head : tail).SECTION_KB).toBeUndefined();
+      if (layout.ranked) expect(tail).toMatchObject({ SECTION_MEMORY: baseTail.SECTION_MEMORY, SECTION_KB: baseTail.SECTION_KB });
+      expectCards((layout.tailCatalog ? tail : head).SECTION_CAPABILITIES,
+        (service ?? memory).capRefs, STACK_CAPABILITIES.ids, layout.tailCatalog);
+      expect((layout.tailCatalog ? head : tail).SECTION_CAPABILITIES).toBeUndefined();
+      if (layout.tailCatalog) expect(tail.SECTION_CAPABILITIES).toBe(baseTail.SECTION_CAPABILITIES);
+    }
+    if (index === 0) continue;
+    const probe = requests.get(fixture + '/' + PRIOR);
+    priorSessions.add(probe.session_id);
+    expect(sections(probe.messages[0].content)).toEqual({ SECTION_STATIC_SYSTEM: rules });
+    expect(sections(probe.messages.at(-1).content)).toEqual({ SECTION_USER: question });
+    expect(probe.messages.slice(1, -1)).toEqual(baseline.messages.slice(1, -1));
+    expect(probe.response_format).toEqual(schema);
+  }
+  const stable = [...sessions.values()];
+  expect(stable.map((ids) => ids.size)).toEqual(arms.map(() => 1));
+  expect(priorSessions.size).toBe(6);
+  expect(new Set([...stable.flatMap((ids) => [...ids]), ...priorSessions]).size).toBe(12);
+  for (const { session_id: sessionId, messages, ...body } of requests.values()) {
+    expect(sessionId).toBeTruthy();
+    expect(messages[0].content.split('\n')[0]).toBe(sessionId);
+    expect(body).toMatchObject({
+      model: MODEL, service_tier: 'flex', max_tokens: 512, stream: false, temperature: 0,
+      reasoning: { effort: 'low' }, plugins: [],
+      provider: { only: [FLEX], allow_fallbacks: false, require_parameters: true, max_price: { request: 0 } },
+    });
+    expect(body).not.toHaveProperty('tools');
+  }
+  const order = [...requests.keys()];
+  expect(order.map((id) => id.split('/')[0])).toEqual(Object.keys(episodes)
+    .flatMap((fixture) => Array(fixture === 'e01' ? 6 : 7).fill(fixture)));
+  const blocks = Map.groupBy(order, (id) => id.split('/')[0]);
+  for (const [fixture, block] of blocks) {
+    if (fixture !== 'e01') expect(block[0]).toBe(fixture + '/' + PRIOR);
+  }
+  const newBlocks = [...blocks.values()].slice(1).map((block) => block.slice(1));
+  for (const arm of arms) {
+    expect(newBlocks.map((block) => block.findIndex((id) => id.endsWith('/' + arm))).sort()).toEqual([0, 1, 2, 3, 4, 5]);
+  }
+}
+
+it('sends the paired W1.3 omissions and isolated controls and screens measured candidates by quality and price', async () => {
+  const directory = newLedger();
+  const response = completions();
+  const send = vi.fn((_wire, id) => {
+    const [fixture, arm] = id.split('/');
+    if (arm === PRIOR) return response(encoded([reply(MISSING)]), { prompt: 720 });
+    const actions = structuredClone(episodes[fixture].actions);
+    if (arm === BASE && fixture === 'e04') actions[2].limit = 1;
+    if (arm === 'without-schema' && fixture === 'e01') delete actions[0].limit;
+    if (arm === 'without-schema' && fixture === 'e03') actions.push(actions[0]);
+    if (arm === 'without-schema' && fixture === 'e06') actions[1] = reply(MISSING);
+    if (arm === 'without-BM25' && fixture === 'e04') actions[0].limit = 1;
+    if (arm === 'without-TopK' && fixture === 'e02') return response('{', { finish: 'length', completion: 512 });
+    if (arm === 'without-TopK' && fixture === 'e03') actions.push({ type: 'silence' });
+    if (arm === 'without-TopK' && fixture === 'e05') actions[1] = reply('208');
+    const prompt = { 'without-anchor': 5740, 'without-schema': 5200, 'without-BM25': 8000, 'without-TopK': 7300,
+      'Old-full': 10400 }[arm] ?? 5800;
+    const cached = fixture === 'e01' ? 0 : ({ 'without-BM25': 7360, 'Old-full': 9600 }[arm] ?? 0);
+    return response(encoded(actions.reverse()), { prompt, cached });
+  });
+
+  const report = await live(directory, send);
+  expectPairedRequests(send.mock.calls);
+  expect(report).toMatchObject({ stop: null, planned: 48, started: 48, verified_metered: 48, paired_episodes: 7,
+    screening: { choice: 'without-anchor', reason: 'measured_single_removal' },
+    selected_vs_old_full: { baseline: 'Old-full', arm: 'without-anchor' }, deployment: 'INCONCLUSIVE' });
+  expect(report.arms[BASE]).toMatchObject({ solved: 6, exact_itt: 6 / 7, valid_contract: 7,
+    design_retrieval: { memory: { needed: 7, retained: 7 }, capabilities: { needed: 10, retained: 10 },
+      kb: { needed: 11, retained: 11 }, kb_answerable: { needed: 8, retained: 8 },
+      kb_unanswerable: { needed: 3, retained: 3 } } });
+  expect(report.arms[BASE].usd_per_solved).toBeCloseTo(0.03297 / 6, 10);
+  expect(report.arms['without-schema']).toMatchObject({ solved: 4, valid_contract: 6, invalid_format: ['e01'],
+    false_refusals: ['e06'], exact_itt: 4 / 7, verified_metered: 7, completed: 7 });
+  expect(report.arms['without-TopK']).toMatchObject({ solved: 4, outside_neutral: ['e03'], truncated: ['e02'],
+    inventions: ['e05'], exact_itt: 4 / 7, accuracy_completed: 4 / 6, verified_metered: 7 });
+  expect(report.comparisons_vs_step1['without-TopK']).toMatchObject({
+    verified_pairs: 7, gained: ['e04'], lost: ['e02', 'e03', 'e05'],
+  });
+  expect(report.comparisons_vs_step1['without-BM25']).toMatchObject({
+    verified_pairs: 7, lost: [], gained: [], slot_losses: [{ fixture: 'e04', slot: 0 }],
+  });
+  expect(report.screening.blockers['without-BM25']).toEqual(['new_loss']);
+  expect(report.arms['Old-full'].usd_per_solved).toBeLessThan(report.arms['without-anchor'].usd_per_solved);
+  expect(report.no_context).toMatchObject({ planned: 6, valid_verified_cold: 6, full_matches: [],
+    suspected_prior: [], interpretation: 'NO_OBSERVED_HIT' });
+  expect(report.no_context.probes.find(({ fixture }) => fixture === 'e03')).toMatchObject({
+    explicit_price_refusal: true, absent_price_invention: false, source_hits: [false, null, false],
+  });
+  expect(await offline(directory)).toEqual({ ...report, mode: 'report' });
+});
+
+it('does not count a generic reply as a price result in the selection gate', async () => {
+  const directory = newLedger();
+  const response = completions();
+  const send = (_wire, id) => {
+    const [fixture, arm] = id.split('/');
+    if (arm === PRIOR) return response(encoded([reply(MISSING)]), { prompt: 720 });
+    const actions = structuredClone(episodes[fixture].actions);
+    if (fixture === 'e01') actions[1] = reply(arm === 'Old-full' ? '1759' : 'Благодарим за обращение.');
+    return response(encoded(actions), { prompt: arm === 'without-anchor' ? 5740 : 5800 });
+  };
+  const report = await live(directory, send);
+  expect(report).toMatchObject({ verified_metered: 48, arms: {
+    [BASE]: { valid_contract: 7, solved: 6 },
+    'Old-full': { classified_answerable: 4, price_exact: 6 },
+  } });
+  expect({
+    classified: report.arms[BASE].classified_answerable,
+    choice: report.screening.choice,
+    blockers: report.screening.blockers[BASE],
+  }).toEqual({ classified: 3, choice: null, blockers: ['missing_price_answer'] });
+});
+
+it('detects a supplied source value in a malformed control answer without storing the reply', async () => {
+  const directory = newLedger();
+  const response = completions();
+  const rawReply = 'Учебная заметка к доставке. Итого 1309';
+  const send = (_wire, id) => {
+    const [fixture, arm] = id.split('/');
+    if (arm === PRIOR) return response(rawReply, { prompt: 720 });
+    if (fixture === 'e01') return response(encoded(episodes[fixture].actions));
+    return Response.json({ error: { code: 503, message: 'Synthetic upstream unavailable' } }, { status: 503 });
+  };
+  const report = await live(directory, send);
+  expect(report).toMatchObject({ stop: 'http_or_api_error', started: 8, verified_metered: 7,
+    screening: { choice: null, reason: 'incomplete' }, no_context: { valid_verified_cold: 0,
+      full_matches: [], suspected_prior: ['e02'], source_hits: 1, interpretation: 'POSSIBLE_LANGUAGE_PRIOR' } });
+  expect(report.no_context.probes[0]).toMatchObject({
+    fixture: 'e02', status: 'invalid_answer', matched_slots: null, source_hits: [false, true, false, false],
+  });
+  expect(report.comparisons_vs_step1['without-anchor']).toMatchObject({ verified_pairs: 1, gained: [], lost: [] });
+  expect(ledgerText(directory)).not.toContain(rawReply);
+  expect(ledgerText(directory)).not.toContain('Synthetic upstream unavailable');
+  const recorded = ledgerRows(directory).find(({ event, id }) => event === 'result' && id === 'e02/no-context');
+  expect(recorded.generation_id).toBe(digest(`gen-${NOW}-fixture7`));
+});
+
+it('allows offline inspection but refuses the first POST when the catalog adds a request fee', async () => {
+  const directory = newLedger();
+  const send = vi.fn();
+  const pricedCatalog = vi.fn(() => {
+    const doc = catalog();
+    doc.data.endpoints.find(({ tag }) => tag === FLEX).pricing.request = '0.01';
+    return doc;
+  });
+  const preview = await runW5({ mode: 'dry-run', schedule: true, directory, send, catalog: pricedCatalog });
+  expect(preview).toMatchObject({ planned: 48, started: 0, budget: { cap_usd: 0.4, phase_limit_usd: 40, w64_reserved_usd: 0.30 } });
+  expect(preview.schedule).toHaveLength(48);
+  expect(pricedCatalog).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+  expect(await live(directory, send, { catalog: pricedCatalog })).toMatchObject({
+    stop: 'catalog_unconfirmed', started: 0, budget: { accounted_usd: 0 },
+  });
+  expect(send).not.toHaveBeenCalled();
+  expect(existsSync(journal(directory))).toBe(false);
+});
+
+it('retains a durable in-flight reserve and refuses concurrent dispatch or retry after a clock regression', async () => {
+  const directory = newLedger();
+  const entered = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const response = completions();
+  let now = NOW;
+  const sending = live(directory, async (wire, id) => {
+    entered.resolve({ wire, id });
+    await release.promise;
+    return response(encoded(episodes.e01.actions));
+  }, { now: () => now });
+  const noSend = vi.fn();
+  let reserve;
+  try {
+    const { wire, id } = await Promise.race([entered.promise, sending.then(() => {
+      throw new Error('Expected an outgoing completion');
+    })]);
+    expect(id).toBe('e01/' + BASE);
+    const rows = ledgerRows(directory);
+    expect(rows.map(({ event }) => event)).toEqual(['experiment', 'reserve']);
+    [, reserve] = rows;
+    expect(reserve).toMatchObject({ id, wire_sha256: digest(wire) });
+    await expect(live(directory, noSend)).rejects.toThrow(/\bEADDRINUSE\b/u);
+    expect(noSend).not.toHaveBeenCalled();
+  } finally {
+    now = NOW - 1;
+    release.resolve();
+    await expect(sending).rejects.toThrow();
+  }
+  expect(await offline(directory)).toMatchObject({
+    started: 1, unstarted: 47, unresolved: 1, sent_with_result: 0, budget: { accounted_usd: reserve.reserve_nusd / USD },
+    arms: { [BASE]: { exact_itt: 0, unresolved: 1, verified_metered: 0, observed_usd: null } },
+  });
+  const beforeRetry = ledgerText(directory);
+  expect(await live(directory, noSend)).toMatchObject({ stop: 'run_sealed', unresolved: 1 });
+  expect(noSend).not.toHaveBeenCalled();
+  expect(ledgerText(directory)).toBe(beforeRetry);
+});
+
+it.each([
+  { fault: 'the observed route changes', options: { tier: 'default' }, reason: 'route_unconfirmed' },
+  { fault: 'the charge disagrees with metering', options: { costOverride: 0.01 }, reason: 'billing_unconfirmed' },
+  { fault: 'the charge exceeds the reservation', options: { costOverride: 0.05 }, reason: 'reservation_bound_exceeded' },
+])('halts and preserves the phase debit when $fault', async ({ options, reason }) => {
+  const directory = newLedger();
+  const response = completions();
+  const send = vi.fn(() => response(encoded(episodes.e01.actions), options));
+  const report = await live(directory, send);
+  expect(report).toMatchObject({ stop: reason, started: 1, verified_metered: 0, unstarted: 47, unresolved: 0,
+    screening: { choice: null, reason: 'incomplete' } });
+  const [, reserve, settled] = ledgerRows(directory);
+  expect(settled).toMatchObject({ status: 'policy_stop', reason });
+  const debit = Math.max(reserve.reserve_nusd / USD, options.costOverride ?? 0);
+  expect(report.budget.accounted_usd).toBe(debit);
+  const phase = await runW1({ mode: 'report', journalPath: join(directory, 'raw-w1-0.jsonl') });
+  expect(phase.budget.phase_accounted_usd).toBe(debit);
+  if (reason === 'reservation_bound_exceeded') expect(phase.budget.prior_bound_exceeded).toBe(true);
+  const retried = await live(directory, send);
+  expect(retried.budget.accounted_usd).toBe(debit);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it('stops before an unaffordable reservation and resumes a settled prefix at the next planned slot', async () => {
+  const directory = newLedger();
+  const preview = await runW5({ mode: 'dry-run', schedule: true, directory });
+  const response = completions();
+  const send = vi.fn((wire, id) => {
+    const [fixture, arm] = id.split('/');
+    const actions = arm === PRIOR ? [reply(MISSING)] : episodes[fixture].actions;
+    return response(encoded(actions), { prompt: Math.floor(Buffer.byteLength(wire) * 0.75) });
+  });
+  const capped = await live(directory, send);
+  expect(capped).toMatchObject({ stop: 'insufficient_unreserved_budget', unresolved: 0,
+    screening: { choice: null, reason: 'incomplete' } });
+  const rows = ledgerRows(directory);
+  expect(send.mock.calls.length).toBeGreaterThan(2);
+  expect(send.mock.calls.length).toBeLessThan(48);
+  const next = preview.schedule[send.mock.calls.length];
+  expect(capped.budget.accounted_usd).toBeLessThanOrEqual(0.4);
+  expect(capped.budget.accounted_usd + next.reserve_nusd / USD).toBeGreaterThan(0.4);
+  expect(rows.filter(({ event }) => event === 'reserve').map(({ id }) => id))
+    .toEqual(send.mock.calls.map(([, id]) => id));
+
+  const restarted = newLedger();
+  const prefix = rows.slice(0, 5);
+  writeLedger(restarted, prefix);
+  const failAfterPrefix = vi.fn(() => { throw new TypeError('Synthetic connection loss'); });
+  const resumed = await live(restarted, failAfterPrefix);
+  expect(resumed).toMatchObject({ stop: 'transport', started: 3, verified_metered: 2 });
+  expect(failAfterPrefix).toHaveBeenCalledExactlyOnceWith(expect.any(String), preview.schedule[2].id);
+  expect(ledgerRows(restarted).slice(0, prefix.length)).toEqual(prefix);
+
+  const damaged = newLedger();
+  writeLedger(damaged, prefix.map((row, i) => i === 1 ? { ...row, wire_sha256: '0'.repeat(64) } : row));
+  const noSend = vi.fn();
+  const noCatalog = vi.fn();
+  await expect(live(damaged, noSend, { catalog: noCatalog })).rejects.toThrow();
+  expect(noCatalog).not.toHaveBeenCalled();
+  expect(noSend).not.toHaveBeenCalled();
+});

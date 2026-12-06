@@ -17,6 +17,8 @@ import { LIMITS as W3_LIMITS } from './w3-plan.mjs';
 import { validW3Block, validW3CanaryRecovery, validW3Reconciliation, validW3Reservation, validW3Result } from './w3-journal.mjs';
 import { LIMIT as W4_LIMIT, WAVE as W4_TEXT } from './w4-plan.mjs';
 import { parseW4Journal } from './w4-journal.mjs';
+import { LIMIT as W5_LIMIT, WAVE as W5_LOO } from './w5-plan.mjs';
+import { parseW5Journal } from './w5-journal.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UNIT = 1_000_000_000;
@@ -29,6 +31,7 @@ const LIMITS = new Map([
   ...W2_LIMITS,
   ...W3_LIMITS,
   [W4_TEXT, W4_LIMIT],
+  [W5_LOO, W5_LIMIT],
 ]);
 const PLANS = new Map([
   ['w1.0', { cells: cacheCells, build: buildCacheJobs, summarize: summarizeCache }],
@@ -128,6 +131,7 @@ function parseJournal(path, wave, cellsById) {
   }
   if (!contents.endsWith('\n')) throw new Error(`Incomplete journal: ${basename(path)}.`);
   if (wave === W4_TEXT) return parseW4Journal(contents, charged);
+  if (wave === W5_LOO) return parseW5Journal(contents, charged);
   const lines = contents.slice(0, -1).split('\n');
   for (const [index, line] of lines.entries()) {
     const invalid = () => { throw new Error(`Invalid journal ${basename(path)} at row ${index + 1}.`); };
@@ -193,6 +197,7 @@ export function loadPhase(journal, wave, cells) {
   let phaseAccounted = active.accounted;
   let w2Accounted = W2_LIMITS.has(wave) ? active.accounted : 0;
   const billingStop = (record) => {
+    if (record.reserve.wave === W5_LOO) return record.result?.status === 'policy_stop';
     if (W3_LIMITS.has(record.reserve.wave)) return record.result?.status === 'policy_stop' && !record.reconciliation;
     return record.result?.reason === 'reservation_bound_exceeded'
       || (W2_LIMITS.has(record.reserve.wave) && record.result?.status === 'policy_stop');

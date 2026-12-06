@@ -58,7 +58,7 @@ export function checkCatalog(doc, tier) {
     input_nusd: rate.input, output_nusd: rate.output, read_nusd: rate.read, write_nusd: decimal(p.input_cache_write) };
 }
 
-function validCatalog(e, tier) {
+export function validCatalog(e, tier) {
   const rate = PRICES[tier];
   return e && [tier, ...(tier === 'default' ? [null, 'standard'] : [])].includes(e.tier)
     && amount(e.write_nusd) !== null && e.write_nusd <= rate.writeUpper
@@ -103,7 +103,7 @@ function matchesPrice(u, tier, observed) {
     && (u.billed_completion_usd === null || close(u.billed_completion_usd, output));
 }
 
-function classify(r, audit) {
+export function envelopeFailure(r, audit) {
   const { usage: u, observed_usd: cost, route } = r;
   let reason = null;
   if (Math.ceil(cost * 1e9) > audit.reserve_nusd || u.prompt_tokens > audit.prompt_bound
@@ -116,6 +116,12 @@ function classify(r, audit) {
   if (reason) return { status: reason === 'reservation_bound_exceeded' ? 'policy_stop' : 'ambiguous', reason };
   if (r.finish === 'length') return { status: 'failed', reason: 'truncated' };
   if (!r.slots) return { status: 'failed', reason: 'invalid_answer' };
+  return null;
+}
+
+function classify(r, audit) {
+  const failure = envelopeFailure(r, audit);
+  if (failure) return failure;
   if (audit.stage !== 'confirm' && !r.slots.every((slot) => slot === 'matched')) {
     return { status: 'failed', reason: 'incorrect_cache_control' };
   }
@@ -128,7 +134,7 @@ function verifyRoute(route, audit, usage, cost) {
 }
 
 /** Read the body once. Only allowlisted categories, numbers and slot judgments cross the storage boundary. */
-export async function measure(send, job) {
+export async function measureEnvelope(send, job, score, accepts = () => true) {
   const start = performance.now();
   let response, p;
   try {
@@ -144,21 +150,25 @@ export async function measure(send, job) {
   Object.assign(route, verifyRoute(route, job.audit, usage, observed_usd));
   const finish = allowed(choice?.finish_reason, finishes);
   const response_shape = Boolean(Array.isArray(p?.choices) && p.choices.length === 1 && message?.role === 'assistant'
-    && !message.tool_calls?.length && !message.function_call && !choice.error);
-  const observation = {
+    && !message.tool_calls?.length && !message.function_call && !choice.error && accepts(message, finish));
+  return {
     api_ms, http_status: count(response?.status), generation_id: gen(p?.id), route, usage, observed_usd,
     api_error: p?.error != null, error_code: count(p?.error?.code), finish, response_shape,
-    slots: finish === 'stop' && response_shape && typeof message.content === 'string' ? grade(message.content, job.gold) : null,
+    slots: finish === 'stop' && response_shape && typeof message.content === 'string' ? score(message.content, job.gold) : null,
   };
+}
+
+export async function measure(send, job) {
+  const observation = await measureEnvelope(send, job, grade);
   return { ...observation, ...classify(observation, job.audit) };
 }
 
-export function validResult(r, reserve, gold) {
-  const { usage: u, route, observed_usd: cost, http_status: http, slots } = r;
-  if (r.event !== 'result' || !integer(r.at) || !u || !route || r.wave !== WAVE || r.id !== reserve.id || r.wire_sha256 !== reserve.wire_sha256
+export function validEnvelope(r, reserve, wave, validId) {
+  const { usage: u, route, observed_usd: cost, http_status: http } = r;
+  if (r.event !== 'result' || !integer(r.at) || !u || !route || r.wave !== wave || r.id !== reserve.id || r.wire_sha256 !== reserve.wire_sha256
       || !integer(r.sent_at) || r.sent_at < reserve.at || r.sent_at > r.at || amount(r.api_ms) === null
       || !(http === null || (integer(http) && http >= 100 && http <= 599))
-      || amount(cost) !== cost || gen(r.generation_id) !== r.generation_id
+      || amount(cost) !== cost || !validId(r.generation_id)
       || typeof r.api_error !== 'boolean' || count(r.error_code) !== r.error_code || (!r.api_error && r.error_code !== null)
       || typeof r.response_shape !== 'boolean' || allowed(r.finish, finishes) !== r.finish
       || allowed(route.model, models) !== route.model || allowed(route.provider, providers) !== route.provider
@@ -166,13 +176,18 @@ export function validResult(r, reserve, gold) {
       || !['prompt_tokens', 'completion_tokens', 'cached_tokens', 'write_tokens', 'reasoning_tokens', 'total_tokens']
         .every((k) => count(u[k]) === u[k])
       || !['billed_prompt_usd', 'billed_completion_usd'].every((k) => amount(u[k]) === u[k])) return false;
+  const evidence = verifyRoute(route, reserve, u, cost);
+  return Object.keys(r).length === 19 && Object.keys(route).length === 5 && Object.keys(u).length === 9
+    && route.verification === evidence.verification && route.evidence === evidence.evidence;
+}
+
+export function validResult(r, reserve, gold) {
+  if (!validEnvelope(r, reserve, WAVE, (id) => gen(id) === id)) return false;
+  const { slots } = r;
   if (slots !== null && (!Array.isArray(slots) || !r.response_shape || r.finish !== 'stop' || slots.length !== gold.length
       || !slots.every((s, i) => ['matched', 'refused', 'other'].includes(s) && !(gold[i] === null && s === 'matched')))) return false;
-  const evidence = verifyRoute(route, reserve, u, cost);
   const decision = classify(r, reserve);
-  return Object.keys(r).length === 19 && Object.keys(route).length === 5 && Object.keys(u).length === 9
-    && route.verification === evidence.verification && route.evidence === evidence.evidence
-    && r.status === decision.status && r.reason === decision.reason;
+  return r.status === decision.status && r.reason === decision.reason;
 }
 
 export function blocked(record) {
