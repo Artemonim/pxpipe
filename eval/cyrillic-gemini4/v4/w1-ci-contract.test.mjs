@@ -7,7 +7,9 @@ import { loadFixtureV2 } from '../v2/fixtures-v2.mjs';
 import { runW1 } from './w1-runner.mjs';
 
 const STAGE = 'w1.2';
+const STAGE_REPEAT = 'w1.2-10k';
 const DIAGNOSTIC = 'w1.2-diagnostic';
+const DIAGNOSTIC_REPEAT = 'w1.2-diagnostic-10k';
 const FULL = 'Text-full';
 const CONTROL = 'Text-no-archive';
 const EXCERPT = 'Text-CI-fail-only';
@@ -29,7 +31,7 @@ function newFolder() {
 
 afterAll(() => {
   for (const folder of folders) {
-    for (const wave of [STAGE, DIAGNOSTIC]) rmSync(phase(folder, wave).journalPath, { force: true });
+    for (const wave of [STAGE, STAGE_REPEAT, DIAGNOSTIC, DIAGNOSTIC_REPEAT]) rmSync(phase(folder, wave).journalPath, { force: true });
     rmdirSync(folder);
   }
 });
@@ -43,6 +45,7 @@ const abstention = JSON.stringify({ evidence: null, patch: null });
 // * The Fetch reply follows the normalized research response and the Neon Flex rates in report W0.1.
 function completion({
   prompt = 700, output = 20, reasoning = 8, content = abstention, finish = 'stop', tier = 'flex',
+  cost = (prompt * 1.5 + output * 7.5) / 1_000_000,
 } = {}) {
   return Response.json({
     model: MODEL, provider: 'Google AI Studio', service_tier: tier,
@@ -52,7 +55,7 @@ function completion({
       prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
       completion_tokens: output,
       completion_tokens_details: { reasoning_tokens: reasoning },
-      cost: (prompt * 1.5 + output * 7.5) / 1_000_000,
+      cost,
     },
   });
 }
@@ -299,4 +302,80 @@ it('resumes unattempted diagnostics under the joint cap after the first paid Sta
     resumed.budget.wave_accounted_usd + started.budget.wave_accounted_usd, 11,
   );
   expect(stageMeter.budget.combined_w12_accounted_usd).toBeLessThanOrEqual(1.15);
+});
+
+it('dispatches the 12 diagnostic repeats at 10,000 while retaining both reasoning treatments', async () => {
+  const journal = phase(newFolder(), DIAGNOSTIC_REPEAT);
+  const packets = [];
+  const send = async (wire, id) => {
+    const { max_tokens, reasoning } = JSON.parse(wire);
+    packets.push({ id, max_tokens, reasoning });
+    return completion();
+  };
+  const result = await runW1({ ...journal, mode: 'live', send });
+  expect(result).toMatchObject({ planned: 12, attempted: 12, stop: null });
+  expect(new Set(packets.map(({ id }) => id)).size).toBe(12);
+  expect(packets.every(({ max_tokens }) => max_tokens === 10_000)).toBe(true);
+  const byFixture = Map.groupBy(packets, ({ id }) => id.split('/')[0]);
+  expect(byFixture.size).toBe(6);
+  for (const pair of byFixture.values()) {
+    expect(pair.map(({ reasoning }) => reasoning)).toEqual(expect.arrayContaining([
+      { exclude: true, max_tokens: 1024 },
+      { exclude: true, effort: 'medium' },
+    ]));
+    expect(pair).toHaveLength(2);
+  }
+  const report = await runW1({ ...journal, mode: 'report' });
+  expect(report.comparison.by_arm).toEqual(result.comparison.by_arm);
+  expect(report.budget.missing_prices).toBe(0);
+});
+
+// * Excerpt solves two at $0.108 total. Selective solves three at $0.1296, exactly 20% cheaper per solution.
+// * OpenRouter reports half-nanodollar prices in the W1.3 repeat ledger. Reducing one Excerpt charge by that amount crosses the gate.
+it.each([
+  { scenario: 'exactly 20%', firstExcerptPrice: 0.018, excerptUsdPerSolved: 0.054, eligible: true },
+  { scenario: 'just below 20%', firstExcerptPrice: 0.0179999995, excerptUsdPerSolved: 0.05399999975, eligible: false },
+])('applies the Stage A cost gate at $scenario on the 10,000-token repeat', async ({
+  firstExcerptPrice, excerptUsdPerSolved, eligible,
+}) => {
+  const journal = phase(newFolder(), STAGE_REPEAT);
+  const meters = {
+    [FULL]: { prompt: 9750, output: 1800, reasoning: 1600 },
+    [EXCERPT]: { prompt: 350, output: 2330, reasoning: 2200 },
+    [COMPACT]: { prompt: 450, output: 1260, reasoning: 1100 },
+    [HOLLOW]: { prompt: 3580, output: 2164, reasoning: 1700 },
+  };
+  const passedFixtures = {
+    [FULL]: ['offset', 'drum'],
+    [EXCERPT]: ['offset', 'drum'],
+    [COMPACT]: ['offset'],
+    [HOLLOW]: ['offset', 'wheel', 'drum'],
+  };
+  const send = async (_wire, id) => {
+    const [fixture, arm] = id.split('/');
+    const content = passedFixtures[arm]?.includes(fixture) ? patch(goldPatches[fixture]) : abstention;
+    const cost = arm === EXCERPT && fixture === 'offset' ? firstExcerptPrice : undefined;
+    return completion({ ...meters[arm], content, cost });
+  };
+  vi.useFakeTimers({ toFake: ['performance'] });
+  try {
+    const result = await runW1({ ...journal, mode: 'live', send });
+    expect(result).toMatchObject({ attempted: 36, stop: null });
+  } finally {
+    vi.useRealTimers();
+  }
+
+  const report = await runW1({ ...journal, mode: 'report' });
+  expect(report.arms[EXCERPT]).toMatchObject({ solved: 2, known_prices: 6 });
+  expect(report.arms[HOLLOW]).toMatchObject({ solved: 3, known_prices: 6 });
+  expect(report.arms[EXCERPT].usd_per_solved).toBeCloseTo(excerptUsdPerSolved, 12);
+  expect(report.arms[HOLLOW].usd_per_solved).toBeCloseTo(0.0432, 12);
+  const selective = report.comparisons.find(({ arm }) => arm === HOLLOW);
+  expect(selective).toMatchObject({
+    cost_comparator: EXCERPT,
+    criteria: { negative_control_zero: true, patch_vs_full: true, reasoning_limit: true, latency_limit: true, cost_saving: eligible },
+    stage_a: eligible ? 'eligible_for_stage_b_only' : 'NO-GO',
+    section_6: 'INCONCLUSIVE',
+  });
+  expect(report.stage_b_eligible).toBe(eligible);
 });

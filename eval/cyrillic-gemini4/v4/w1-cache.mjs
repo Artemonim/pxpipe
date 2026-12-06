@@ -41,9 +41,13 @@ function registryPages(seed) {
   });
 }
 
-async function anchorFor(pair, nonce) {
+function registry(pair, nonce) {
   const seed = createHash('sha256').update(`${nonce}:${pair.pair}`).digest('hex').slice(0, 24);
-  const pages = registryPages(seed);
+  return { seed, pages: registryPages(seed) };
+}
+
+async function anchorFor(pair, nonce) {
+  const { seed, pages } = registry(pair, nonce);
   let anchor = pages.join('\n');
   if (pair.carrier === 'vp8l') {
     const geometry = await loadDenseGeometry('G3T');
@@ -55,6 +59,10 @@ async function anchorFor(pair, nonce) {
       return imagePartV3(image, { detail: 'high' });
     });
   }
+  return fixedAnchor(pair, seed, anchor);
+}
+
+function fixedAnchor(pair, seed, anchor) {
   const fixedMessages = [
     { role: 'user', content: anchor },
     { role: 'assistant', content: 'Регистр принят.' },
@@ -84,22 +92,31 @@ function optionsFor(cell) {
   return {};
 }
 
+function cacheJob(cell, anchor) {
+  const capability = cell.variant === 'capabilities' && cell.role === 'probe' ? 'каталог' : 'календарь';
+  const system = { role: 'system', content: `${anchor.systemRules}\nДоступная справка: ${capability}.` };
+  // * The role marker changes identically in every pair, including the stable positive control.
+  const content = `Подтверди приём регистра. #${cell.role === 'probe' ? '2' : '1'}`;
+  return { ...cell, shared_anchor_sha256: anchor.sha256, shared_text_o200k_reference: anchor.referenceTokens,
+    system_sha256: createHash('sha256').update(JSON.stringify(system)).digest('hex'), spec: {
+    model: 'google/gemini-4-hydrogen', serviceTier: cell.tier, effort: 'low', maxTokens: 256,
+    messages: [system, ...anchor.fixedMessages, { role: 'user', content }], ...optionsFor(cell),
+  } };
+}
+
+/** Rebuilds the text-only supplementary pair synchronously during sibling ledger validation. */
+export function textCacheJob(cell, nonce) {
+  const { seed, pages } = registry(cell, nonce);
+  return cacheJob(cell, fixedAnchor(cell, seed, pages.join('\n')));
+}
+
 /** Builds only synthetic messages. No source file, URL or document can be supplied from the CLI. */
 export async function buildCacheJobs(nonce) {
   const jobs = [];
   const anchors = new Map();
   for (const cell of cacheCells()) {
     if (!anchors.has(cell.pair)) anchors.set(cell.pair, await anchorFor(cell, nonce));
-    const anchor = anchors.get(cell.pair);
-    const capability = cell.variant === 'capabilities' && cell.role === 'probe' ? 'каталог' : 'календарь';
-    const system = { role: 'system', content: `${anchor.systemRules}\nДоступная справка: ${capability}.` };
-    // * The role marker changes identically in every pair, including the stable positive control.
-    const content = `Подтверди приём регистра. #${cell.role === 'probe' ? '2' : '1'}`;
-    jobs.push({ ...cell, shared_anchor_sha256: anchor.sha256, shared_text_o200k_reference: anchor.referenceTokens,
-      system_sha256: createHash('sha256').update(JSON.stringify(system)).digest('hex'), spec: {
-      model: 'google/gemini-4-hydrogen', serviceTier: cell.tier, effort: 'low', maxTokens: 256,
-      messages: [system, ...anchor.fixedMessages, { role: 'user', content }], ...optionsFor(cell),
-    } });
+    jobs.push(cacheJob(cell, anchors.get(cell.pair)));
   }
   return jobs;
 }
@@ -119,8 +136,8 @@ function exposure(record) {
 }
 
 /** Keeps missing usage, unverified routes and unsuccessful/unstarted arms out of the hit denominator. */
-export function summarizeCache(records) {
-  const pairs = cacheCells().filter((cell) => cell.role === 'probe').map((cell) => {
+export function summarizeCache(records, cells = cacheCells()) {
+  const pairs = cells.filter((cell) => cell.role === 'probe').map((cell) => {
     const warm = exposure(records.get(cell.dependsOn));
     const probe = exposure(records.get(cell.id));
     if (probe.status === 'unstarted' && !['unstarted', 'completed', 'unverified'].includes(warm.status)) {
@@ -141,10 +158,12 @@ export function summarizeCache(records) {
       mutation_detail: ({ capabilities: 'description-only', json_schema: 'description-only', tools: 'function name' })[cell.variant] ?? null,
     };
   });
-  return { planned: 24, reserved: records.size, pairs,
+  return { planned: cells.length, reserved: records.size, pairs,
     control: { router_response_cache: false, final_user_marker: ['#1', '#2'],
       shared_anchor: 'The hash covers the fixed user register and assistant acknowledgement. The preceding system message has its own hash.',
       token_reference: 'Local o200k_base counts the fixed text anchor. Gemini reports actual token counts in usage.' },
     decision_30m_70pct: { verdict: 'INCONCLUSIVE', independent_text_pairs_per_tier: 1,
-      threshold: 0.7, reason: 'One independent 30-minute text exposure per tier cannot establish a 70% population hit rate.' } };
+      threshold: 0.7, reason: pairs.length === 1
+        ? 'One 30-minute default text pair cannot establish a 70% population hit rate.'
+        : 'One independent 30-minute text exposure per tier cannot establish a 70% population hit rate.' } };
 }

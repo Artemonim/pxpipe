@@ -9,8 +9,10 @@ import { buildCacheJobs, cacheCells, summarizeCache } from './w1-cache.mjs';
 import { buildCiJobs, buildDiagnosticJobs, ciCells, DIAGNOSTIC, isCiWave, STAGE_A, summarizeCi, validCiReservation, validCiScore } from './w1-ci.mjs';
 import { checkCiSandbox } from './w1-ci-sandbox.mjs';
 import { buildMemoryJobs, memoryCells, summarizeMemory, validMemoryReservation, validMemoryScore } from './w1-memory.mjs';
+import { orderRepeat, originalWave, OUTPUT_BOUND, REPEAT_LIMITS, repeatComparison, repeatPlan, validSupplement } from './w1-repeat-10k.mjs';
 import { buildStackJobs, stackCells, STACK_WAVE, summarizeStack, validStackReservation, validStackScore } from './w1-stack.mjs';
-import { ENDPOINT, hash, localSender, measureRequest, prepareRequest, routeAssessment, validReservation } from './w1-traffic.mjs';
+import { IMPLICIT, IMPLICIT_LIMIT, implicitGate, implicitPlan, validImplicitReservation } from './w1-stack-memory-10k.mjs';
+import { ENDPOINT, hash, localSender, measureRequest, prepareRequest, routeAssessment, validDiagnostics, validReservation } from './w1-traffic.mjs';
 import { cells as w2Cells, W2_LIMITS } from './w2-plan.mjs';
 import { validW2Block, validW2Reservation, validW2Result } from './w2-journal.mjs';
 import { CACHE_EXTRA, LEDGER_LIMITS as W3_LIMITS, LIMITS as W3_LEGACY, LOW_10K, RERUN } from './w3-plan.mjs';
@@ -34,6 +36,8 @@ const CI_COMBINED_LIMIT = 1_150_000_000;
 const CI_DIAGNOSTIC_ONLY_LIMIT = 220_000_000;
 const LIMITS = new Map([
   ['w1.0', 250_000_000], ['w1.1', 950_000_000], [STAGE_A, CI_COMBINED_LIMIT], [DIAGNOSTIC, CI_COMBINED_LIMIT], ['w1.3', 700_000_000],
+  ...REPEAT_LIMITS,
+  [IMPLICIT, IMPLICIT_LIMIT],
   ...W2_LIMITS,
   ...W3_LIMITS,
   [W4_TEXT, W4_LIMIT],
@@ -50,24 +54,34 @@ const PLANS = new Map([
   [STAGE_A, { cells: () => ciCells(STAGE_A), build: buildCiJobs, summarize: (r) => summarizeCi(r, STAGE_A) }],
   [DIAGNOSTIC, { cells: () => ciCells(DIAGNOSTIC), build: buildDiagnosticJobs, summarize: (r) => summarizeCi(r, DIAGNOSTIC) }],
   [STACK_WAVE, { cells: stackCells, build: buildStackJobs, summarize: summarizeStack }],
+  [IMPLICIT, implicitPlan],
 ]);
-const HELP = `Usage: node eval/cyrillic-gemini4/v4/w1-runner.mjs --wave w1.0|w1.1|w1.2|w1.2-diagnostic|w1.3 MODE
+for (const wave of REPEAT_LIMITS.keys()) {
+  const original = originalWave(wave);
+  PLANS.set(wave, repeatPlan(original, PLANS.get(original)));
+}
+const HELP = `Usage: node eval/cyrillic-gemini4/v4/w1-runner.mjs --wave WAVE MODE
+  WAVE: ${[...PLANS.keys()].join(' | ')}
 
   --dry-run   Build, validate and hash the synthetic requests. Show uncached upper bounds.
   --live      Use the designated project .env key. Reserve before dispatch and resume pending IDs.
               A fresh W1.0 takes at least 30 real minutes. A second writer exits.
-              Invoke explicitly again after a transport failure or provider rejection to continue other IDs.
+              Reinvoke after a transport interruption to continue unreserved IDs only.
   --report    Print the wave's measured outcomes, billing and unresolved reservations.
-  --sandbox-check   With --wave w1.2, verify local isolation and hidden vector canaries offline.
+  --sandbox-check   With w1.2 or w1.2-10k, verify local isolation and hidden vector canaries offline.
   --help      Print this help.
 
 Keep all raw-w*.jsonl journals together. Diagnostics alone have $0.22. From the first Stage A reservation,
-Stage A (36) and diagnostics (12) share $1.15, including all earlier diagnostic charges and pending reservations.`;
+Stage A (36) and diagnostics (12) share $1.15, including all earlier diagnostic charges and pending reservations.
+The five -10k repeats reserve each next POST separately ($7 combined stops) and compare with historical ITT.
+W1.0-10k adds one independent Text/default 30-minute pair. W1.3-10k runs only the 24 stack requests.
+W1.3-memory-10k is a separate 36-request conditional pilot ($0.30 stop), gated by the frozen W1.1-10k screen.`;
 
 const nonnegativeInteger = (n) => Number.isSafeInteger(n) && n >= 0;
 const usd = (n) => n / UNIT;
 export const fileFor = (wave) => `raw-${wave.replaceAll('.', '-')}.jsonl`;
 const dispatchedSuccessfully = (record) => ['completed', 'unverified'].includes(record?.result?.status);
+const isBoundedW1 = (wave) => REPEAT_LIMITS.has(wave) || wave === IMPLICIT;
 const waveLimit = (wave, stageAStarted) => wave === DIAGNOSTIC && !stageAStarted ? CI_DIAGNOSTIC_ONLY_LIMIT : LIMITS.get(wave);
 
 export function append(path, row) {
@@ -93,9 +107,14 @@ export function validResult(row, reserve) {
   if (W2_LIMITS.has(reserve.wave)) return validW2Result(row, reserve);
   if (W3_LIMITS.has(reserve.wave) && !validW3Result(row, reserve)) return false;
   const { usage, route } = row;
-  if (reserve.wave === 'w1.1' && !validMemoryScore(row, reserve)) return false;
-  if (isCiWave(reserve.wave) && !validCiScore(row)) return false;
-  if (reserve.wave === STACK_WAVE && !validStackScore(row, reserve)) return false;
+  const original = originalWave(reserve.wave);
+  if (isBoundedW1(reserve.wave) && (!validDiagnostics(row.diagnostics)
+      || (row.outcome === 'truncated' && !row.diagnostics.length)
+      || (row.diagnostics.length && ['other_answer', 'acknowledged'].includes(row.outcome)))) return false;
+  if (original === 'w1.1' && !validMemoryScore(row, reserve)) return false;
+  if (isCiWave(original) && !validCiScore(row, original)) return false;
+  if ((original === STACK_WAVE || original === IMPLICIT) && !validStackScore(row, reserve)) return false;
+  if (original === IMPLICIT && usage?.image_tokens !== null && !nonnegativeInteger(usage?.image_tokens)) return false;
   if (!usage || !route || !nonnegativeInteger(row.sent_at) || row.sent_at < reserve.at || row.sent_at > row.at
       || !['verified', 'unknown', 'mismatch'].includes(route.verification)
       || !['prompt_tokens', 'completion_tokens', 'cached_tokens', 'reasoning_tokens', 'write_tokens']
@@ -122,11 +141,24 @@ export function validResult(row, reserve) {
   }
 }
 
-function parseJournal(path, wave, cellsById) {
+function validW1Reservation(row, wave, nonce) {
+  const original = originalWave(wave);
+  const bound = isBoundedW1(wave) ? OUTPUT_BOUND : undefined;
+  if (!validReservation(row) || (bound && row.completion_bound !== bound)) return false;
+  if (original === 'w1.1') return validMemoryReservation(row);
+  if (isCiWave(original)) return validCiReservation(row, original, bound);
+  if (original === STACK_WAVE) return validStackReservation(row, nonce, bound);
+  if (wave === IMPLICIT) return validImplicitReservation(row, nonce);
+  return !bound || validSupplement(row, nonce);
+}
+
+function parseJournal(path, wave, cellsById, historicalRead = false) {
   const w2 = W2_LIMITS.has(wave);
   const w3 = W3_LIMITS.has(wave);
   // * W3 validates attempt-qualified IDs against its own manifest and the preceding pair history.
   if (w3) cellsById = null;
+  if (isBoundedW1(wave) && !cellsById) cellsById = new Map(PLANS.get(wave).cells().map((cell) => [cell.id, cell]));
+  const implicitOrder = wave === IMPLICIT ? [...cellsById.keys()] : null;
   if (w2 && !cellsById) cellsById = new Map(w2Cells(wave).map((cell) => [cell.id, cell]));
   const records = new Map();
   const preflights = new Map();
@@ -142,6 +174,8 @@ function parseJournal(path, wave, cellsById) {
     throw error;
   }
   if (!contents.endsWith('\n')) throw new Error(`Incomplete journal: ${basename(path)}.`);
+  // * A pre-existing Windows checkout can carry CRLF separators. Preserve every byte inside each JSON row.
+  if (historicalRead) contents = contents.replaceAll('\r\n', '\n');
   if (wave === W4_TEXT) return parseW4Journal(contents, charged);
   if (wave === OPTICS) return parseOpticsJournal(contents, charged);
   if (wave === OPTICS_CONFIRM.wave) return parseOpticsJournal(contents, charged, OPTICS_CONFIRM);
@@ -182,6 +216,7 @@ function parseJournal(path, wave, cellsById) {
       continue;
     }
     if (row.event === 'reserve') {
+      if (implicitOrder && row.id !== implicitOrder[records.size]) invalid();
       let limit = LIMITS.get(wave);
       if (wave === 'w3.2') {
         if (row.protocol === LOW_10K) {
@@ -189,16 +224,15 @@ function parseJournal(path, wave, cellsById) {
           limit = Math.min(limit, cacheExtensionLimit);
         } else limit = W3_LEGACY.get(wave);
       }
-      if (record || !(w3 ? validW3Reservation(row, records, nonce) : w2 ? validW2Reservation(row, cellsById.get(row.id), nonce) : validReservation(row))
+      if (record || !(w3 ? validW3Reservation(row, records, nonce) : w2 ? validW2Reservation(row, cellsById.get(row.id), nonce) : validW1Reservation(row, wave, nonce))
           || accounted + row.reserve_nusd > limit) invalid();
-      if (wave === 'w1.1' && !validMemoryReservation(row)) invalid();
-      if (isCiWave(wave) && !validCiReservation(row, wave)) invalid();
-      if (wave === STACK_WAVE && !validStackReservation(row, nonce)) invalid();
       const cell = cellsById?.get(row.id);
       if (cell && !Object.entries(cell).every(([key, value]) => row[key] === value)) invalid();
       if (cell?.dependsOn) {
         const warm = records.get(cell.dependsOn);
-        if (!(w2 ? warm?.result?.model_completed : dispatchedSuccessfully(warm)) || row.at < warm.result.at + cell.delayMs) invalid();
+        if (!(w2 ? warm?.result?.model_completed : dispatchedSuccessfully(warm))
+            || (REPEAT_LIMITS.has(wave) && warm.result.status !== 'completed')
+            || row.at < warm.result.at + cell.delayMs) invalid();
       }
       records.set(row.id, { reserve: row });
       preflights.delete(row.id);
@@ -211,7 +245,7 @@ function parseJournal(path, wave, cellsById) {
       accounted += charged(record) - record.reserve.reserve_nusd;
     }
   }
-  return { records, preflights, nonce, accounted };
+  return { records, preflights, nonce, accounted, ...(wave === 'w1.1-10k' ? { sha256: hash(contents) } : {}) };
 }
 
 export function loadPhase(journal, wave, cells) {
@@ -231,8 +265,9 @@ export function loadPhase(journal, wave, cells) {
     if (!/^raw-w.*\.jsonl$/i.test(file) || file === basename(journal)) continue;
     const siblingWave = [...LIMITS.keys()].find((key) => fileFor(key) === file);
     if (!siblingWave || siblingWave === wave) throw new Error('Unrecognized or duplicate phase journal. Reconcile before dispatch.');
-    const sibling = parseJournal(join(folder, file), siblingWave, null);
-    if (RERUN.get(siblingWave) === wave) active.legacyRecords = sibling.records;
+    const sibling = parseJournal(join(folder, file), siblingWave, null, isBoundedW1(wave) && !isBoundedW1(siblingWave));
+    if (wave === IMPLICIT && siblingWave === 'w1.1-10k') active.screen = sibling;
+    if (RERUN.get(siblingWave) === wave || originalWave(wave) === siblingWave) active.legacyRecords = sibling.records;
     if (isCiWave(siblingWave)) ciJournals.push(sibling);
     phaseAccounted += sibling.accounted;
     if (W2_LIMITS.has(siblingWave)) w2Accounted += sibling.accounted;
@@ -293,20 +328,37 @@ function nextJob(jobs, records, now) {
   return { job: fresh, delay: !fresh && exposures.length ? exposures[0].due - now : 0 };
 }
 
-/** Runs a registered plan. Inject a Fetch-compatible sender, millisecond clock/sleep and a local test journal via JS. */
+function seriesStop({ reserve, result }, resuming = false) {
+  if (!result) return reserve.role === 'warm' ? 'unresolved_reservation' : null;
+  if (result.score?.patch_state === 'sandbox_unavailable') return resuming ? null : 'sandbox_unavailable';
+  if (result.status === 'policy_stop') return result.reason;
+  if (result.status === 'ambiguous') {
+    if (resuming && reserve.role !== 'warm' && result.reason === 'transport') return null;
+    return result.reason;
+  }
+  if (isBoundedW1(reserve.wave) && (result.status === 'unverified' || result.reason === 'tool_call')) return result.reason;
+  if (reserve.wave === IMPLICIT && result.route.verification !== 'verified') return 'missing_route_evidence';
+  return null;
+}
+
+/** Runs a registered plan. A JS-only sender factory keeps live admission enabled with an isolated test journal. */
 export async function runW1({
-  wave = 'w1.0', mode, journalPath, send, now = Date.now, sleep = sleepMs,
+  wave = 'w1.0', mode, journalPath, send, createSender, now = Date.now, sleep = sleepMs,
 } = {}) {
   const plan = PLANS.get(wave);
-  if (mode === 'sandbox-check' && wave === STAGE_A) return { wave, mode, ...checkCiSandbox() };
+  const original = originalWave(wave);
+  const repeat = REPEAT_LIMITS.has(wave);
+  const bounded = isBoundedW1(wave);
+  if (mode === 'sandbox-check' && original === STAGE_A) return { wave, mode, ...checkCiSandbox() };
   if (!plan || !['dry-run', 'live', 'report'].includes(mode)) throw new Error('Choose a registered wave and exactly one mode. See --help.');
   const journal = resolve(journalPath ?? join(HERE, fileFor(wave)));
-  if (mode === 'live' && !send && journal !== resolve(HERE, fileFor(wave))) throw new Error('Real traffic requires the canonical phase journal.');
+  if (mode === 'live' && !send && !createSender && journal !== resolve(HERE, fileFor(wave))) throw new Error('Real traffic requires the canonical phase journal.');
   const cells = plan.cells();
   const release = mode === 'live' ? await lockPhase(dirname(journal)) : null;
   try {
     const phase = loadPhase(journal, wave, cells);
-    const { records } = phase;
+    const { records, legacyRecords = new Map() } = phase;
+    const gate = wave === IMPLICIT ? implicitGate(phase.screen) : null;
     let stop = null;
     const summary = () => ({
       wave, mode, journal: basename(journal), stop, endpoint: ENDPOINT,
@@ -318,32 +370,41 @@ export async function runW1({
         phase_accounted_usd: usd(phase.phaseAccounted), phase_limit_usd: usd(PHASE_LIMIT),
         reserved_w64_usd: usd(W64_RESERVE), prior_bound_exceeded: phase.exceeded },
       ...plan.summarize(records),
+      ...(gate ? { prerequisite: gate } : {}),
+      ...(repeat ? { comparison: repeatComparison(original, plan, legacyRecords, records, charged) } : {}),
     });
-    if (mode === 'report') return summary();
+    if (mode === 'report' && (!gate || !records.size)) return summary();
+    if (bounded && mode === 'live') {
+      if (!send && gate && !gate.eligible) throw new Error('The frozen W1.1-10k screen does not admit implicit memory traffic.');
+      if (!send && repeat && !phase.legacyRecords) throw new Error('Missing historical W1 journal. Reconcile before dispatch.');
+      for (const record of records.values()) {
+        const reason = seriesStop(record, true);
+        if (reason) { stop = `${record.reserve.id}: ${reason}`; return summary(); }
+      }
+    }
     const nonce = phase.nonce ?? (mode === 'live' ? randomBytes(16).toString('hex') : '0'.repeat(32));
     // * Shared compressed pages survive across arms. Only a single serialized W1.1 request is retained at dispatch.
-    const jobs = (await plan.build(nonce)).map(({ spec, grade, ...job }) => {
+    const built = await plan.build(nonce);
+    if (repeat) orderRepeat(built, legacyRecords);
+    const jobs = built.map(({ spec, grade, ...job }) => {
+      if (repeat) spec = { ...spec, maxTokens: OUTPUT_BOUND };
       const { wire, audit } = prepareRequest(spec);
-      if (wave === 'w1.1' && (!validReservation(audit) || !validMemoryReservation({ ...job, ...audit }))) {
-        throw new Error(`Invalid memory reservation for ${job.id}.`);
+      if (!validW1Reservation({ ...job, ...audit }, wave, nonce)) {
+        throw new Error(`Invalid ${wave} reservation for ${job.id}.`);
       }
-      if (isCiWave(wave) && (!validReservation(audit) || !validCiReservation({ ...job, ...audit }, wave))) {
-        throw new Error(`Invalid W1.2 reservation for ${job.id}.`);
-      }
-      if (wave === STACK_WAVE && (!validReservation(audit) || !validStackReservation({ ...job, ...audit }, nonce))) {
-        throw new Error(`Invalid W1.3 reservation for ${job.id}.`);
-      }
-      return wave === 'w1.0' ? { ...job, wire, audit } : { ...job, audit, grade, spec };
+      return original === 'w1.0' ? { ...job, wire, audit } : { ...job, audit, grade, spec };
     });
     for (const job of jobs) {
       const saved = records.get(job.id)?.reserve;
-      if (saved && (saved.wire_sha256 !== job.audit.wire_sha256 || saved.reserve_nusd !== job.audit.reserve_nusd)) {
+      if (saved && (saved.wire_sha256 !== job.audit.wire_sha256 || saved.reserve_nusd !== job.audit.reserve_nusd
+        || (gate && JSON.stringify(saved.png_bytes) !== JSON.stringify(job.png_bytes)))) {
         throw new Error(`Request or reservation changed for ${job.id}. Reconcile prior dispatch before resuming.`);
       }
     }
+    if (mode === 'report') return summary();
     if (mode === 'dry-run') return { ...summary(), preview_nonce: !phase.nonce,
       full_price_reservations_usd: usd(jobs.reduce((sum, job) => sum + job.audit.reserve_nusd, 0)),
-      ...(wave === STACK_WAVE ? { largest_single_reservation_usd: usd(Math.max(...jobs.map((job) => job.audit.reserve_nusd))) } : {}),
+      ...(bounded || wave === STACK_WAVE ? { largest_single_reservation_usd: usd(Math.max(...jobs.map((job) => job.audit.reserve_nusd))) } : {}),
       requests: jobs.map(({ wire, spec, grade, ...job }) => job) };
 
     let sender = send;
@@ -363,11 +424,11 @@ export async function runW1({
         || (isCiWave(wave) && phase.ciAccounted + amount > limit)) {
         stop = 'insufficient_unreserved_budget'; break;
       }
-      if (wave === STAGE_A && !sandboxReady) {
+      if (original === STAGE_A && !sandboxReady) {
         checkCiSandbox();
         sandboxReady = true;
       }
-      sender ??= localSender();
+      sender ??= (createSender ?? localSender)();
       if (!phase.nonce) {
         append(journal, { version: 1, event: 'experiment', wave, nonce, at: now() });
         phase.nonce = nonce;
@@ -380,7 +441,10 @@ export async function runW1({
       append(journal, reserve);
       if (wave === STAGE_A) phase.stageAStarted = true;
       const sentAt = now();
-      const measured = await measureRequest(sender, wire, audit, job.id, { cacheMeasurement: wave === 'w1.0', grade, timeApi: isCiWave(wave) || wave === STACK_WAVE });
+      const measured = await measureRequest(sender, wire, audit, job.id, {
+        cacheMeasurement: original === 'w1.0', grade, timeApi: isCiWave(original) || original === STACK_WAVE || wave === IMPLICIT,
+        diagnostics: bounded, stopOnRefusal: bounded,
+      });
       const result = { event: 'result', wave, id: job.id, sent_at: sentAt, at: now(), ...measured,
         ...(isCiWave(wave) ? { ci_seq: ++phase.ciSeq } : {}) };
       append(journal, result);
@@ -389,10 +453,10 @@ export async function runW1({
       phase.accounted += charged(record);
       phase.phaseAccounted += charged(record);
       if (isCiWave(wave)) phase.ciAccounted += charged(record);
-      if (result.score?.patch_state === 'sandbox_unavailable') { stop = `${job.id}: sandbox_unavailable`; break; }
-      if (['ambiguous', 'policy_stop'].includes(result.status)) {
+      const reason = seriesStop(record);
+      if (reason) {
         phase.exceeded ||= result.reason === 'reservation_bound_exceeded';
-        stop = `${job.id}: ${result.reason}`; break;
+        stop = `${job.id}: ${reason}`; break;
       }
     }
     return summary();
@@ -401,17 +465,23 @@ export async function runW1({
   }
 }
 
+/** Parses the real CLI arguments before dispatch. The isolated journal and sender factory are JS-only options. */
+export async function runW1Cli(args, { journalPath, createSender } = {}) {
+  const { values } = parseArgs({ args, options: {
+    wave: { type: 'string' }, 'dry-run': { type: 'boolean' }, live: { type: 'boolean' },
+    report: { type: 'boolean' }, 'sandbox-check': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+  } });
+  if (values.help) return HELP;
+  const modes = ['dry-run', 'live', 'report', 'sandbox-check'].filter((mode) => values[mode]);
+  if (!values.wave || modes.length !== 1) throw new Error('Pass --wave and exactly one mode. See --help.');
+  return runW1({ mode: modes[0], wave: values.wave, journalPath, createSender });
+}
+
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
-    const { values } = parseArgs({ options: {
-      wave: { type: 'string' }, 'dry-run': { type: 'boolean' }, live: { type: 'boolean' },
-      report: { type: 'boolean' }, 'sandbox-check': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
-    } });
-    if (values.help) console.log(HELP);
+    const summary = await runW1Cli(process.argv.slice(2));
+    if (typeof summary === 'string') console.log(summary);
     else {
-      const modes = ['dry-run', 'live', 'report', 'sandbox-check'].filter((mode) => values[mode]);
-      if (!values.wave || modes.length !== 1) throw new Error('Pass --wave and exactly one mode. See --help.');
-      const summary = await runW1({ mode: modes[0], wave: values.wave });
       console.log(JSON.stringify(summary, null, 2));
       if (summary.stop) process.exitCode = 2;
     }

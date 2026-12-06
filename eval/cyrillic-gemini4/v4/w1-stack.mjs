@@ -1,6 +1,7 @@
 import { countTokens } from 'gpt-tokenizer/encoding/o200k_base';
 import { canonicalJson, validateActionsPayloadSafe } from '../v2/score-v2.mjs';
 import { buildStrictActionsJsonSchema } from '../v3/fixtures-v3.mjs';
+import { textPartV3 } from '../v3/openrouter-v3.mjs';
 import { hash, prepareRequest } from './w1-traffic.mjs';
 import { ROUTER_REGISTER, ROUTER_RULES, STACK_CAPABILITIES, STACK_ITEMS, STACK_KB } from './w1-stack-fixtures.mjs';
 import { stackStatistics } from './w1-stack-results.mjs';
@@ -117,13 +118,16 @@ export function buildJob(cell, nonce, settings = {}) {
   if (kb && !kb.ranked) system.push(section('SECTION_KB', kb.text));
   const tail = [];
   if (kb?.ranked) tail.push(section('SECTION_KB', kb.text));
-  if (memory) tail.push(section('SECTION_MEMORY', memory.text));
+  if (memory && !settings.memoryParts) tail.push(section('SECTION_MEMORY', memory.text));
   if (item.context) tail.push(section('SECTION_CONTEXT', item.context));
   tail.push(section('SECTION_USER', item.user));
   if (caps && dynamic) tail.push(section('SECTION_CAPABILITIES', caps.text));
   const prefix = [{ role: 'system', content: system.join('\n\n') }, ...(fixed ? ANCHOR : [])];
+  const content = settings.memoryParts
+    ? [textPartV3('SECTION_MEMORY\n'), ...settings.memoryParts, textPartV3('\n\n' + tail.join('\n\n'))]
+    : tail.join('\n\n');
   const spec = { model: 'google/gemini-4-hydrogen', effort: 'low', serviceTier: 'flex', sessionId,
-    maxTokens: actions ? 512 : 288, messages: [...prefix, { role: 'user', content: tail.join('\n\n') }],
+    maxTokens: actions ? 512 : 288, messages: [...prefix, { role: 'user', content }],
     ...(includeSchema ? { responseFormat: actions ? ACTION_SCHEMA : NUMBER_SCHEMA } : {}) };
   const retrieval = Object.fromEntries(Object.entries({ capabilities: caps, kb, memory }).filter(([, v]) => v).map(([k, v]) => [k, {
     ranked: v.ranked, shown_ids: v.ids, required_ids: v.required, retained: v.retained,
@@ -132,8 +136,10 @@ export function buildJob(cell, nonce, settings = {}) {
   // * Group keys remain stable across scenarios and distinct across arms. Report tokenizer estimates separately from metering.
   const prefixTokens = prefix.reduce((n, message) => n + referenceTokens(message.content), 0);
   if (fixed && !settings.noContext && prefixTokens < 4096) throw new Error(`Short W1.3 anchor in ${cell.id} (${prefixTokens} o200k tokens).`);
+  const tailTokens = typeof content === 'string' ? referenceTokens(content)
+    : content.reduce((n, part) => n + (part.type === 'text' ? referenceTokens(part.text) : 0), 0);
   return { ...cell, fixed_anchor: fixed, stable_schema: includeSchema, shared_prefix_sha256: hash(JSON.stringify(prefix)),
-    prefix_o200k_reference: prefixTokens, prompt_content_o200k_reference: prefixTokens + referenceTokens(spec.messages.at(-1).content),
+    prefix_o200k_reference: prefixTokens, prompt_content_o200k_reference: prefixTokens + tailTokens,
     retrieval, spec, grade: (content) => gradeStack(content, item.gold) };
 }
 
@@ -142,12 +148,14 @@ export const buildStackJobs = (nonce) => sequence.map((cell) => buildJob(cell, n
 // * Rebuild metadata from the same synthetic sources on journal reads (also for sibling waves).
 let auditNonce;
 const expectedRows = new Map();
-export function validStackReservation(row, nonce) {
+export function validStackReservation(row, nonce, completionBound) {
   const cell = cellById.get(row.id);
   if (!cell || !Object.entries(cell).every(([key, value]) => row[key] === value)) return false;
-  if (nonce !== auditNonce) { expectedRows.clear(); auditNonce = nonce; }
+  const key = JSON.stringify([nonce, completionBound]);
+  if (key !== auditNonce) { expectedRows.clear(); auditNonce = key; }
   if (!expectedRows.has(row.id)) {
     const { spec, grade, ...meta } = buildJob(cell, nonce);
+    if (completionBound !== undefined) spec.maxTokens = completionBound;
     expectedRows.set(row.id, { ...meta, ...prepareRequest(spec).audit });
   }
   return Object.entries(expectedRows.get(row.id)).every(([k, v]) => canonicalJson(row[k]) === canonicalJson(v));

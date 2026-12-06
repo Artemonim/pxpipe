@@ -135,14 +135,14 @@ export async function buildDiagnosticJobs(nonce) {
   });
 }
 
-export function validCiReservation(row, wave) {
+export function validCiReservation(row, wave, completionBound = quota(wave)) {
   const diagnostic = wave === DIAGNOSTIC;
   const reasoning = row.reasoning_wire;
   if (reasoning?.exclude !== true || Object.keys(reasoning).length !== 2
     || !(row.arm === DIAG_ARMS[0] ? reasoning.max_tokens === 1024 : reasoning.effort === (diagnostic ? 'medium' : 'high'))) return false;
   if (!(diagnostic ? DIAG_IDS.includes(row.fixture) && DIAG_ARMS.includes(row.arm) && row.family === 'techlead5'
     : ARMS.includes(row.arm)) || row.id !== `${row.fixture}/${row.arm}` || row.model !== V3_MODELS.neon
-    || row.tier !== 'flex' || row.reasoning !== configFor(row.arm) || row.completion_bound !== quota(wave)
+    || row.tier !== 'flex' || row.reasoning !== configFor(row.arm) || row.completion_bound !== completionBound
     || row.preprocess_api_usd !== 0 || !knownHash(row.source_sha256)) return false;
   if (diagnostic) {
     const source = diagnosticSources().get(row.fixture)?.source;
@@ -159,12 +159,12 @@ export function validCiReservation(row, wave) {
     && ['compact_cpu_ms', 'compact_ms'].every((k) => row.arm === 'Text-compact' ? finite(row[k]) : row[k] === null);
 }
 
-export function validCiScore(row) {
+export function validCiScore(row, wave = row.wave) {
   if (!finite(row.api_ms) || !(row.usage?.image_tokens === null || integer(row.usage?.image_tokens))) return false;
   const s = row.score;
   if (!['completed', 'unverified'].includes(row.status)) return s === null;
   if (!s || typeof s.valid !== 'boolean' || typeof s.exact !== 'boolean') return false;
-  if (row.wave === DIAGNOSTIC) return Object.keys(s).length === 3 && s.fields && Object.keys(s.fields).length === FIELDS.length
+  if (wave === DIAGNOSTIC) return Object.keys(s).length === 3 && s.fields && Object.keys(s.fields).length === FIELDS.length
     && FIELDS.every((k) => typeof s.fields[k] === 'boolean') && (!s.exact || (s.valid && FIELDS.every((k) => s.fields[k])));
   return Object.keys(s).length === 4 && typeof s.fact_correct === 'boolean'
     && ['invalid', 'abstained', 'rejected', 'wrong', 'passed', 'sandbox_unavailable'].includes(s.patch_state)
@@ -214,6 +214,20 @@ function paired(rows, arm, comparator) {
   return { gained, lost, paired: total(counts), ...pairedScoreBounds(...counts) };
 }
 
+// * Align each serialized decimal charge to the smallest observed power of ten before summing.
+// * Integer cross-products keep both the baseline ranking and the inclusive saving threshold exact.
+function exactArmCosts(rows) {
+  const charges = rows.filter(({ result }) => finite(result?.observed_usd)).map(({ arm, result }) => {
+    const [mantissa, exponent = '0'] = result.observed_usd.toString().split('e');
+    const [whole, fraction = ''] = mantissa.split('.');
+    return { arm, units: BigInt(whole + fraction), power: Number(exponent) - fraction.length };
+  });
+  const scale = Math.min(0, ...charges.map(({ power }) => power));
+  const costs = Object.fromEntries(ARMS.map((arm) => [arm, 0n]));
+  for (const { arm, units, power } of charges) costs[arm] += units * 10n ** BigInt(power - scale);
+  return costs;
+}
+
 export function summarizeCi(records, wave) {
   const diagnostic = wave === DIAGNOSTIC;
   const rows = ciCells(wave).map((c) => ({ ...c, ...records.get(c.id) }));
@@ -221,8 +235,12 @@ export function summarizeCi(records, wave) {
   const summary = { planned: rows.length, attempted: records.size, arms };
   if (diagnostic) return { ...summary, visibility_method: 'Literal whole field spellings in native text (including FS), and in FS alone; each count is out of dispatched requests. The matched multimodal recipe measures the two reasoning conditions.' };
   const full = arms[ARMS[0]], negative = arms[ARMS[1]];
-  const strongest = ARMS.slice(2, 4).filter((a) => arms[a].usd_per_solved !== null)
-    .sort((a, b) => arms[a].usd_per_solved - arms[b].usd_per_solved)[0];
+  const costs = exactArmCosts(rows);
+  let strongest;
+  for (const arm of ARMS.slice(2, 4)) {
+    if (arms[arm].usd_per_solved === null) continue;
+    if (!strongest || costs[arm] * BigInt(arms[strongest].solved) < costs[strongest] * BigInt(arms[arm].solved)) strongest = arm;
+  }
   // * A paid truncation, refusal or rejected expression is a failed patch in ITT. Infrastructure loss leaves its outcome unknown.
   const observed = ({ result }) => result?.route?.verification === 'verified' && finite(result.observed_usd)
     && (result.status === 'failed' ? ['truncated', 'tool_call'].includes(result.reason)
@@ -235,12 +253,14 @@ export function summarizeCi(records, wave) {
     const dr = delta(a.mean_reasoning_tokens, full.mean_reasoning_tokens);
     const dt = delta(a.p95_ms, full.p95_ms);
     const savings = baseline?.usd_per_solved > 0 && a.usd_per_solved !== null ? 1 - a.usd_per_solved / baseline.usd_per_solved : null;
+    const savesTwentyPercent = baseline && costs[strongest] > 0n && a.usd_per_solved !== null
+      ? 5n * costs[arm] * BigInt(baseline.solved) <= 4n * costs[strongest] * BigInt(a.solved) : null;
     const ni = Object.fromEntries([ARMS[0], ARMS[2]].map((b) => [b, paired(rows, arm, b)]));
     const criteria = {
       negative_control_zero: controlObserved ? negative.solved === 0 : null,
       patch_vs_full: reliable ? a.solved >= full.solved : null,
       reasoning_limit: dr === null ? null : dr <= 300, latency_limit: dt === null ? null : dt <= 3000,
-      cost_saving: reliable && strongest && a.solved === 0 ? false : savings === null ? null : savings >= 0.2,
+      cost_saving: reliable && strongest && a.solved === 0 ? false : savesTwentyPercent,
     };
     const meets = Object.values(criteria);
     const eligible = reliable && meets.every((v) => v === true);

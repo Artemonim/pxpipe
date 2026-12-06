@@ -120,6 +120,57 @@ function compare(rows, group, first, baseline, stratum = null) {
     cluster_two_sided_p: means.length === planned.size ? clusterP(weights) : null, exploratory_bh_q: null };
 }
 
+function adjustPairs(pairs) {
+  let next = 1;
+  const tested = pairs.filter((r) => r.cluster_two_sided_p !== null).sort((a, b) => a.cluster_two_sided_p - b.cluster_two_sided_p);
+  for (let i = tested.length - 1; i >= 0; i--) {
+    next = Math.min(next, tested[i].cluster_two_sided_p * pairs.length / (i + 1));
+    tested[i].exploratory_bh_q = next;
+  }
+}
+
+/** Each implicit-memory fixture has one formulation and one trial per arm. */
+export function stackMemoryStatistics(records, cells, controls, visual) {
+  const rows = cells.map((cell) => ({ ...cell, ...records.get(cell.id) }));
+  const arms = Object.fromEntries([...controls, visual].map((arm) => {
+    const selected = rows.filter((r) => r.arm === arm);
+    const results = selected.map((r) => r.result).filter(Boolean);
+    const stats = armStats(selected);
+    if (arm === visual) stats.memory_fraction_of_message_content_o200k = null;
+    for (const key of ['completion_tokens', 'reasoning_tokens', 'image_tokens']) {
+      const values = results.map((r) => r.usage[key]).filter(Number.isSafeInteger);
+      stats.tokens[key] = { ...stats.tokens[key], measured: values.length, sum: total(values),
+        p95: percentile(values, 0.95), max: values.length ? Math.max(...values) : null };
+    }
+    const valid = selected.filter((r) => verified(r) && r.result.score.valid);
+    const matched = sum(valid.map((r) => r.result.score.matched_actions));
+    const returned = sum(valid.map((r) => r.result.score.returned_actions));
+    return [arm, { ...stats, length: results.filter((r) => r.diagnostics.length).length,
+      invalid_response: results.filter((r) => r.reason === 'invalid_response').length,
+      invalid_contract: results.filter((r) => r.score?.valid === false).length,
+      valid_completed_actions: { matched, returned, precision: ratio(matched, returned) } }];
+  }));
+  const margin = -0.03;
+  const paired = controls.map((baseline) => {
+    const contrast = compare(rows, 'memory', visual, baseline);
+    const bounds = contrast.newcombe_cell_descriptive;
+    const complete = rows.filter((r) => r.arm === visual || r.arm === baseline).every((r) =>
+      r.result?.route.verification === 'verified' && (verified(r) || r.result.reason === 'truncated'));
+    const ni = !complete ? 'INCONCLUSIVE' : bounds.lower_onesided_95 >= margin ? 'NONINFERIOR'
+      : bounds.upper_onesided_95 < margin ? 'INFERIOR' : 'INCONCLUSIVE';
+    return { ...contrast, ni, complete_verified: complete };
+  });
+  adjustPairs(paired);
+  return { planned: cells.length, reserved: records.size, arms, paired, ni_margin: margin,
+    section6_confirmation: 'INCONCLUSIVE',
+    limitations: [
+      'The two contrasts use only new matched reservations. Each fixture is one cluster. Pending and failed attempts remain incorrect in ITT.',
+      'NI uses one-sided 95% paired Newcombe bounds for image minus each text control. BH adjusts the two exploratory superiority tests.',
+      'The visual retrieval counts refer to source text rendered, not API image tokens. All action predictions are inert.',
+      'Twelve synthetic fixtures provide no production holdout, security gate, TCO or warm streaming latency confirmation. Observed costs are descriptive.',
+    ] };
+}
+
 export function stackStatistics(records, cells, arms) {
   const rows = cells.map((cell) => ({ ...cell, ...records.get(cell.id) }));
   const armTables = Object.fromEntries(Object.entries(arms).map(([group, modes]) => [group,
@@ -132,12 +183,7 @@ export function stackStatistics(records, cells, arms) {
     pairs.push(compare(rows, 's2', ...arms.s2, stratum));
   }
   pairs.push(compare(rows, 'memory', arms.memory[1], arms.memory[0]), compare(rows, 'stack', arms.stack[1], arms.stack[0]));
-  let next = 1;
-  const tested = pairs.filter((r) => r.cluster_two_sided_p !== null).sort((a, b) => a.cluster_two_sided_p - b.cluster_two_sided_p);
-  for (let i = tested.length - 1; i >= 0; i--) {
-    next = Math.min(next, tested[i].cluster_two_sided_p * pairs.length / (i + 1));
-    tested[i].exploratory_bh_q = next;
-  }
+  adjustPairs(pairs);
   const previous = armTables.stack['Old-full'];
   const step1 = armTables.stack['Step1-stack'];
   const completeStack = previous.dispatched === previous.planned && step1.dispatched === step1.planned;

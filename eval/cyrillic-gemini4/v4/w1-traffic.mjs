@@ -220,15 +220,20 @@ export function validDiagnostics(d) {
 }
 
 /** Normalizes every external response to a small allowlist. The sender returns a Fetch Response. */
-export async function measureRequest(send, wire, audit, id, { cacheMeasurement = false, grade, timeApi = false, diagnostics = false } = {}) {
+export async function measureRequest(send, wire, audit, id, {
+  cacheMeasurement = false, grade, timeApi = false, diagnostics = false, stopOnRefusal = false,
+} = {}) {
   let response;
   let payload;
+  let bodyInterrupted = false;
   const start = timeApi ? performance.now() : null;
   try {
     response = await send(wire, id);
     payload = await response.json();
-  } catch {
-    // * A lost response or invalid JSON cannot release any part of the reservation.
+  } catch (error) {
+    // * W1 repeats distinguish a lost body after successful headers from malformed JSON. Both retain the full reservation.
+    bodyInterrupted = stopOnRefusal && response?.ok === true && typeof response.json === 'function'
+      && ['AbortError', 'TimeoutError', 'TypeError'].includes(error?.name);
   }
   const apiMs = timeApi ? performance.now() - start : null;
   const usage = {
@@ -246,6 +251,7 @@ export async function measureRequest(send, wire, audit, id, { cacheMeasurement =
   const outcome = answerOutcome(payload?.choices?.[0]);
   const statusCode = count(response?.status);
   const denied = [400, 401, 402, 403, 404, 405, 413, 422].includes(statusCode)
+    || (stopOnRefusal && payload?.choices?.[0]?.message?.refusal != null)
     || payload?.choices?.[0]?.finish_reason === 'content_filter';
   let status = 'completed';
   let reason = null;
@@ -258,7 +264,7 @@ export async function measureRequest(send, wire, audit, id, { cacheMeasurement =
       || usage.prompt_tokens === null || usage.completion_tokens === null || outcome === 'invalid'
       || (usage.cached_tokens !== null && usage.cached_tokens > usage.prompt_tokens)
       || (usage.reasoning_tokens !== null && usage.reasoning_tokens > usage.completion_tokens)) {
-    status = 'ambiguous'; reason = !response ? 'transport' : 'invalid_response';
+    status = 'ambiguous'; reason = !response || bodyInterrupted ? 'transport' : 'invalid_response';
   } else if (observed === null) {
     status = 'ambiguous'; reason = 'missing_price';
   } else if (outcome === 'tool_call' || (outcome === 'truncated' && !cacheMeasurement)) {

@@ -7,6 +7,7 @@ import { runW1 } from './w1-runner.mjs';
 
 const MINUTE = 60_000;
 const HYDROGEN = 'google/gemini-4-hydrogen';
+const TTL_REPEAT = 'w1.0-10k';
 const WIRE_RATES = {
   flex: { provider: 'google-ai-studio/flex', prompt: 0.75, completion: 3.75, cached: 0.0375 },
   default: { provider: 'google-ai-studio', prompt: 1.50, completion: 7.50, cached: 0.075 },
@@ -14,18 +15,20 @@ const WIRE_RATES = {
 const directories = [];
 
 afterEach(() => {
-  for (const directory of directories.splice(0)) {
+  for (const { directory, journalPath } of directories.splice(0)) {
+    rmSync(journalPath, { force: true });
     rmSync(join(directory, 'raw-w1-0.jsonl'), { force: true });
     rmdirSync(directory);
   }
 });
 
-function newExperiment() {
+function newExperiment(wave = 'w1.0') {
   const directory = mkdtempSync(join(tmpdir(), 'pxpipe-w1-contract-'));
-  directories.push(directory);
-  const journalPath = join(directory, 'raw-w1-0.jsonl');
+  const journalPath = join(directory, `raw-${wave.replace('.', '-')}.jsonl`);
+  directories.push({ directory, journalPath });
   let time = 1_000_000;
   return {
+    wave,
     directory,
     journalPath,
     now: () => time,
@@ -273,4 +276,81 @@ it('records a charge beyond its reservation and blocks further dispatch after re
   expect(resume.stop).toBe('prior_billing_bound_exceeded');
   expect(send).toHaveBeenCalledTimes(1);
   expect(readRows(experiment.journalPath)).toEqual(rows);
+});
+
+it('resumes a fresh default text TTL pair from the verified warm response time', async () => {
+  const experiment = newExperiment(TTL_REPEAT);
+  const historicalPath = join(experiment.directory, 'raw-w1-0.jsonl');
+  const historicalBytes = readFileSync(new URL('./raw-w1-0.jsonl', import.meta.url));
+  writeFileSync(historicalPath, historicalBytes);
+  const historicalRows = readRows(historicalPath);
+  const oldWarm = historicalRows.find((row) => row.event === 'reserve'
+    && row.carrier === 'text' && row.tier === 'default' && row.minutes === 30 && row.role === 'warm');
+  const calls = [];
+  const send = async (wire, id) => {
+    calls.push({ id, body: JSON.parse(wire), sentAt: experiment.now() });
+    experiment.elapse(37);
+    return completion('default', { cachedTokens: calls.length === 1 ? 0 : 4096 });
+  };
+  const interrupted = new Error('Synthetic interruption during the cache wait');
+  await expect(runW1({ ...experiment, mode: 'live', send, sleep: async () => { throw interrupted; } }))
+    .rejects.toBe(interrupted);
+  expect(calls).toHaveLength(1);
+  const warmResult = readRows(experiment.journalPath).at(-1);
+  expect(warmResult).toMatchObject({ event: 'result', status: 'completed', route: { verification: 'verified' } });
+
+  experiment.elapse(5 * MINUTE);
+  await runW1({ ...experiment, mode: 'live', send });
+  const report = await runW1({ ...experiment, mode: 'report' });
+  expect(calls).toHaveLength(2);
+  const [warm, probe] = calls;
+  expect(new Set(calls.map(({ id }) => id)).size).toBe(2);
+  const historicalIds = new Set(historicalRows.map(({ id }) => id));
+  expect(calls.every(({ id }) => !historicalIds.has(id))).toBe(true);
+  const [newWarm] = readRows(experiment.journalPath).filter(({ event }) => event === 'reserve');
+  expect(newWarm.shared_anchor_sha256).not.toBe(oldWarm.shared_anchor_sha256);
+  expect(warm.body.messages.slice(0, -1)).toEqual(probe.body.messages.slice(0, -1));
+  expect(warm.body.messages.at(-1)).not.toEqual(probe.body.messages.at(-1));
+  for (const { body } of calls) {
+    expect(body).toMatchObject({ max_tokens: 10_000, service_tier: 'default', model: HYDROGEN });
+    expect(body.messages.every(({ content }) => typeof content === 'string')).toBe(true);
+  }
+  expect(probe.sentAt - warmResult.at).toBe(1_800_000);
+  expect(report).toMatchObject({ planned: 2, reserved: 2, pairs: [{ observed_n: 1, hits: 1, actual_delay_ms: 1_800_000 }],
+    decision_30m_70pct: { verdict: 'INCONCLUSIVE' }, comparison: { legacy: { pairs: [{ observed_n: 0 }] } } });
+  expect(readFileSync(historicalPath)).toEqual(historicalBytes);
+});
+
+it('never schedules a 30-minute probe from a warm response without verified route evidence', async () => {
+  const experiment = newExperiment(TTL_REPEAT);
+  const send = vi.fn(async () => completion('default', { echoedTier: null, billedTier: 'flex' }));
+  await runW1({ ...experiment, mode: 'live', send });
+  const afterWarm = readFileSync(experiment.journalPath);
+
+  experiment.elapse(30 * MINUTE);
+  const resumed = await runW1({ ...experiment, mode: 'live', send });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(resumed).toMatchObject({ planned: 2, reserved: 1, pairs: [{ observed_n: 0, hit_rate: null,
+    warm: { status: 'unverified', reason: 'missing_route_evidence' }, probe: { status: 'unstarted' } }] });
+  expect(readFileSync(experiment.journalPath)).toEqual(afterWarm);
+});
+
+it.each([
+  ['w1.1-10k', 24, 12],
+  ['w1.2-10k', 6, 6],
+])('previews the full paired matrix for %s with the revised output ceiling', async (wave, fixtures, arms) => {
+  const experiment = newExperiment(wave);
+  const send = vi.fn();
+  const { requests } = await runW1({ ...experiment, mode: 'dry-run', send });
+  const byFixture = Map.groupBy(requests, ({ fixture }) => fixture);
+  expect(byFixture.size).toBe(fixtures);
+  expect(new Set(requests.map(({ id }) => id)).size).toBe(fixtures * arms);
+  for (const cells of byFixture.values()) {
+    expect(cells).toHaveLength(arms);
+    expect(new Set(cells.map(({ arm }) => arm)).size).toBe(arms);
+    expect(cells.map(({ audit }) => audit.completion_bound)).toEqual(Array(arms).fill(10_000));
+    if (wave === 'w1.1-10k') expect(cells.filter(({ arm }) => arm === 'no_context')).toHaveLength(1);
+  }
+  expect(send).not.toHaveBeenCalled();
+  expect(readdirSync(experiment.directory)).toEqual([]);
 });

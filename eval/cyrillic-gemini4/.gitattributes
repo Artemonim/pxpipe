@@ -1,0 +1,8 @@
+# * Keep the byte representation of research ledgers and frozen evidence stable on Windows.
+results/raw*.jsonl text eol=lf
+v4/raw*.jsonl text eol=lf
+v4/w4-optics-families-assets/manifest.json text eol=lf
+v4/w4-optics-families-dash-assets/manifest.json text eol=lf
+v4/w4-optics-families-aggregate.json text eol=lf
+v4/w4-optics-assets/OFL.txt text eol=lf
+v4/w4-optics-families-assets/OFL.txt text eol=lf
