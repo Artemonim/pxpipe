@@ -13,6 +13,8 @@ import { buildStackJobs, stackCells, STACK_WAVE, summarizeStack, validStackReser
 import { ENDPOINT, hash, localSender, measureRequest, prepareRequest, routeAssessment, validReservation } from './w1-traffic.mjs';
 import { cells as w2Cells, W2_LIMITS } from './w2-plan.mjs';
 import { validW2Block, validW2Reservation, validW2Result } from './w2-journal.mjs';
+import { LIMITS as W3_LIMITS } from './w3-plan.mjs';
+import { validW3Block, validW3CanaryRecovery, validW3Reconciliation, validW3Reservation, validW3Result } from './w3-journal.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UNIT = 1_000_000_000;
@@ -23,6 +25,7 @@ const CI_DIAGNOSTIC_ONLY_LIMIT = 220_000_000;
 const LIMITS = new Map([
   ['w1.0', 250_000_000], ['w1.1', 950_000_000], [STAGE_A, CI_COMBINED_LIMIT], [DIAGNOSTIC, CI_COMBINED_LIMIT], ['w1.3', 700_000_000],
   ...W2_LIMITS,
+  ...W3_LIMITS,
 ]);
 const PLANS = new Map([
   ['w1.0', { cells: cacheCells, build: buildCacheJobs, summarize: summarizeCache }],
@@ -69,8 +72,9 @@ export function charged(record) {
   return observed;
 }
 
-function validResult(row, reserve) {
+export function validResult(row, reserve) {
   if (W2_LIMITS.has(reserve.wave)) return validW2Result(row, reserve);
+  if (W3_LIMITS.has(reserve.wave) && !validW3Result(row, reserve)) return false;
   const { usage, route } = row;
   if (reserve.wave === 'w1.1' && !validMemoryScore(row, reserve)) return false;
   if (isCiWave(reserve.wave) && !validCiScore(row)) return false;
@@ -103,6 +107,9 @@ function validResult(row, reserve) {
 
 function parseJournal(path, wave, cellsById) {
   const w2 = W2_LIMITS.has(wave);
+  const w3 = W3_LIMITS.has(wave);
+  // * W3 validates attempt-qualified IDs against its own manifest and the preceding pair history.
+  if (w3) cellsById = null;
   if (w2 && !cellsById) cellsById = new Map(w2Cells(wave).map((cell) => [cell.id, cell]));
   const records = new Map();
   const preflights = new Map();
@@ -124,7 +131,7 @@ function parseJournal(path, wave, cellsById) {
     try { row = JSON.parse(line); } catch { invalid(); }
     if (!row || row.wave !== wave || !nonnegativeInteger(row.at)) invalid();
     if (index === 0) {
-      if (row.event !== 'experiment' || row.version !== (w2 ? 2 : 1) || typeof row.nonce !== 'string' || !/^[a-f0-9]{32}$/.test(row.nonce)) invalid();
+      if (row.event !== 'experiment' || row.version !== (w3 ? 3 : w2 ? 2 : 1) || typeof row.nonce !== 'string' || !/^[a-f0-9]{32}$/.test(row.nonce)) invalid();
       nonce = row.nonce;
       continue;
     }
@@ -134,13 +141,23 @@ function parseJournal(path, wave, cellsById) {
       lastCiSeq = row.ci_seq;
     }
     const record = records.get(row.id);
-    if (w2 && row.event === 'preflight_blocked') {
-      if (record || !validW2Block(row, cellsById.get(row.id))) invalid();
+    if (w3 && row.event === 'policy_reconciled') {
+      if (!validW3Reconciliation(row, record)) invalid();
+      record.reconciliation = row;
+      continue;
+    }
+    if (w3 && row.event === 'low_canary_recovered') {
+      if (!validW3CanaryRecovery(row, records)) invalid();
+      record.canaryRecovery = row;
+      continue;
+    }
+    if ((w2 || w3) && row.event === 'preflight_blocked') {
+      if (record || !(w3 ? validW3Block(row) : validW2Block(row, cellsById.get(row.id)))) invalid();
       preflights.set(row.id, row);
       continue;
     }
     if (row.event === 'reserve') {
-      if (record || !(w2 ? validW2Reservation(row, cellsById.get(row.id), nonce) : validReservation(row))
+      if (record || !(w3 ? validW3Reservation(row, records) : w2 ? validW2Reservation(row, cellsById.get(row.id), nonce) : validReservation(row))
           || accounted + row.reserve_nusd > LIMITS.get(wave)) invalid();
       if (wave === 'w1.1' && !validMemoryReservation(row)) invalid();
       if (isCiWave(wave) && !validCiReservation(row, wave)) invalid();
@@ -155,7 +172,7 @@ function parseJournal(path, wave, cellsById) {
       preflights.delete(row.id);
       accounted += row.reserve_nusd;
     } else {
-      if (row.event !== 'result' || !record || record.result || !validResult(row, record.reserve)) invalid();
+      if (row.event !== 'result' || !record || record.result || record.canaryRecovery || !validResult(row, record.reserve)) invalid();
       if (Math.ceil((row.observed_usd ?? 0) * UNIT) > record.reserve.reserve_nusd
           && row.reason !== 'reservation_bound_exceeded') invalid();
       record.result = row;
@@ -171,8 +188,11 @@ export function loadPhase(journal, wave, cells) {
   const ciJournals = isCiWave(wave) ? [active] : [];
   let phaseAccounted = active.accounted;
   let w2Accounted = W2_LIMITS.has(wave) ? active.accounted : 0;
-  const billingStop = (record) => record.result?.reason === 'reservation_bound_exceeded'
-    || (W2_LIMITS.has(record.reserve.wave) && record.result?.status === 'policy_stop');
+  const billingStop = (record) => {
+    if (W3_LIMITS.has(record.reserve.wave)) return record.result?.status === 'policy_stop' && !record.reconciliation;
+    return record.result?.reason === 'reservation_bound_exceeded'
+      || (W2_LIMITS.has(record.reserve.wave) && record.result?.status === 'policy_stop');
+  };
   let exceeded = [...active.records.values()].some(billingStop);
   for (const file of readdirSync(folder)) {
     if (!/^raw-w.*\.jsonl$/i.test(file) || file === basename(journal)) continue;

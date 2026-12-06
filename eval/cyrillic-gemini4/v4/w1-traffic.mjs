@@ -35,7 +35,7 @@ export function validReservation(row) {
 }
 
 /** Bounds model input through UTF-8 bytes of the chat/schema/tool fields plus framing and decoded visual tokens. */
-function boundPrompt(body) {
+export function boundPrompt(body) {
   let imageCount = 0;
   let parts = 0;
   const messages = body.messages.map(({ role, content }) => {
@@ -97,8 +97,8 @@ export function localSender() {
     throw new Error('Cannot read the project research key file.');
   }
   if (!key || /\s/.test(key)) throw new Error('Set a valid OPENROUTER_KEY in the project .env.');
-  return (wire) => fetch(ENDPOINT, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  return (wire, _id, signal) => fetch(ENDPOINT, {
+    method: 'POST', redirect: 'error', signal: signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     headers: { 'Content-Type': 'application/json', 'X-OpenRouter-Cache': 'false', Authorization: `Bearer ${key}` }, body: wire,
   });
 }
@@ -115,7 +115,7 @@ function defaultPriceMatches(usage, observed, model) {
   const { prompt_tokens: prompt, cached_tokens: cached, completion_tokens: output } = usage;
   if (![prompt, cached, output].every((n) => count(n) !== null) || prompt === 0 || cached > prompt
       || usage.write_tokens !== 0 || usage.unpriced_components !== false) return false;
-  const rates = ratesFor(model, 'default');
+  const rates = V3_MODEL_RATES.standard[model];
   if (!rates) return false;
   const inputUsd = ((prompt - cached) * rates.input + cached * rates.cacheRead) / 1e6;
   const outputUsd = output * rates.output / 1e6;
