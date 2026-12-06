@@ -66,12 +66,13 @@ export function validCatalog(e, tier) {
       input_nusd: rate.input, output_nusd: rate.output, read_nusd: rate.read, write_nusd: e.write_nusd });
 }
 
-function usageOf(u) {
+function usageOf(u, withImages) {
   const p = u?.prompt_tokens_details;
   const c = u?.completion_tokens_details;
   const conflicts = (a, b) => a != null && b != null && a !== b;
   const invalidWrite = [u, p].some((x) => x != null && Object.hasOwn(x, 'cache_write_tokens') && !integer(x.cache_write_tokens));
   return {
+    ...(withImages ? { image_tokens: count(p?.image_tokens) } : {}),
     prompt_tokens: count(u?.prompt_tokens), completion_tokens: count(u?.completion_tokens),
     cached_tokens: count(u?.cached_tokens ?? p?.cached_tokens), write_tokens: count(u?.cache_write_tokens ?? p?.cache_write_tokens),
     reasoning_tokens: count(u?.reasoning_tokens ?? c?.reasoning_tokens), total_tokens: count(u?.total_tokens),
@@ -79,7 +80,9 @@ function usageOf(u) {
     billed_completion_usd: amount(u?.cost_details?.upstream_inference_completions_cost),
     inconsistent: hasUnpricedComponents(u) || invalidWrite || conflicts(u?.cached_tokens, p?.cached_tokens)
       || conflicts(u?.cache_write_tokens, p?.cache_write_tokens) || conflicts(u?.reasoning_tokens, c?.reasoning_tokens)
-      || (u?.total_tokens != null && count(u.total_tokens) === null) || (p?.image_tokens ?? 0) !== 0,
+      || (u?.total_tokens != null && count(u.total_tokens) === null)
+      || (withImages ? p?.image_tokens != null && (!integer(p.image_tokens) || !integer(u?.prompt_tokens) || p.image_tokens > u.prompt_tokens)
+        : (p?.image_tokens ?? 0) !== 0),
   };
 }
 
@@ -134,7 +137,7 @@ function verifyRoute(route, audit, usage, cost) {
 }
 
 /** Read the body once. Only allowlisted categories, numbers and slot judgments cross the storage boundary. */
-export async function measureEnvelope(send, job, score, accepts = () => true) {
+export async function measureEnvelope(send, job, score, accepts = () => true, withImages = false) {
   const start = performance.now();
   let response, p;
   try {
@@ -144,7 +147,7 @@ export async function measureEnvelope(send, job, score, accepts = () => true) {
   const api_ms = performance.now() - start;
   const choice = p?.choices?.[0];
   const message = choice?.message;
-  const usage = usageOf(p?.usage);
+  const usage = usageOf(p?.usage, withImages);
   const observed_usd = amount(p?.usage?.cost);
   const route = { model: allowed(p?.model, models), provider: allowed(p?.provider, providers), tier: allowed(p?.service_tier, tiers) };
   Object.assign(route, verifyRoute(route, job.audit, usage, observed_usd));
@@ -163,7 +166,7 @@ export async function measure(send, job) {
   return { ...observation, ...classify(observation, job.audit) };
 }
 
-export function validEnvelope(r, reserve, wave, validId) {
+export function validEnvelope(r, reserve, wave, validId, withImages = false) {
   const { usage: u, route, observed_usd: cost, http_status: http } = r;
   if (r.event !== 'result' || !integer(r.at) || !u || !route || r.wave !== wave || r.id !== reserve.id || r.wire_sha256 !== reserve.wire_sha256
       || !integer(r.sent_at) || r.sent_at < reserve.at || r.sent_at > r.at || amount(r.api_ms) === null
@@ -177,7 +180,8 @@ export function validEnvelope(r, reserve, wave, validId) {
         .every((k) => count(u[k]) === u[k])
       || !['billed_prompt_usd', 'billed_completion_usd'].every((k) => amount(u[k]) === u[k])) return false;
   const evidence = verifyRoute(route, reserve, u, cost);
-  return Object.keys(r).length === 19 && Object.keys(route).length === 5 && Object.keys(u).length === 9
+  return Object.keys(r).length === 19 && Object.keys(route).length === 5 && Object.keys(u).length === (withImages ? 10 : 9)
+    && (!withImages || (count(u.image_tokens) === u.image_tokens && (u.inconsistent || u.image_tokens <= u.prompt_tokens)))
     && route.verification === evidence.verification && route.evidence === evidence.evidence;
 }
 
