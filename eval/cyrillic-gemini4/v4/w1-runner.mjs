@@ -20,6 +20,7 @@ import { parseW4Journal } from './w4-journal.mjs';
 import { LIMIT as OPTICS_LIMIT, WAVE as OPTICS } from './w4-optics-plan.mjs';
 import { CONFIRM as OPTICS_CONFIRM } from './w4-optics-confirm-plan.mjs';
 import { parseOpticsJournal } from './w4-optics-journal.mjs';
+import { parseNaturalJournal, STUDY as OPTICS_NATURAL } from './w4-optics-natural-journal.mjs';
 import { LIMIT as W5_LIMIT, WAVE as W5_LOO } from './w5-plan.mjs';
 import { parseW5Journal } from './w5-journal.mjs';
 
@@ -36,6 +37,7 @@ const LIMITS = new Map([
   [W4_TEXT, W4_LIMIT],
   [OPTICS, OPTICS_LIMIT],
   [OPTICS_CONFIRM.wave, OPTICS_CONFIRM.limit],
+  [OPTICS_NATURAL.wave, OPTICS_NATURAL.limit],
   [W5_LOO, W5_LIMIT],
 ]);
 const PLANS = new Map([
@@ -139,6 +141,7 @@ function parseJournal(path, wave, cellsById) {
   if (wave === W4_TEXT) return parseW4Journal(contents, charged);
   if (wave === OPTICS) return parseOpticsJournal(contents, charged);
   if (wave === OPTICS_CONFIRM.wave) return parseOpticsJournal(contents, charged, OPTICS_CONFIRM);
+  if (wave === OPTICS_NATURAL.wave) return parseNaturalJournal(contents, charged);
   if (wave === W5_LOO) return parseW5Journal(contents, charged);
   const lines = contents.slice(0, -1).split('\n');
   for (const [index, line] of lines.entries()) {
