@@ -6,9 +6,13 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { runW3 } from './w3-runner.mjs';
 
 const NEON = 'google/gemini-4-neon';
+const HYDROGEN = 'google/gemini-4-hydrogen';
 const STUDIO = 'google-ai-studio';
 const PROVIDER = 'Google AI Studio';
 const UNIT = 1_000_000_000;
+const DEFAULT_10K = { max_tokens: 10_000, service_tier: 'default', plugins: [],
+  provider: { only: [STUDIO], allow_fallbacks: false } };
+const OPTICS_EVIDENCE = 'c153a7fa21fcf10a777d27e2993b1b996f23b1499d7fed059db0d94c127d58f5';
 
 function newLedger() {
   const directory = mkdtempSync(join(tmpdir(), 'pxpipe-w3-contract-'));
@@ -38,7 +42,7 @@ function bill(model, input, output, cached) {
 
 function completion(body, {
   content = '{"code":"0000"}', input = 240, output = 12, cached = 0, cost, provider = PROVIDER,
-  tier = 'default', finish = 'stop',
+  tier = 'default', finish = 'stop', reasoning = 0, images,
 } = {}) {
   const amount = cost === undefined ? bill(body.model, input, output, cached ?? 0) : cost;
   return Response.json({
@@ -46,8 +50,9 @@ function completion(body, {
     choices: [{ finish_reason: finish, message: { role: 'assistant', content } }],
     usage: {
       prompt_tokens: input, completion_tokens: output, ...(amount === null ? {} : { cost: amount }),
-      prompt_tokens_details: { ...(cached === null ? {} : { cached_tokens: cached }), cache_write_tokens: 0 },
-      completion_tokens_details: { reasoning_tokens: 0 },
+      prompt_tokens_details: { ...(cached === null ? {} : { cached_tokens: cached }), cache_write_tokens: 0,
+        ...(images === undefined ? {} : { image_tokens: images }) },
+      completion_tokens_details: { reasoning_tokens: reasoning },
     },
   });
 }
@@ -535,4 +540,306 @@ it('recovers a blocked low canary with one auditable receipt and verifies a fres
     groups: { [next]: { pair_completed: true } } });
   expect(sent()).toEqual([blockedId, warmId, probeId, next + '.warm@1', next + '.probe@1']);
   expect(readFileSync(path, 'utf8').startsWith(withReceipt)).toBe(true);
+});
+
+function observedRoute({ max_tokens, service_tier, plugins, provider }) {
+  return { max_tokens, service_tier, plugins, provider: { only: provider.only, allow_fallbacks: provider.allow_fallbacks } };
+}
+
+it('completes the payable 10k photo matrix and compares a capped historical miss without charging it again', async () => {
+  const directory = newLedger();
+  const wave = 'w3.1';
+  const path = journal(directory, 'w3.1-10k');
+  const legacyPath = journal(directory, wave);
+  let legacyHighSession;
+  const legacy = await live(directory, wave, 'chat0', (wire, id) => {
+    const body = JSON.parse(wire);
+    if (id === 'chat0.high@1') {
+      legacyHighSession = body.session_id;
+      return completion(body, { input: 4700, output: body.max_tokens, finish: 'length', content: '[' });
+    }
+    return completion(body, { input: 4700, content: '["4816"]' });
+  });
+  const legacyIds = new Set(events(legacyPath).filter(({ event }) => event === 'reserve').map(({ id }) => id));
+  const legacyBytes = readFileSync(legacyPath);
+  const posts = [];
+  let expectedBill = 0;
+  const result = await live(directory, wave, undefined, (wire, id) => {
+    const body = JSON.parse(wire);
+    const [name, arm] = id.split('@')[0].split('.');
+    const details = imageDetails(body);
+    const images = details.reduce((total, detail) => total + (detail === 'low' ? 266 : 1080), 0);
+    const input = (name === 'chat0' ? 4700 : 240) + images;
+    const recoveredHigh = name === 'chat0' && arm === 'high';
+    const lengthStop = name === 'chat1' && arm === 'sheet';
+    const output = lengthStop ? 10_000 : recoveredHigh ? 512 : 12;
+    let content = '["4816"]';
+    if (arm === 'low') content = name === 'chat1' ? '["3508","1824"]' : '["?"]';
+    if (arm === 'caption') content = JSON.stringify(name === 'chat2' ? [] : details.map(() => 'Учебная подпись'));
+    if (lengthStop) content = '[';
+    posts.push({ id, route: observedRoute(body), model: body.model, effort: body.reasoning.effort,
+      session: body.session_id, reserve: events(path).at(-1) });
+    expectedBill += bill(body.model, input, output, 0);
+    return completion(body, { input, content, images, output, reasoning: lengthStop ? 9300 : recoveredHigh ? 480 : 0,
+      finish: lengthStop ? 'length' : 'stop' });
+  }, { cap10k: true });
+
+  expect(result).toMatchObject({ planned: 91, attempts: 89, distinct_slots: 89, stop: null, held_usd: 0,
+    unsent_by_reason: { no_low_trigger: ['chat1.reload'], no_valid_caption: ['chat2.recall'] },
+    length: 1, completion_tokens: { max: 10_000 }, reasoning_tokens: { max: 9300 } });
+  expect(result.stage_b).toHaveLength(21);
+  expect(new Set(posts.map(({ id }) => id)).size).toBe(89);
+  for (const { id, route, model, effort, reserve } of posts) {
+    expect(legacyIds.has(id)).toBe(false);
+    expect(route).toEqual(DEFAULT_10K);
+    expect([model, effort]).toEqual([HYDROGEN, 'low']);
+    expect({ event: reserve.event, id: reserve.id }).toEqual({ event: 'reserve', id });
+    expect(reserve.reserve_nusd / UNIT).toBeGreaterThanOrEqual(bill(HYDROGEN, reserve.prompt_bound, 10_000, 0));
+  }
+  expect(posts.find(({ id }) => id.startsWith('chat0.high@')).session).not.toBe(legacyHighSession);
+  expect(result.budget.accounted_usd).toBeCloseTo(expectedBill, 6);
+  expect(result.budget.phase_accounted_usd).toBeCloseTo(legacy.budget.accounted_usd + expectedBill, 6);
+  expect(readFileSync(legacyPath).equals(legacyBytes)).toBe(true);
+
+  const report = await runW3({ directory, wave, mode: 'report', cap10k: true });
+  const high = report.cap_comparison.find(({ arm }) => arm === 'chat/high');
+  expect(high).toMatchObject({ matched_tasks: 1, fixed_slots: ['chat0.high'], broken_slots: [],
+    matched_legacy: { exact_itt: 0, accuracy_completed: null, length: 1 },
+    matched_cap_10k: { exact_itt: 1, accuracy_completed: 1, length: 0,
+      completion_tokens: { n: 1, max: 512, p95: 512 }, reasoning_tokens: { n: 1, max: 480, p95: 480 } } });
+});
+
+it('resumes independent 10k photo slots after a caption 403 and admits a separately selected caption', async () => {
+  const directory = newLedger();
+  const wave = 'w3.1';
+  const path = journal(directory, 'w3.1-10k');
+  const deniedId = 'chat0.caption@1-10k';
+  const separateCaptionId = 'chat4.caption@1-10k';
+  const send = vi.fn((wire, id) => {
+    if (id === deniedId) return Response.json({ error: { code: 403, message: 'Synthetic denial' } }, { status: 403 });
+    const body = JSON.parse(wire);
+    const content = id === separateCaptionId ? JSON.stringify(imageDetails(body).map(() => 'Учебная подпись')) : '["?"]';
+    return completion(body, { content });
+  });
+  const sentIds = () => send.mock.calls.map(([, id]) => id);
+
+  const denied = await live(directory, wave, 'chat0', send, { cap10k: true });
+  expect(denied.stop).toContain(deniedId);
+  expect(denied.held_usd).toBeGreaterThan(0);
+  expect(events(path).at(-1)).toMatchObject({ event: 'result', id: deniedId, http_status: 403, status: 'ambiguous' });
+  const deniedLedger = readFileSync(path, 'utf8');
+  const deniedPosts = send.mock.calls.length;
+
+  const resumed = await live(directory, wave, 'chat0,chat4', send, { cap10k: true, skipCaption: true });
+  const independentSlots = ['chat0.sheet',
+    ...['prior', 'high', 'age', 'low', 'reload', 'relevant', 'phash', 'sheet'].map((arm) => `chat4.${arm}`)];
+  const skippedSlots = ['chat0.recall', 'chat4.caption', 'chat4.recall'];
+  expect(resumed.stop).toBeNull();
+  expect(sentIds().slice(deniedPosts).sort()).toEqual(independentSlots.map((slot) => `${slot}@1-10k`).sort());
+  expect(resumed.skipped).toHaveLength(skippedSlots.length);
+  expect(resumed.skipped).toEqual(expect.arrayContaining(skippedSlots.map((slot) =>
+    expect.objectContaining({ slot, reason: 'caption_excluded_by_operator' }))));
+
+  const filteredLedger = readFileSync(path, 'utf8');
+  const report = await runW3({ directory, wave, cap10k: true, mode: 'report' });
+  expect(report).toMatchObject({ planned: 91, attempts: 17, verified: 16, pending: 0, held_usd: denied.held_usd,
+    policies: { recall: { completed: 0, sessions: [{ name: 'chat0', stages: [{ id: deniedId, status: 'ambiguous' }] }] } } });
+  expect(report.not_dispatched).toHaveLength(91 - 17);
+  expect(report.not_dispatched).toEqual(expect.arrayContaining(skippedSlots));
+  expect(report.not_dispatched).not.toContain('chat0.caption');
+  expect(filteredLedger.startsWith(deniedLedger)).toBe(true);
+  expect(readFileSync(path, 'utf8')).toBe(filteredLedger);
+
+  const resumedPosts = send.mock.calls.length;
+  const separate = await live(directory, wave, 'chat4', send, { cap10k: true });
+  expect(sentIds().slice(resumedPosts)).toEqual([separateCaptionId, 'chat4.recall@1-10k']);
+  expect(separate).toMatchObject({ stop: null, attempts: 19, distinct_slots: 19, verified: 18, held_usd: denied.held_usd,
+    policies: { recall: { completed: 1 } } });
+  expect(events(path).filter(({ event }) => event === 'reserve').map(({ id }) => id).sort()).toEqual(sentIds().sort());
+  expect(readFileSync(path, 'utf8').startsWith(filteredLedger)).toBe(true);
+});
+
+it('dispatches all 120 10k turns on independent sessions and withholds K* when the solved counts differ', async () => {
+  const directory = newLedger();
+  const wave = 'w3.3';
+  const posts = [];
+  let expectedBill = 0;
+  const result = await live(directory, wave, undefined, (wire, id) => {
+    const body = JSON.parse(wire);
+    const [name, arm, index] = id.split('@')[0].split('.');
+    const turn = Number(index);
+    const text = arm === 'text-c2' || arm === 'delta-fresh';
+    const input = arm === 'delta-fresh' && turn > 1 ? 125 : text ? 4800 : 4500;
+    const cached = arm === 'text-c2' && turn > 1 ? 4096 : 0;
+    const leadingAnswer = name.endsWith('2') ? '7812' : '6712';
+    const answer = turn === 1 && (arm === 'text-c2' || name === 'hydrogen1') ? leadingAnswer : text ? '9257' : '9368';
+    posts.push({ id, name, arm, turn, route: observedRoute(body), session: body.session_id, model: body.model,
+      effort: body.reasoning.effort, assistants: body.messages.filter(({ role }) => role === 'assistant').map(({ content }) => content) });
+    expectedBill += bill(body.model, input, 700, cached);
+    return completion(body, { content: answer, input, output: 700, reasoning: 500, cached });
+  }, { cap10k: true });
+
+  expect(result).toMatchObject({ stop: null, attempts: 120, distinct_slots: 120, not_dispatched: [], held_usd: 0 });
+  expect(new Set(posts.map(({ id }) => id)).size).toBe(120);
+  expect(result.budget.accounted_usd).toBeCloseTo(expectedBill, 6);
+  const sessions = [...Map.groupBy(posts, ({ session }) => session).values()];
+  expect(sessions.map((requests) => requests.length)).toEqual(Array(10).fill(12));
+  for (const requests of sessions) {
+    expect(requests.map(({ turn }) => turn)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
+    expect(requests[0].assistants).toEqual([]);
+  }
+  for (const { route, model, effort, name } of posts) {
+    expect(route).toEqual(DEFAULT_10K);
+    expect([model, effort]).toEqual(name.startsWith('neon') ? [NEON, 'high'] : [HYDROGEN, 'low']);
+  }
+  const historyAtT3 = (arm) => posts.find((post) => post.name === 'hydrogen1' && post.arm === arm && post.turn === 3).assistants;
+  expect(historyAtT3('text-c2')).toEqual(['6712', '9257']);
+  expect(historyAtT3('g3t-hollow0')).toEqual(['6712', '9368']);
+
+  const path = journal(directory, 'w3.3-10k');
+  const settledBytes = readFileSync(path);
+  const resend = vi.fn();
+  await expect(live(directory, wave, undefined, resend, { cap10k: true })).resolves.toMatchObject({ stop: null, attempts: 120 });
+  expect(resend).not.toHaveBeenCalled();
+  expect(readFileSync(path).equals(settledBytes)).toBe(true);
+
+  const report = await runW3({ directory, wave, mode: 'report', cap10k: true });
+  const matched = report.sessions.find(({ name }) => name === 'hydrogen1@1');
+  const unequal = report.sessions.find(({ name }) => name === 'hydrogen2@1');
+  expect(matched).toMatchObject({ full_trajectory: true, k_star_observed: 2, k_star_status: 'observed' });
+  expect(matched.curve[0].matched_usd_per_solved_difference).toBeCloseTo(-0.00045, 9);
+  expect(matched.curve[1].matched_usd_per_solved_difference).toBeCloseTo(0.0049368, 9);
+  expect(unequal).toMatchObject({ full_trajectory: true, itt_cost_crossing: 2, k_star_observed: null, k_star_status: 'INCONCLUSIVE' });
+});
+
+it('keeps the interrupted 10k turn pair and its hold without reconstructing a lost assistant history', async () => {
+  const directory = newLedger();
+  const wave = 'w3.3';
+  const group = 'hydrogen1';
+  const path = journal(directory, 'w3.3-10k');
+  const send = vi.fn((wire, id) => {
+    if (id.startsWith('hydrogen1.text-c2.2@')) throw new Error('Synthetic connection loss');
+    return completion(JSON.parse(wire), { input: 4500, content: '6712' });
+  });
+  const first = await live(directory, wave, group, send, { cap10k: true });
+  expect(first).toMatchObject({ attempts: 3, pending: 0 });
+  expect(send).toHaveBeenCalledTimes(3);
+  const [reserve, failure] = events(path).slice(-2);
+  expect(failure).toMatchObject({ id: reserve.id, status: 'ambiguous', reason: 'transport', observed_usd: null });
+  const original = readFileSync(path);
+
+  const resend = vi.fn();
+  const replay = await live(directory, wave, group, resend, { cap10k: true });
+  expect(resend).not.toHaveBeenCalled();
+  expect(readFileSync(path).equals(original)).toBe(true);
+  expect(replay).toMatchObject({ attempts: 3, distinct_slots: 3, held_usd: reserve.reserve_nusd / UNIT,
+    budget: { accounted_usd: first.budget.accounted_usd } });
+  expect(replay.unsent_by_reason.interrupted_pair_history_unavailable).toHaveLength(21);
+  expect(replay.unsent_by_reason.unstarted_group).toHaveLength(96);
+  expect(replay.not_dispatched).not.toContain(reserve.slot);
+});
+
+async function retiredLowCanaries(directory) {
+  const wave = 'w3.2';
+  const deny = () => new Response(null, { status: 403 });
+  let now = 1_796_500_000_000;
+  const receipt = (id, evidence) => runW3({ directory, wave, mode: 'reconcile', canaryRecovery: true,
+    reconcile: id, evidence, now: () => now });
+  await live(directory, wave, 'segment-text1', deny, { lowRecovery: true });
+  now++;
+  await receipt('segment-text1.warm@1', createHash('sha256').update('Synthetic prior route check').digest('hex'));
+  now++;
+  const legacy = await live(directory, wave, 'segment-text2', deny, { lowRecovery: true, now: () => now });
+  now++;
+  return { legacy, attest: () => receipt('segment-text2.warm@1', OPTICS_EVIDENCE) };
+}
+
+it('gates the 10k low recovery on the attested canary and keeps a typed 403 stop across reopen', async () => {
+  const directory = newLedger();
+  const wave = 'w3.2';
+  const path = journal(directory, wave);
+  const { legacy, attest } = await retiredLowCanaries(directory);
+  const original = readFileSync(path, 'utf8');
+  const withheld = vi.fn();
+  const dispatch = (group, send) => live(directory, wave, group, send, { cap10k: true, now: () => 1_796_500_000_003 });
+  await expect(dispatch('segment-text3', withheld)).resolves.toMatchObject({ stop: 'optics_attestation_required', attempts: 2 });
+  const attested = await attest();
+  expect(attested).toMatchObject({ reconciliation: { id: 'segment-text2.warm@1', appended: true },
+    budget: { accounted_usd: legacy.budget.accounted_usd } });
+  expect(readFileSync(path, 'utf8').startsWith(original)).toBe(true);
+  await expect(dispatch('segment-text4', withheld)).resolves.toMatchObject({ stop: 'verified_low_canary_required', attempts: 2 });
+  expect(withheld).not.toHaveBeenCalled();
+
+  const posts = [];
+  const rawMarker = 'synthetic-raw-diagnostic-marker';
+  const send = (wire, id) => {
+    const body = JSON.parse(wire);
+    posts.push({ id, route: observedRoute(body), model: body.model, effort: body.reasoning.effort });
+    if (id === 'segment-text4.warm@1') {
+      return Response.json({ error: { code: 403, message: rawMarker, metadata: { error_type: 'rate_limit_exceeded', raw: rawMarker } } }, {
+        status: 403, headers: { 'Retry-After': '17', 'X-RateLimit-Limit': '60', 'X-RateLimit-Remaining': rawMarker,
+          'X-RateLimit-Reset': '1796500017000', 'X-Unrelated': rawMarker },
+      });
+    }
+    return completion(body, { input: 4600, cached: id.includes('.probe') ? 4096 : 0 });
+  };
+  const canary = await dispatch('segment-text3', send);
+  expect(canary).toMatchObject({ stop: null, low_recovery: { verified_pair: true },
+    groups: { 'segment-text3': { pair_completed: true } } });
+  const stopped = await dispatch('segment-text4,segment-vp8l1', send);
+  expect(stopped).toMatchObject({ attempts: 5, stop: 'low_recovery_forbidden' });
+  expect(posts.map(({ id }) => id)).toEqual(['segment-text3.warm@1', 'segment-text3.probe@1', 'segment-text4.warm@1']);
+  for (const { route, model, effort } of posts) {
+    expect(route).toEqual(DEFAULT_10K);
+    expect([model, effort]).toEqual([HYDROGEN, 'low']);
+  }
+  const [reserve] = events(path).slice(-2);
+  const accounted = legacy.budget.accounted_usd + 0.0081432 + reserve.reserve_nusd / UNIT;
+  expect(stopped.budget.accounted_usd).toBeCloseTo(accounted, 9);
+  const stoppedBytes = readFileSync(path, 'utf8');
+  expect(stoppedBytes.includes(rawMarker)).toBe(false);
+  await expect(dispatch('segment-text4,segment-vp8l1', withheld)).resolves.toMatchObject({ stop: 'low_recovery_forbidden', attempts: 5 });
+  expect(withheld).not.toHaveBeenCalled();
+  expect(readFileSync(path, 'utf8') === stoppedBytes).toBe(true);
+
+  const report = await runW3({ directory, wave, mode: 'report', cap10k: true });
+  expect(report.groups['segment-text4'].data[0]).toMatchObject({ http_status: 403, error_category: 'rate_limit',
+    diagnostics: { error_code: 403, error_type: 'rate_limit_exceeded', limit_source: null, retry_after_seconds: 17,
+      retry_after_utc_ms: null, rate_limit: 60, rate_remaining: null, rate_reset_utc_ms: 1_796_500_017_000, length: false },
+    known_usd: null, held_usd: reserve.reserve_nusd / UNIT,
+    sent_utc: '2026-12-05T19:46:40.003Z', received_utc: '2026-12-05T19:46:40.003Z' });
+  for (const name of ['segment-text1', 'segment-text2']) {
+    expect(report.groups[name].data[0]).toMatchObject({ http_status: 403, error_category: 'forbidden_unknown', diagnostics: null });
+  }
+
+  const photos = await live(directory, 'w3.1', 'tiny', (wire) => completion(JSON.parse(wire), {
+    input: 1300, content: '["4816"]',
+  }), { cap10k: true });
+  const turns = await live(directory, 'w3.3', 'hydrogen1', (wire) => completion(JSON.parse(wire), {
+    input: 4500, content: '6712',
+  }), { cap10k: true });
+  expect(photos).toMatchObject({ stop: null, attempts: 4 });
+  expect(turns).toMatchObject({ stop: null, attempts: 24 });
+  expect(turns.budget.phase_accounted_usd).toBeCloseTo(accounted + photos.budget.accounted_usd + turns.budget.accounted_usd, 9);
+  expect(readFileSync(path, 'utf8') === stoppedBytes).toBe(true);
+});
+
+it('keeps a single verified 10k canary leg closed after a 429 with a date-valued Retry-After', async () => {
+  const directory = newLedger();
+  const wave = 'w3.2';
+  const { attest } = await retiredLowCanaries(directory);
+  await attest();
+  const retryAt = Date.UTC(2026, 11, 6, 12);
+  const send = vi.fn((wire, id) => id === 'segment-text3.probe@1'
+    ? Response.json({ error: { code: 429, message: 'Synthetic throttling' } }, {
+      status: 429, headers: { 'Retry-After': new Date(retryAt).toUTCString(), 'X-RateLimit-Remaining': '0' },
+    }) : completion(JSON.parse(wire), { input: 4600 }));
+  const dispatch = (group) => live(directory, wave, group, send, { cap10k: true, now: () => 1_796_500_000_003 });
+  const stopped = await dispatch('segment-text3');
+  expect(stopped).toMatchObject({ stop: 'low_canary_not_verified', low_recovery: { verified_pair: false },
+    groups: { 'segment-text3': { completed_verified: 1, pair_completed: false } } });
+  expect(stopped.groups['segment-text3'].data[1]).toMatchObject({ http_status: 429, error_category: 'rate_limit',
+    diagnostics: { retry_after_seconds: null, retry_after_utc_ms: retryAt, rate_remaining: 0 } });
+  await expect(dispatch('segment-text4')).resolves.toMatchObject({ stop: 'low_canary_not_verified' });
+  expect(send.mock.calls.map(([, id]) => id)).toEqual(['segment-text3.warm@1', 'segment-text3.probe@1']);
 });

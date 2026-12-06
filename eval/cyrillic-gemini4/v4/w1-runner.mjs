@@ -13,7 +13,7 @@ import { buildStackJobs, stackCells, STACK_WAVE, summarizeStack, validStackReser
 import { ENDPOINT, hash, localSender, measureRequest, prepareRequest, routeAssessment, validReservation } from './w1-traffic.mjs';
 import { cells as w2Cells, W2_LIMITS } from './w2-plan.mjs';
 import { validW2Block, validW2Reservation, validW2Result } from './w2-journal.mjs';
-import { LIMITS as W3_LIMITS } from './w3-plan.mjs';
+import { CACHE_EXTRA, LEDGER_LIMITS as W3_LIMITS, LIMITS as W3_LEGACY, LOW_10K, RERUN } from './w3-plan.mjs';
 import { validW3Block, validW3CanaryRecovery, validW3Reconciliation, validW3Reservation, validW3Result } from './w3-journal.mjs';
 import { LIMIT as W4_LIMIT, WAVE as W4_TEXT } from './w4-plan.mjs';
 import { parseW4Journal } from './w4-journal.mjs';
@@ -126,6 +126,7 @@ function parseJournal(path, wave, cellsById) {
   const preflights = new Map();
   let nonce = null;
   let accounted = 0;
+  let cacheExtensionLimit;
   let lastCiSeq = 0;
   let contents;
   try {
@@ -172,8 +173,15 @@ function parseJournal(path, wave, cellsById) {
       continue;
     }
     if (row.event === 'reserve') {
-      if (record || !(w3 ? validW3Reservation(row, records) : w2 ? validW2Reservation(row, cellsById.get(row.id), nonce) : validReservation(row))
-          || accounted + row.reserve_nusd > LIMITS.get(wave)) invalid();
+      let limit = LIMITS.get(wave);
+      if (wave === 'w3.2') {
+        if (row.protocol === LOW_10K) {
+          cacheExtensionLimit ??= accounted + CACHE_EXTRA;
+          limit = Math.min(limit, cacheExtensionLimit);
+        } else limit = W3_LEGACY.get(wave);
+      }
+      if (record || !(w3 ? validW3Reservation(row, records, nonce) : w2 ? validW2Reservation(row, cellsById.get(row.id), nonce) : validReservation(row))
+          || accounted + row.reserve_nusd > limit) invalid();
       if (wave === 'w1.1' && !validMemoryReservation(row)) invalid();
       if (isCiWave(wave) && !validCiReservation(row, wave)) invalid();
       if (wave === STACK_WAVE && !validStackReservation(row, nonce)) invalid();
@@ -215,6 +223,7 @@ export function loadPhase(journal, wave, cells) {
     const siblingWave = [...LIMITS.keys()].find((key) => fileFor(key) === file);
     if (!siblingWave || siblingWave === wave) throw new Error('Unrecognized or duplicate phase journal. Reconcile before dispatch.');
     const sibling = parseJournal(join(folder, file), siblingWave, null);
+    if (RERUN.get(siblingWave) === wave) active.legacyRecords = sibling.records;
     if (isCiWave(siblingWave)) ciJournals.push(sibling);
     phaseAccounted += sibling.accounted;
     if (W2_LIMITS.has(siblingWave)) w2Accounted += sibling.accounted;

@@ -185,8 +185,42 @@ export function hasUnpricedComponents(meter) {
       && !costMatches(price(meter.cost_details.upstream_inference_cost), price(meter.cost)));
 }
 
+const errorCodes = [400, 401, 402, 403, 404, 408, 412, 413, 422, 429, 500, 502, 503, 504];
+const errorTypes = ['rate_limit_exceeded', 'permission_denied', 'content_policy_violation', 'payment_required', 'authentication',
+  'provider_overloaded', 'provider_unavailable', 'invalid_request', 'context_length_exceeded',
+  'max_tokens_exceeded', 'token_limit_exceeded', 'server', 'timeout'];
+const limitSources = ['openrouter_credits', 'openrouter_key_limit', 'openrouter_in_flight_budget',
+  'openrouter_guardrail_budget', 'openrouter_workspace_budget'];
+const allowed = (list, value) => list.includes(value) ? value : null;
+
+// * Only documented Chat Completions codes and numeric retry counters cross the transport boundary.
+function readDiagnostics(response, payload) {
+  const error = payload?.error ?? payload?.choices?.[0]?.error;
+  const header = (name) => response?.headers?.get(name);
+  const integer = (value) => typeof value === 'string' && /^\d{1,15}$/.test(value) ? count(Number(value)) : null;
+  const retry = header('Retry-After');
+  const date = typeof retry === 'string' && retry.length === 29 ? Date.parse(retry) : NaN;
+  return {
+    error_code: allowed(errorCodes, error?.code), error_type: allowed(errorTypes, error?.metadata?.error_type),
+    limit_source: allowed(limitSources, error?.metadata?.limit_source),
+    retry_after_seconds: integer(retry),
+    retry_after_utc_ms: Number.isFinite(date) && new Date(date).toUTCString() === retry ? count(date) : null,
+    rate_limit: integer(header('X-RateLimit-Limit')), rate_remaining: integer(header('X-RateLimit-Remaining')),
+    rate_reset_utc_ms: integer(header('X-RateLimit-Reset')),
+    length: payload?.choices?.[0]?.finish_reason === 'length',
+  };
+}
+
+export function validDiagnostics(d) {
+  return d && Object.keys(d).length === 9 && typeof d.length === 'boolean'
+    && allowed(errorCodes, d.error_code) === d.error_code && allowed(errorTypes, d.error_type) === d.error_type
+    && allowed(limitSources, d.limit_source) === d.limit_source
+    && ['retry_after_seconds', 'retry_after_utc_ms', 'rate_limit', 'rate_remaining', 'rate_reset_utc_ms']
+      .every((key) => count(d[key]) === d[key]) && (d.retry_after_seconds === null || d.retry_after_utc_ms === null);
+}
+
 /** Normalizes every external response to a small allowlist. The sender returns a Fetch Response. */
-export async function measureRequest(send, wire, audit, id, { cacheMeasurement = false, grade, timeApi = false } = {}) {
+export async function measureRequest(send, wire, audit, id, { cacheMeasurement = false, grade, timeApi = false, diagnostics = false } = {}) {
   let response;
   let payload;
   const start = timeApi ? performance.now() : null;
@@ -220,7 +254,7 @@ export async function measureRequest(send, wire, audit, id, { cacheMeasurement =
     status = 'policy_stop'; reason = 'reservation_bound_exceeded';
   } else if (route.verification === 'mismatch' || denied) {
     status = 'policy_stop'; reason = denied ? 'request_denied' : 'route_mismatch';
-  } else if (!response?.ok || !payload || payload.error || !payload.choices?.[0]
+  } else if (!response?.ok || !payload || payload.error || !payload.choices?.[0] || (diagnostics && payload.choices[0].error)
       || usage.prompt_tokens === null || usage.completion_tokens === null || outcome === 'invalid'
       || (usage.cached_tokens !== null && usage.cached_tokens > usage.prompt_tokens)
       || (usage.reasoning_tokens !== null && usage.reasoning_tokens > usage.completion_tokens)) {
@@ -234,6 +268,7 @@ export async function measureRequest(send, wire, audit, id, { cacheMeasurement =
   }
   const generationId = payload?.id;
   return { status, reason, route, usage, outcome, http_status: statusCode, observed_usd: observed,
+    ...(diagnostics ? { diagnostics: readDiagnostics(response, payload) } : {}),
     ...(timeApi ? { api_ms: apiMs } : {}),
     ...(grade ? { score: ['completed', 'unverified'].includes(status) ? grade(payload.choices[0].message.content) : null } : {}),
     generation_id: typeof generationId === 'string' && /^gen-[0-9]{6,16}-[A-Za-z0-9]{3,80}$/.test(generationId)

@@ -1,7 +1,18 @@
 import { H, N } from './w2-plan.mjs';
 
 export const LIMITS = new Map([['w3.1', 1400e6], ['w3.2', 950e6], ['w3.3', 1050e6]]);
-export const ATTEMPTS = new Map([['w3.1', 91], ['w3.2', 108], ['w3.3', 120]]);
+export const RERUN = new Map([['w3.1', 'w3.1-10k'], ['w3.3', 'w3.3-10k']]);
+export const CACHE_EXTRA = 2e9;
+export const CACHE_HELD = 472_472_976;
+export const LEDGER_LIMITS = new Map([...LIMITS, ['w3.2', CACHE_HELD + CACHE_EXTRA],
+  [RERUN.get('w3.1'), 3e9], [RERUN.get('w3.3'), 5e9]]);
+export const ATTEMPTS = new Map([['w3.1', 91], ['w3.2', 108], ['w3.3', 120],
+  [RERUN.get('w3.1'), 91], [RERUN.get('w3.3'), 120]]);
+export const CAP_PROTOCOL = 'cap-10k';
+export const LOW_10K = 'low-10k';
+export const OUTPUT_BOUND = 10_000;
+export const originalWave = (wave) => wave.replace(/-10k$/, '');
+export const ticket = (slot, attempt, protocol) => slot + '@' + attempt + (protocol === CAP_PROTOCOL ? '-10k' : '');
 export const A = ['prior', 'high', 'age', 'low', 'reload', 'relevant', 'phash', 'caption', 'recall', 'sheet'];
 export const TURNS = ['text-c2', 'g3t-hollow0'];
 export const FRESH = ['delta-fresh', 'continuation'];
@@ -16,13 +27,20 @@ export const LOW_GROUPS = [
   'c2-1', 'c2-2', 'anchor-neutral1', 'anchor-explicit1', 'anchor-variable1', 'sweep-100000',
 ];
 
-export function lowVariant(cell) {
+export const RECOVERY_GROUPS = LOW_GROUPS.slice(2);
+export const RECOVERY_CANARY = RECOVERY_GROUPS[0];
+export const RECOVERY_ID = 'segment-text2.warm@1';
+
+export function lowVariant(cell, protocol = LOW_PROTOCOL) {
   if (!cell || !LOW_GROUPS.includes(cell.group)) return null;
-  return { ...cell, protocol: LOW_PROTOCOL, effort: 'low', cap: 320 };
+  if (protocol === LOW_10K && RECOVERY_GROUPS.includes(cell.group)) {
+    return { ...cell, protocol, effort: 'low', cap: OUTPUT_BOUND };
+  }
+  return protocol === LOW_PROTOCOL ? { ...cell, protocol, effort: 'low', cap: 320 } : null;
 }
 
 export function verifiedLowLeg(record) {
-  return record?.reserve.protocol === LOW_PROTOCOL && record.result?.status === 'completed'
+  return [LOW_PROTOCOL, LOW_10K].includes(record?.reserve.protocol) && record.result?.status === 'completed'
     && record.result.route.verification === 'verified';
 }
 
@@ -30,7 +48,7 @@ export function lowCanaryState(records) {
   const receipts = [...records.values()].map((record) => record.canaryRecovery).filter(Boolean);
   const group = receipts.at(-1)?.next_group ?? LOW_CANARIES[0];
   const legs = ['warm', 'probe'].map((arm) => records.get(group + '.' + arm + '@1'));
-  const blocker = legs.find((record) => record?.reserve.protocol === LOW_PROTOCOL && !verifiedLowLeg(record));
+  const blocker = legs.find((record) => record?.reserve.protocol && !verifiedLowLeg(record));
   return { group, receipts, blocker, verified: legs.every(verifiedLowLeg) };
 }
 
@@ -41,6 +59,9 @@ export function nextLowCanary(records, group) {
 
 /** Each group owns an independent prefix. A number of planned slots are conditional or gated. */
 export function cells(wave) {
+  if (wave !== originalWave(wave) && LEDGER_LIMITS.has(wave)) {
+    return cells(originalWave(wave)).map((cell) => ({ ...cell, protocol: CAP_PROTOCOL, cap: OUTPUT_BOUND }));
+  }
   const list = [];
   function add(group, arm, extra = {}) {
     list.push({ id: [group, arm, extra.turn].filter(Boolean).join('.'), group, arm, model: H,

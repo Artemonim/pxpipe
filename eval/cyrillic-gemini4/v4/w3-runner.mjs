@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as sleepMs } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -8,13 +8,17 @@ import { append, charged, fileFor, loadPhase, lockPhase, PHASE_LIMIT, validResul
 import { hash, localSender, measureRequest } from './w1-traffic.mjs';
 import { catalogFor, checkEndpoint } from './w2-measure.mjs';
 import { rates, STUDIO } from './w2-plan.mjs';
-import { ATTEMPTS, cells, LIMITS, LOW_GROUPS, lowCanaryState, lowVariant, nextLowCanary, verifiedLowLeg } from './w3-plan.mjs';
-import { prepare, requireCacheHistory, requireW3History, validW3Block, validW3CanaryRecovery,
+import { ATTEMPTS, CACHE_EXTRA, CAP_PROTOCOL, cells, LEDGER_LIMITS, LIMITS, LOW_10K, LOW_GROUPS, LOW_PROTOCOL,
+  lowCanaryState, lowVariant, nextLowCanary, RECOVERY_GROUPS, RECOVERY_ID, RERUN, ticket, verifiedLowLeg } from './w3-plan.mjs';
+import { keyFor, prepare, recoveryStop, requireCacheHistory, requireW3History, validW3Block, validW3CanaryRecovery,
   validW3Reconciliation, validW3Reservation, w3EvidenceDigest } from './w3-journal.mjs';
 import { photoRequest } from './w3-photos.mjs';
 import { cacheRequest } from './w3-cache.mjs';
 import { turnRequest } from './w3-turns.mjs';
-import { summarize } from './w3-report.mjs';
+import { compareCaps, summarize } from './w3-report.mjs';
+import { requireHistory as requireW3Baselines } from './w4-journal.mjs';
+import { WAVE as OPTICS_PILOT } from './w4-optics-plan.mjs';
+import { PILOT_SHA256 } from './w4-optics-confirm-plan.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const KEEP_INTERVAL_MS = 300_000;
@@ -25,7 +29,20 @@ const HELP = `Usage: node eval/cyrillic-gemini4/v4/w3-runner.mjs [--wave w3.1|w3
   --report    Recompute entire wave tables and open slots from journals offline.
   --live      Requires --wave. Checks catalog and ledgers. Resumes new slots only, never repeats a reserved POST.
               Untouched W3.3 pairs take priority. A pair forecast never replaces the per-POST reservation.
-              Interrupted pairs restart under fresh IDs only within original attempt and cost caps.
+              Only legacy W3.3 permits interrupted pairs to restart within original attempt and cost caps.
+  --cap-10k   Use independent W3.1/W3.3 journals, one POST per slot, and reserve each request at 10,000 tokens.
+              W3.2 uses only low on untouched groups in the existing journal.
+              Step 1 (offline, once after the independent default-tier route review):
+              --wave w3.2 --reconcile segment-text2.warm@1 --evidence ${PILOT_SHA256} --canary-recovery
+              Step 2 (live canary only):
+              --wave w3.2 --cap-10k --live --group segment-text3
+              Both warm and probe must complete on the verified route before selecting any remaining groups.
+              Check --wave w3.2 --cap-10k --report for low_recovery. A stop exits live with status 2.
+              low_recovery_forbidden closes this branch across invocations. low_canary_not_verified also
+              prohibits further dispatch. Neither stop proves rate limiting. No automatic retries.
+              Remaining groups: ${RECOVERY_GROUPS.slice(1).join(',')}.
+  --skip-caption   With --wave w3.1 --cap-10k and --live or --dry-run, omit caption and dependent recall.
+              Existing reservations and the complete offline report remain unchanged.
   --reconcile RESERVED-ID --evidence SHA256 [--canary-recovery]
               Requires --wave. Record an operator-verified billing and route review offline for one settled policy stop.
               With --canary-recovery, record independent route evidence for the active W3.2 low canary's blocking ID.
@@ -34,17 +51,9 @@ const HELP = `Usage: node eval/cyrillic-gemini4/v4/w3-runner.mjs [--wave w3.1|w3
               endpoint and default tier with its price reconciled. A success on Flex alone uses a different tier.
               Retain the independent evidence outside the project. Charges and reservations stay on the ledger.
   --group     Exact registered group names from --dry-run. All four keep groups take about ten minutes together.
-  --low-recovery   W3.2 --dry-run or --live with explicit --group only. Use low and max_tokens=320.
-              Use the active canary group from --report alone until both replies complete on the verified route.
-              A recovery receipt selects the next untouched text pair. Dispatch requires a separate --live command.
-              Eligible groups: ${LOW_GROUPS.join(',')}.
+  --low-recovery   Legacy W3.2 offline reproduction with --dry-run --group and max_tokens=320.
+              Legacy live dispatch is paused in the canonical ledger. Groups: ${LOW_GROUPS.join(',')}.
   --help      Show usage. No remote content, prompt, credential or journal arguments are accepted.`;
-
-function keyFor(wave, nonce, cell, attempt) {
-  const paired = { age: 'high', 'high-repeat': 'high', reload: 'low' };
-  const scope = wave === 'w3.2' ? '' : paired[cell.arm] ?? cell.arm;
-  return hash([nonce, cell.group, attempt, scope].join('/')).slice(0, 24);
-}
 
 // * Admission forecasts cover the entire cohort. A prior complete pair supplies the same arm/turn prices.
 // * Without one, estimate cold inputs from the archive shape and charge the full output cap.
@@ -80,7 +89,8 @@ async function measure(send, job, reserve, now) {
   };
   let answer;
   const result = await measureRequest(reserve.group === 'singleflight' ? single : call, job.wire, reserve, reserve.id,
-    { grade(content) { answer = content; return null; }, timeApi: true });
+    { grade(content) { answer = content; return null; }, timeApi: true,
+      diagnostics: [CAP_PROTOCOL, LOW_10K].includes(reserve.protocol) });
   delete result.generation_id;
   if (result.usage.reasoning_tokens > reserve.completion_bound) {
     result.status = 'policy_stop'; result.reason = 'reservation_bound_exceeded'; result.score = null;
@@ -132,12 +142,19 @@ function reconcileLowCanary(journal, records, id, evidence, now) {
 
 /** Live calls to a separate ledger require a fake catalog and sender. The CLI uses the canonical ledger. */
 export async function runW3({
-  wave, mode, group, lowRecovery = false, reconcile, evidence, canaryRecovery = false,
+  wave, mode, group, cap10k = false, skipCaption = false, lowRecovery = false, reconcile, evidence, canaryRecovery = false,
   directory = HERE, send, catalog, now = Date.now, sleep = sleepMs,
 } = {}) {
   if (!LIMITS.has(wave) || !['dry-run', 'live', 'report', 'reconcile'].includes(mode)) throw new Error('Invalid W3 mode or wave.');
   const live = mode === 'live';
+  if (skipCaption && (wave !== 'w3.1' || !cap10k || !(live || mode === 'dry-run'))) {
+    throw new Error('--skip-caption requires --wave w3.1 --cap-10k and --live or --dry-run.');
+  }
   const reconciling = mode === 'reconcile';
+  const rerun = cap10k && RERUN.has(wave);
+  const ledger = rerun ? RERUN.get(wave) : wave;
+  const extended = cap10k && wave === 'w3.2';
+  const protocol = extended ? LOW_10K : LOW_PROTOCOL;
   if (canaryRecovery && (!reconciling || wave !== 'w3.2')) throw new Error('Canary recovery requires W3.2 reconciliation. See --help.');
   const evidenceSha256 = reconciling ? w3EvidenceDigest(evidence) : null;
   if (reconciling) {
@@ -149,44 +166,69 @@ export async function runW3({
   }
   const canonical = realpathSync(directory) === realpathSync(HERE);
   if (live && (canonical ? send || catalog : !send || !catalog)) throw new Error('Unapproved ledger or transport.');
-  const chosenGroups = group?.split(',');
+  const chosenGroups = group?.split(',') ?? (extended && mode === 'dry-run' ? RECOVERY_GROUPS : undefined);
+  if (extended && (live || mode === 'dry-run')) lowRecovery = true;
   if (lowRecovery && (wave !== 'w3.2' || !(live || mode === 'dry-run')
-      || !chosenGroups?.every((g) => LOW_GROUPS.includes(g)))) {
+      || !chosenGroups?.every((g) => (extended ? RECOVERY_GROUPS : LOW_GROUPS).includes(g)))) {
     throw new Error('Low recovery requires explicit eligible W3.2 groups in live or dry-run mode. See --help.');
   }
-  const plan = cells(wave).map((cell) => lowRecovery && chosenGroups.includes(cell.group) ? lowVariant(cell) : cell);
+  const plan = cells(ledger).map((cell) => lowRecovery && chosenGroups.includes(cell.group) ? lowVariant(cell, protocol) : cell);
   const groups = Map.groupBy(plan, (c) => c.group);
   const chosen = chosenGroups ?? [...groups.keys()];
   if (chosen.some((g) => !groups.has(g)) || (mode === 'report' && group !== undefined)) throw new Error('Unknown group or filtered report.');
-  const journal = join(directory, fileFor(wave));
-  const limit = LIMITS.get(wave);
+  const journal = join(directory, fileFor(ledger));
   const release = live || reconciling ? await lockPhase(directory) : null;
   try {
-    if (canonical) requireW3History(directory);
-    if (canonical && wave === 'w3.2') requireCacheHistory(journal);
-    let phase = loadPhase(journal, wave, plan);
+    if (canonical) {
+      if (cap10k || canaryRecovery) requireW3Baselines(directory);
+      else requireW3History(directory);
+      if (wave === 'w3.2' || rerun) requireCacheHistory(join(directory, fileFor('w3.2')));
+      if ((extended || (canaryRecovery && reconcile === RECOVERY_ID))
+          && hash(readFileSync(join(directory, fileFor(OPTICS_PILOT)))) !== PILOT_SHA256) {
+        throw new Error('Incomplete or changed optics pilot evidence.');
+      }
+    }
+    let phase = loadPhase(journal, ledger, plan);
     let reconciliation;
     if (reconciling) {
+      if (canonical && canaryRecovery && !phase.records.get(reconcile)?.canaryRecovery
+          && (reconcile !== RECOVERY_ID || evidenceSha256 !== PILOT_SHA256)) {
+        throw new Error('Only the attested segment-text2 recovery is authorized.');
+      }
       const added = canaryRecovery ? reconcileLowCanary(journal, phase.records, reconcile, evidenceSha256, now)
         : reconcilePolicyStop(journal, phase.records.get(reconcile), evidenceSha256, now);
       reconciliation = { id: reconcile, appended: added };
-      if (added) phase = loadPhase(journal, wave, plan);
+      if (added) phase = loadPhase(journal, ledger, plan);
     }
     const { records } = phase;
     const canary = wave === 'w3.2' ? lowCanaryState(records) : null;
+    const cacheExtended = extended || (canary && [...records.values()].some((r) => r.reserve.protocol === LOW_10K));
+    const historical = cacheExtended ? [...records.values()].filter((r) => r.reserve.protocol !== LOW_10K)
+      .reduce((total, r) => total + charged(r), 0) : 0;
+    const limit = cacheExtended ? Math.min(LEDGER_LIMITS.get(ledger), historical + CACHE_EXTRA)
+      : rerun ? LEDGER_LIMITS.get(ledger) : LIMITS.get(wave);
     const nonce = phase.nonce ?? (live ? randomBytes(16).toString('hex') : '0'.repeat(32));
     const skipped = [], preview = [], catalogs = new Map(), states = new Map();
     const available = () => Math.min(limit - phase.accounted, PHASE_LIMIT - W64_RESERVE - phase.phaseAccounted);
     let stop = null;
-    const report = () => ({ wave, mode, stop, budget: { cap_usd: limit / 1e9, accounted_usd: phase.accounted / 1e9,
+    const report = () => ({ wave, mode, stop, ledger, budget: { cap_usd: limit / 1e9, accounted_usd: phase.accounted / 1e9,
+      ...(cacheExtended ? { historical_usd: historical / 1e9, additional_limit_usd: CACHE_EXTRA / 1e9,
+        additional_accounted_usd: (phase.accounted - historical) / 1e9 } : {}),
       remaining_usd: (limit - phase.accounted) / 1e9, available_usd: available() / 1e9,
       phase_accounted_usd: phase.phaseAccounted / 1e9, phase_limit_usd: PHASE_LIMIT / 1e9,
       w64_reserved_usd: W64_RESERVE / 1e9, prior_policy_stop: phase.exceeded }, ...summarize(wave, plan, records, charged),
+      ...(rerun ? { cap_comparison: compareCaps(wave, phase.legacyRecords, records, charged) } : {}),
       blocked_budget: [...phase.preflights.values()], skipped, ...(reconciliation ? { reconciliation } : {}) });
     if (mode === 'report' || reconciling) return report();
     if (live && wave === 'w3.2') {
       const prior = [...records.values()];
-      if (phase.exceeded || available() < 0) stop = 'prior_billing_or_route_stop';
+      const extendedStop = extended && recoveryStop(records);
+      if (extendedStop) stop = extendedStop;
+      else if (phase.exceeded || available() < 0) stop = 'prior_billing_or_route_stop';
+      else if (!extended && (canonical || cacheExtended || records.get(RECOVERY_ID)?.canaryRecovery?.evidence_sha256 === PILOT_SHA256)) {
+        stop = 'legacy_route_paused';
+      } else if (lowRecovery && prior.some(({ reserve }) => chosen.includes(reserve.group) && reserve.protocol
+          && reserve.protocol !== protocol)) stop = 'incompatible_low_protocol';
       else if (!lowRecovery && prior.some(({ reserve, result }) => reserve.protocol || routeRejected(result))) {
         stop = 'legacy_route_paused';
       } else if (lowRecovery && prior.some(({ reserve }) => chosen.includes(reserve.group) && !reserve.protocol)) {
@@ -208,7 +250,7 @@ export async function runW3({
     const skip = (cell, reason, required) => skipped.push({ slot: cell.id, reason, required_nusd: required });
     const startJournal = () => {
       if (phase.nonce) return;
-      append(journal, { event: 'experiment', version: 3, wave, nonce, at: now() });
+      append(journal, { event: 'experiment', version: 3, wave: ledger, nonce, at: now() });
       phase.nonce = nonce;
     };
     const attempts = new Map();
@@ -218,7 +260,13 @@ export async function runW3({
       if (wave === 'w3.3' && past.length) {
         const last = past.at(-1).reserve.attempt;
         const previous = past.filter(({ reserve }) => reserve.attempt === last);
-        attempt = previous.length === groups.get(name).length && previous.every((r) => r.result) ? 0 : last + 1;
+        const settled = previous.length === groups.get(name).length && previous.every((r) => r.result);
+        attempt = settled || rerun ? 0 : last + 1;
+        if (live && rerun && !settled) {
+          for (const cell of groups.get(name)) {
+            if (!records.has(ticket(cell.id, 1, cell.protocol))) skip(cell, 'interrupted_pair_history_unavailable');
+          }
+        }
       }
       attempts.set(name, attempt);
     }
@@ -231,6 +279,10 @@ export async function runW3({
       if (!attempts.has(name)) continue;
       if (cell.blocked) { skip(cell, cell.blocked); continue; }
       const attempt = attempts.get(name);
+      if (skipCaption && ['caption', 'recall'].includes(cell.arm)) {
+        if (!records.has(ticket(cell.id, attempt, cell.protocol))) skip(cell, 'caption_excluded_by_operator');
+        continue;
+      }
       if (!live) {
         const { audit, settle } = await request(cell, attempt || 1);
         settle(null);
@@ -238,7 +290,7 @@ export async function runW3({
         continue;
       }
       if (!attempt) continue;
-      const prior = records.get(cell.id + '@' + attempt);
+      const prior = records.get(ticket(cell.id, attempt, cell.protocol));
       if (prior) {
         // * A resumed low cohort must reproduce the original payload from the ledger nonce and slot.
         if (lowRecovery && prior.reserve.wire_sha256 !== (await request(cell, attempt)).audit.wire_sha256) {
@@ -260,14 +312,18 @@ export async function runW3({
         attempts.set(name, 0); skip(cell, 'incomplete_concurrent_batch'); continue;
       }
       const state = states.get(name);
-      if (cell.arm === 'reload' && !state?.get('reload')) { skip(cell, 'no_live_low_trigger'); continue; }
-      if (cell.arm === 'recall' && !state?.has('captions')) { skip(cell, 'no_live_caption'); continue; }
-      const find = (arm) => records.get(name + '.' + arm + '@1')?.result;
+      const find = (arm) => records.get(ticket(name + '.' + arm, 1, cell.protocol))?.result;
+      if (cell.arm === 'reload' && !(rerun ? find('low')?.score?.uncertain : state?.get('reload'))) {
+        skip(cell, 'no_live_low_trigger'); continue;
+      }
+      if (cell.arm === 'recall' && !state?.has('captions')) {
+        skip(cell, find('caption')?.score?.valid ? 'caption_history_unavailable' : 'no_live_caption'); continue;
+      }
       if (['age', 'high-repeat'].includes(cell.arm) && find('high')?.status !== 'completed') {
         skip(cell, 'no_high_control'); continue;
       }
       if (name.startsWith('c2-') && !['cold', 'hot'].includes(cell.arm)
-          && !(find('hot')?.route.verification === 'verified' && ['completed', 'failed'].includes(find('hot').status)
+          && !(find('hot')?.route.verification === 'verified' && (extended ? ['completed'] : ['completed', 'failed']).includes(find('hot').status)
             && find('hot').usage.cached_tokens > 0)) {
         skip(cell, 'warm_hit_unconfirmed'); continue;
       }
@@ -275,7 +331,7 @@ export async function runW3({
       if (wave === 'w3.2' && (cell.arm === 'probe' || cell.arm === 'ping' || cell.arm === 'hot')) {
         const previous = find(keep && cell.arm === 'probe' ? 'ping' : cell.arm === 'hot' ? 'cold' : 'warm');
         if (!previous || (!previous.aborted && (previous.route.verification !== 'verified'
-            || !['completed', 'failed'].includes(previous.status)))) { skip(cell, 'no_verified_predecessor'); continue; }
+            || !(extended ? ['completed'] : ['completed', 'failed']).includes(previous.status)))) { skip(cell, 'no_verified_predecessor'); continue; }
         if (keep) {
           const delay = previous.at + KEEP_INTERVAL_MS - now();
           if (delay > 0) await sleep(delay);
@@ -285,11 +341,11 @@ export async function runW3({
       for (const c of name === 'stampede' ? cohort : [cell]) batch.push(await request(c, attempt));
       let required = batch.reduce((s, j) => s + j.audit.reserve_nusd, 0);
       let admission;
-      if (paired && !visited.has(name)) {
+      if (paired && !rerun && !visited.has(name)) {
         admission = forecast(cohort, records, required);
         batch[0].audit.admission = admission;
         required = admission.forecast_nusd;
-      } else if (wave === 'w3.2' && (cell.arm === 'cold' || (cell.arm === 'warm' && !keep))) {
+      } else if (wave === 'w3.2' && !extended && (cell.arm === 'cold' || (cell.arm === 'warm' && !keep))) {
         required += (await request(cohort[1], attempt)).audit.reserve_nusd;
       } else if (keep && cell.arm === 'warm') {
         // * Keep groups warm concurrently. Protect pending pings and probes when admitting another group.
@@ -301,8 +357,8 @@ export async function runW3({
       if (required > available() || batch.length > left) {
         skip(cell, required > available() ? 'insufficient_unreserved_budget' : 'attempt_limit', required);
         if (required > available()) {
-          const id = cell.id + '@' + attempt;
-          const block = { event: 'preflight_blocked', wave, id, slot: cell.id, protocol: cell.protocol, attempt, at: now(),
+          const id = ticket(cell.id, attempt, cell.protocol);
+          const block = { event: 'preflight_blocked', wave: ledger, id, slot: cell.id, protocol: cell.protocol, attempt, at: now(),
             reason: 'insufficient_unreserved_budget', required_nusd: required, available_nusd: available(),
             ...(admission ? { admission } : {}) };
           if (!validW3Block(block)) throw new Error('Invalid budget preflight.');
@@ -312,6 +368,7 @@ export async function runW3({
             phase.preflights.set(id, block);
           }
         }
+        if (cap10k) { stop = skipped.at(-1).reason; break; }
         if (paired || name === 'stampede' || keep) attempts.set(name, 0);
         continue;
       }
@@ -323,9 +380,9 @@ export async function runW3({
       startJournal();
       // * Reserve every member before dispatch. A crash leaves all fsynced reservations fully charged.
       for (const job of batch) {
-        const reserve = { event: 'reserve', wave, ...job.cell, ...job.audit, catalog: catalogs.get(cell.model),
-          slot: job.cell.id, id: job.cell.id + '@' + attempt, attempt, at: now() };
-        if (!validW3Reservation(reserve, records) || hash(job.wire) !== reserve.wire_sha256 || records.has(reserve.id)) {
+        const reserve = { event: 'reserve', wave: ledger, ...job.cell, ...job.audit, catalog: catalogs.get(cell.model),
+          slot: job.cell.id, id: ticket(job.cell.id, attempt, job.cell.protocol), attempt, at: now() };
+        if (!validW3Reservation(reserve, records, nonce) || hash(job.wire) !== reserve.wire_sha256 || records.has(reserve.id)) {
           throw new Error('Invalid W3 reservation.');
         }
         append(journal, reserve);
@@ -348,7 +405,9 @@ export async function runW3({
         phase.accounted += delta;
         phase.phaseAccounted += delta;
         if (result.status === 'policy_stop') phase.exceeded = true;
-        if (phase.exceeded || [401, 402, 403, 429].includes(result.http_status)
+        const branchStop = extended && recoveryStop(records);
+        if (branchStop) stop = branchStop;
+        else if (phase.exceeded || [401, 402, 403, 429].includes(result.http_status)
           || (lowRecovery && name === canary.group && !verifiedLowLeg(record))
           || (result.status === 'ambiguous' && !result.aborted && (paired || wave === 'w3.2' || !routeRejected(result)))) {
           stop = reserve.id + '/' + result.reason;
@@ -358,7 +417,9 @@ export async function runW3({
     }
     if (!live) return { ...report(), preview: [...Map.groupBy(preview, (r) => r.group)].map(([name, rows]) => ({
       group: name, slots: rows.length, full_price_nusd: rows.reduce((s, r) => s + r.reserve_nusd, 0),
-      ...(paired ? { admission: forecast(groups.get(name), records, rows[0].reserve_nusd) } : {}),
+      max_reservation_nusd: Math.max(...rows.map((r) => r.reserve_nusd)),
+      completion_bounds: [...new Set(rows.map((r) => r.completion_bound))],
+      ...(paired && !rerun ? { admission: forecast(groups.get(name), records, rows[0].reserve_nusd) } : {}),
       max_prompt_bound: Math.max(...rows.map((r) => r.prompt_bound)), max_wire_bytes: Math.max(...rows.map((r) => r.wire_bytes)),
       ...(group ? { requests: rows } : {}) })) };
     return report();
@@ -369,14 +430,15 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   try {
     const { values } = parseArgs({ options: { wave: { type: 'string', multiple: true }, group: { type: 'string' },
       reconcile: { type: 'string', multiple: true }, evidence: { type: 'string', multiple: true },
-      'canary-recovery': { type: 'boolean' }, 'low-recovery': { type: 'boolean' }, 'dry-run': { type: 'boolean' }, live: { type: 'boolean' },
+      'cap-10k': { type: 'boolean' }, 'canary-recovery': { type: 'boolean' }, 'low-recovery': { type: 'boolean' },
+      'skip-caption': { type: 'boolean' }, 'dry-run': { type: 'boolean' }, live: { type: 'boolean' },
       report: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
     if (values.help) console.log(HELP);
     else {
       const modes = ['dry-run', 'live', 'report'].filter((key) => values[key]);
       if (values.reconcile) modes.push('reconcile');
       const selectedWave = values.wave?.at(-1);
-      if (modes.length !== 1 || (!selectedWave && (values.live || values.group || values.reconcile))) {
+      if (modes.length !== 1 || (!selectedWave && (values.live || values.group || values.reconcile || values['skip-caption']))) {
         throw new Error('Choose mode and wave. See --help.');
       }
       if (values.reconcile && (values.wave.length !== 1 || values.reconcile.length !== 1 || values.evidence?.length !== 1)) {
@@ -384,7 +446,8 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       }
       const summaries = [];
       for (const wave of selectedWave ? [selectedWave] : LIMITS.keys()) {
-        const result = await runW3({ wave, mode: modes[0], group: values.group, lowRecovery: values['low-recovery'],
+        const result = await runW3({ wave, mode: modes[0], group: values.group, cap10k: values['cap-10k'], lowRecovery: values['low-recovery'],
+          skipCaption: values['skip-caption'],
           reconcile: values.reconcile?.[0], evidence: values.evidence?.[0], canaryRecovery: values['canary-recovery'] });
         summaries.push(result);
         if (result.stop) process.exitCode = 2;
