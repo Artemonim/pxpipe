@@ -1,7 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { buildStrictActionsJsonSchema } from '../v3/fixtures-v3.mjs';
 import { runW1 } from './w1-runner.mjs';
@@ -64,29 +66,30 @@ function newLedger() {
   return directory;
 }
 
-const journal = (directory) => join(directory, 'raw-w5-0.jsonl');
-const ledgerText = (directory) => readFileSync(journal(directory), 'utf8');
-const ledgerRows = (directory) => ledgerText(directory).trimEnd().split('\n').map((line) => JSON.parse(line));
+const journal = (directory, repeat10k = false) => join(directory, repeat10k ? 'raw-w5-0-10k.jsonl' : 'raw-w5-0.jsonl');
+const ledgerText = (directory, repeat10k) => readFileSync(journal(directory, repeat10k), 'utf8');
+const ledgerRows = (directory, repeat10k) => ledgerText(directory, repeat10k).trimEnd().split('\n').map((line) => JSON.parse(line));
 const writeLedger = (directory, rows) => writeFileSync(journal(directory), rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
 const live = (directory, send, overrides = {}) => runW5({
   mode: 'live', directory, send, catalog, now: () => NOW, ...overrides,
 });
 const offline = (directory) => runW5({ mode: 'report', directory });
+const repeatLive = (directory, send) => live(directory, send, { repeat10k: true });
 
-// * Match the captured Hydrogen response layout and the documented Flex rates, including reasoning in completion.
+// * Match the captured Hydrogen response layout and rates, including reasoning in completion.
 function completions() {
   let serial = 0;
-  return (content, { prompt = 5800, cached = 0, completion = 96, finish = 'stop',
-    tier = 'flex', costOverride } = {}) => {
-    const inputCost = ((prompt - cached) * 750 + cached * 37.5) / USD;
-    const outputCost = completion * 3750 / USD;
+  return (content, { prompt = 5800, cached = 0, completion = 96, reasoning = 32, finish = 'stop',
+    tier = 'flex', rateMultiplier = 1, costOverride } = {}) => {
+    const inputCost = ((prompt - cached) * 750 + cached * 37.5) * rateMultiplier / USD;
+    const outputCost = completion * 3750 * rateMultiplier / USD;
     return Response.json({
       id: `gen-${NOW}-fixture${++serial}`, model: MODEL, provider: 'Google AI Studio', service_tier: tier,
       choices: [{ finish_reason: finish, message: { role: 'assistant', content } }],
       usage: {
         prompt_tokens: prompt, completion_tokens: completion, total_tokens: prompt + completion,
         prompt_tokens_details: { cached_tokens: cached, cache_write_tokens: 0 },
-        completion_tokens_details: { reasoning_tokens: 32 }, cost: costOverride ?? (inputCost + outputCost),
+        completion_tokens_details: { reasoning_tokens: reasoning }, cost: costOverride ?? (inputCost + outputCost),
         cost_details: { upstream_inference_prompt_cost: inputCost, upstream_inference_completions_cost: outputCost },
       },
     });
@@ -403,4 +406,219 @@ it('stops before an unaffordable reservation and resumes a settled prefix at the
   await expect(live(damaged, noSend, { catalog: noCatalog })).rejects.toThrow();
   expect(noCatalog).not.toHaveBeenCalled();
   expect(noSend).not.toHaveBeenCalled();
+});
+
+function runOfflineCli(script, ...args) {
+  const runner = fileURLToPath(new URL(script, import.meta.url));
+  const offlineTransport = 'data:text/javascript,' + encodeURIComponent(
+    'globalThis.fetch = () => { throw new Error("Network is disabled in the offline CLI tests"); };',
+  );
+  const stdout = execFileSync(process.execPath, ['--import', offlineTransport, runner, ...args], {
+    encoding: 'utf8', windowsHide: true, timeout: 30_000,
+  });
+  return JSON.parse(stdout);
+}
+
+it('selects the 10k repeat and its historical baseline through the offline CLI', () => {
+  const report = runOfflineCli('./w5-runner.mjs', '--repeat-10k', '--dry-run', '--schedule');
+  expect(report).toMatchObject({ mode: 'dry-run', wave: 'w5.0-10k', max_tokens: 10_000, planned: 48,
+    budget: { cap_usd: 1.8, phase_limit_usd: 40, w64_reserved_usd: 0.30 },
+    comparison: { wave: 'w5.0', max_tokens: 512, frozen: true } });
+  expect(report.schedule).toHaveLength(48);
+  expect(report.schedule.every(({ completion_bound }) => completion_bound === 10_000)).toBe(true);
+});
+
+it('audits historical 10k pairs and counts each dispatched request once through the offline CLI', () => {
+  const { baseline, cap_10k: capped, comparisons, phase } = runOfflineCli('./cap-audit.mjs');
+
+  // * W2.3 has five blocked preflights and 14 reservations in a different order from the baseline.
+  expect(phase.by_wave['w2.3-10k'].attempts).toBe(14);
+  expect(comparisons['w2.3'].transitions.find(({ id }) => id === 'w2.3.06')).toMatchObject({
+    route: 'unverified', band: 'within',
+    source: { id: 'w2.3.06', cap: 640, length: true, verified: false },
+    repeat: { id: 'w2.3.06', output: 265, completed: true, exact: true, verified: true },
+  });
+
+  // * W2.4.11 ends with SAFETY and zero tokens, W2.4.16 has missing counters, and only W2.4.13 hits the cap.
+  expect(baseline.by_wave['w2.4']).toMatchObject({
+    length: 1, other_incomplete: 2, output: { n: 15, missing: 1 }, reasoning: { n: 15, missing: 1 },
+  });
+  expect(comparisons['w2.4'].transitions.map(({ id }) => id)).toEqual(['w2.4.13']);
+
+  const w5 = comparisons['w5.0'].transitions;
+  expect(w5.find(({ id }) => id === 'e04/without-schema')).toMatchObject({
+    band: 'within', source: { length: true, cap: 512 }, repeat: { output: 441, completed: true, exact: true },
+  });
+  expect(w5.find(({ id }) => id === 'e04/Old-full')).toMatchObject({
+    band: 'over', source: { length: true, cap: 512 },
+    repeat: { output: 601, completed: true, exact: false, reason: 'invalid_answer' },
+  });
+
+  // * The Batch ledger records one POST reserve, a pending result, and one GET with the estimate and final output.
+  const batchReserve = 38_586_750;
+  expect(phase.by_wave['w3.2-batch']).toMatchObject({
+    attempts: 1, batch_gets: 1, accounted_nusd: batchReserve,
+    google: { attempts: 1, estimated: 1, estimated_usd: 1_949_250 / USD, held_nusd: batchReserve },
+    openrouter: { settled: 0, rounded_nusd: 0 },
+  });
+  expect(capped.by_wave['w3.2-batch']).toMatchObject({
+    attempts: 1, completed: 1, output: { n: 1, max: 490 }, reasoning: { n: 1, max: 468 },
+  });
+  expect(phase.accounted_nusd).toBe(
+    phase.openrouter.rounded_nusd + phase.openrouter.held_nusd + phase.google.held_nusd,
+  );
+});
+
+it('sends fresh 10k sessions for the same tasks and separates paired length, format, and control outcomes', async () => {
+  const directory = newLedger();
+  const response = completions();
+  const over = 'e01/' + BASE;
+  const boundaryControl = 'e02/' + PRIOR;
+  const repeatLength = 'e02/without-anchor';
+  const malformed = 'e03/without-schema';
+  const restoredArm = 'without-BM25';
+  const restored = 'e04/' + restoredArm;
+  const oldLengths = new Set([over, boundaryControl, repeatLength, restored]);
+  const originalSend = vi.fn((_wire, id) => {
+    const [fixture, arm] = id.split('/');
+    const prompt = arm === PRIOR ? 720 : 5800;
+    if (oldLengths.has(id)) return response('{', { prompt, completion: 512, finish: 'length' });
+    return response(encoded(arm === PRIOR ? [reply(MISSING)] : episodes[fixture].actions), { prompt });
+  });
+
+  const original = await live(directory, originalSend);
+  const originalText = ledgerText(directory);
+  expect(original.screening.blockers[restoredArm]).toContain('length');
+  const before = await runW5({ mode: 'report', directory, repeat10k: true });
+  expect(before.comparison.previous_length.by_repeat_completion.unknown).toEqual({ n: 4, exact: 0, no_context: 1 });
+  expect(before.comparison.pairs.find(({ id }) => id === over).repeat).toMatchObject({ status: 'unstarted', exact: null });
+
+  const send = vi.fn((_wire, id) => {
+    const [fixture, arm] = id.split('/');
+    const content = encoded(arm === PRIOR && id !== boundaryControl ? [reply(MISSING)] : episodes[fixture].actions);
+    if (id === over) return response(content, { completion: 513, reasoning: 480 });
+    if (id === boundaryControl) return response(content, { prompt: 720, completion: 512, reasoning: 470 });
+    if (id === repeatLength) return response('{', { completion: 10_000, reasoning: 9800, finish: 'length' });
+    if (id === malformed) return response('{', { completion: 600, reasoning: 550 });
+    return response(content, { prompt: arm === PRIOR ? 720 : arm === restoredArm ? 5700 : 5800 });
+  });
+  const repeat = await repeatLive(directory, send);
+  expect(repeat).toMatchObject({ stop: null, started: 48, verified_metered: 48, length: 1,
+    completion_tokens: { n: 48, max: 10_000 }, reasoning_tokens: { n: 48, max: 9800 },
+    screening: { choice: restoredArm },
+    no_context: { planned: 6, verified_metered: 6, solved: 1, exact_itt: 1 / 6, full_matches: ['e02'] },
+    arms: { [restoredArm]: { planned: 7, solved: 7 }, 'without-anchor': { truncated: ['e02'], invalid_format: [] },
+      'without-schema': { truncated: [], invalid_format: ['e03'] } } });
+  expect(repeat.screening.blockers['without-anchor']).toContain('length');
+  expect(repeat.screening.blockers['without-anchor']).not.toContain('invalid_format');
+  expect(repeat.screening.blockers['without-schema']).toContain('invalid_format');
+  expect(repeat.screening.blockers['without-schema']).not.toContain('length');
+  // * At rank 44.65 (zero-based), p95 lies between the samples at 512/470 and 513/480 tokens.
+  expect(repeat.completion_tokens.p95).toBeCloseTo(512.65, 9);
+  expect(repeat.reasoning_tokens.p95).toBeCloseTo(476.5, 9);
+  // * Six cold prompts of 720 tokens; five outputs of 96 and one of 512, with one exact result.
+  expect(repeat.no_context.usd_per_solved).toBeCloseTo(0.00696, 11);
+
+  const comparison = repeat.comparison;
+  expect(comparison).toMatchObject({ journal_sha256: digest(originalText), length: 4,
+    arms: { [restoredArm]: { planned: 7, solved: 6 } }, no_context: { planned: 6, solved: 0 },
+    previous_length: { n: 4, by_repeat_completion: {
+      over_512: { n: 1, exact: 1, no_context: 0 }, at_most_512: { n: 2, exact: 2, no_context: 1 },
+      unknown: { n: 1, exact: 0, no_context: 0 },
+    } } });
+  const pairs = new Map(comparison.pairs.map((pair) => [pair.id, pair]));
+  expect(comparison.pairs.map(({ id }) => id)).toEqual(originalSend.mock.calls.map(([, id]) => id));
+  expect(pairs.get(over)).toMatchObject({ original: { status: 'truncated', finish: 'length', exact: false },
+    repeat: { finish: 'stop', exact: true, completion_tokens: 513, reasoning_tokens: 480 }, repeat_completion_band: 'over_512' });
+  expect(pairs.get(boundaryControl)).toMatchObject({ repeat: { completion_tokens: 512, exact: true }, repeat_completion_band: 'at_most_512' });
+  expect(pairs.get(repeatLength)).toMatchObject({ repeat: { status: 'truncated', finish: 'length', completion_tokens: 10_000 },
+    repeat_completion_band: 'unknown' });
+
+  const originalBodies = originalSend.mock.calls.map(([wire]) => JSON.parse(wire));
+  const oldSessions = new Set(originalBodies.map(({ session_id }) => session_id));
+  const newSessions = new Map();
+  expect(send.mock.calls.map(([, id]) => id)).toEqual(originalSend.mock.calls.map(([, id]) => id));
+  for (const [i, [wire]] of send.mock.calls.entries()) {
+    const previous = originalBodies[i];
+    const { max_tokens, session_id, messages: [system, ...rest], ...body } = JSON.parse(wire);
+    const lineEnd = system.content.indexOf('\n');
+    expect(max_tokens).toBe(10_000);
+    expect(session_id).toBeTruthy();
+    expect(system.content.slice(0, lineEnd)).toBe(session_id);
+    expect(oldSessions.has(session_id)).toBe(false);
+    if (newSessions.has(previous.session_id)) expect(newSessions.get(previous.session_id)).toBe(session_id);
+    newSessions.set(previous.session_id, session_id);
+    expect({ ...body, max_tokens: 512, session_id: previous.session_id,
+      messages: [{ ...system, content: previous.session_id + system.content.slice(lineEnd) }, ...rest] }).toEqual(previous);
+  }
+  expect(new Set(newSessions.values()).size).toBe(12);
+  expect(ledgerText(directory)).toBe(originalText);
+  expect(repeat.plan_sha256).not.toBe(original.plan_sha256);
+  expect(ledgerRows(directory, true)[0]).toMatchObject({ event: 'experiment', wave: 'w5.0-10k', plan_sha256: repeat.plan_sha256 });
+  expect(repeat.budget.phase_accounted_usd).toBeCloseTo(original.budget.accounted_usd + repeat.budget.accounted_usd, 10);
+  expect(await runW5({ mode: 'report', directory, repeat10k: true })).toEqual({ ...repeat, mode: 'report' });
+  expect((await offline(directory)).budget.accounted_usd).toBe(original.budget.accounted_usd);
+});
+
+it.each([
+  { fault: 'the observed route changes', options: { tier: 'default', rateMultiplier: 2, completion: 1024, reasoning: 900 },
+    reason: 'route_unconfirmed', restart: 'prior_policy_or_budget_stop', boundExceeded: false, length: 0 },
+  { fault: 'metering exceeds the 10k output bound', options: { completion: 10_001, reasoning: 9800, finish: 'length' },
+    reason: 'reservation_bound_exceeded', restart: 'prior_billing_bound_exceeded', boundExceeded: true, length: 1 },
+])('holds the 10k reserve and blocks further POSTs when $fault', async ({ options, reason, restart, boundExceeded, length }) => {
+  const directory = newLedger();
+  const response = completions();
+  let beforeSend;
+  const send = vi.fn(() => {
+    beforeSend = ledgerRows(directory, true);
+    const content = options.finish === 'length' ? '{' : encoded(episodes.e01.actions);
+    return response(content, options);
+  });
+
+  const stopped = await repeatLive(directory, send);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(beforeSend.map(({ event }) => event)).toEqual(['experiment', 'reserve']);
+  const [, reserve] = beforeSend;
+  const reserveNusd = reserve.prompt_bound * 792 + 37_500_000;
+  const held = reserveNusd / USD;
+  expect(reserve).toMatchObject({ wave: 'w5.0-10k', completion_bound: 10_000, reserve_nusd: reserveNusd });
+  const budget = { phase_accounted_usd: held, prior_bound_exceeded: boundExceeded, prior_policy_or_budget_stop: !boundExceeded };
+  expect(stopped).toMatchObject({ stop: reason, started: 1, verified_metered: 0, length,
+    completion_tokens: { n: 0, max: null, p95: null }, reasoning_tokens: { n: 0, max: null, p95: null },
+    arms: { [BASE]: { truncated: [] } }, budget: { ...budget, accounted_usd: held } });
+
+  const saved = ledgerText(directory, true);
+  const noSend = vi.fn();
+  expect(await repeatLive(directory, noSend)).toMatchObject({ stop: restart, budget });
+  expect(await runW1({ mode: 'live', journalPath: join(directory, 'raw-w1-0.jsonl'), send: noSend, now: () => NOW }))
+    .toMatchObject({ stop: restart, budget });
+  expect(noSend).not.toHaveBeenCalled();
+  expect(ledgerText(directory, true)).toBe(saved);
+});
+
+it('settles 10k charges before admitting the next reservation under the repeat budget', async () => {
+  const directory = newLedger();
+  const preview = await runW5({ mode: 'dry-run', schedule: true, directory, repeat10k: true });
+  expect(preview.budget).toMatchObject({ all_remaining_fit: false, next_reservation_fits: true });
+  const response = completions();
+  const send = vi.fn((_wire, id) => response('{', { completion: 10_000, reasoning: 9800, finish: 'length',
+    prompt: id.endsWith('/' + PRIOR) ? 720 : 5800 }));
+
+  const capped = await repeatLive(directory, send);
+  const sent = send.mock.calls.map(([, id]) => id);
+  expect(capped).toMatchObject({ stop: 'insufficient_unreserved_budget', started: sent.length, verified_metered: sent.length,
+    unresolved: 0, screening: { choice: null, reason: 'incomplete' }, budget: { next_reservation_fits: false } });
+  // * A full output costs $0.0375, plus $0.00054 for controls or $0.00435 for contextual prompts.
+  const metered = sent.reduce((total, id) => total + (id.endsWith('/' + PRIOR) ? 0.03804 : 0.04185), 0);
+  expect(capped.budget.accounted_usd).toBeCloseTo(metered, 7);
+  expect(capped.budget.accounted_usd).toBeGreaterThan(0.4);
+  expect(capped.budget.accounted_usd).toBeLessThanOrEqual(1.8);
+  const next = preview.schedule[sent.length];
+  expect(capped.budget.accounted_usd + (next.prompt_bound * 792 + 37_500_000) / USD).toBeGreaterThan(1.8);
+  expect(ledgerRows(directory, true).filter(({ event }) => event === 'reserve').map(({ id }) => id)).toEqual(sent);
+  const saved = ledgerText(directory, true);
+  const noSend = vi.fn();
+  expect(await repeatLive(directory, noSend)).toEqual(capped);
+  expect(noSend).not.toHaveBeenCalled();
+  expect(ledgerText(directory, true)).toBe(saved);
 });

@@ -27,7 +27,7 @@ import { parseOpticsJournal } from './w4-optics-journal.mjs';
 import { parseNaturalJournal, STUDY as OPTICS_NATURAL } from './w4-optics-natural-journal.mjs';
 import { parseFamiliesJournal, STUDY as OPTICS_FAMILIES } from './w4-optics-families-journal.mjs';
 import { parseDashJournal, STUDY as OPTICS_DASH } from './w4-optics-families-dash-journal.mjs';
-import { LIMIT as W5_LIMIT, WAVE as W5_LOO } from './w5-plan.mjs';
+import { LIMIT as W5_LIMIT, REPEAT as W5_REPEAT, WAVE as W5_LOO } from './w5-plan.mjs';
 import { parseW5Journal } from './w5-journal.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -51,6 +51,7 @@ const LIMITS = new Map([
   [OPTICS_FAMILIES.wave, OPTICS_FAMILIES.limit],
   [OPTICS_DASH.wave, OPTICS_DASH.limit],
   [W5_LOO, W5_LIMIT],
+  [W5_REPEAT.wave, W5_REPEAT.limit],
 ]);
 const PLANS = new Map([
   ['w1.0', { cells: cacheCells, build: buildCacheJobs, summarize: summarizeCache }],
@@ -189,7 +190,7 @@ function parseJournal(path, wave, cellsById, historicalRead = false) {
   if (wave === OPTICS_NATURAL.wave) return parseNaturalJournal(contents, charged);
   if (wave === OPTICS_FAMILIES.wave) return parseFamiliesJournal(contents, charged);
   if (wave === OPTICS_DASH.wave) return parseDashJournal(contents, charged);
-  if (wave === W5_LOO) return parseW5Journal(contents, charged);
+  if (wave === W5_LOO || wave === W5_REPEAT.wave) return parseW5Journal(contents, charged, wave);
   const lines = contents.slice(0, -1).split('\n');
   for (const [index, line] of lines.entries()) {
     const invalid = () => { throw new Error(`Invalid journal ${basename(path)} at row ${index + 1}.`); };
@@ -255,34 +256,48 @@ function parseJournal(path, wave, cellsById, historicalRead = false) {
   return { records, preflights, nonce, accounted, ...(wave === 'w1.1-10k' ? { sha256: hash(contents) } : {}) };
 }
 
-export function loadPhase(journal, wave, cells) {
+export function loadPhase(journal, wave, cells, { captureInventory = false } = {}) {
   const folder = dirname(journal);
   const active = parseJournal(journal, wave, new Map(cells.map((cell) => [cell.id, cell])));
+  const inventory = captureInventory ? new Map([[wave, active.records]]) : null;
   const ciJournals = isCiWave(wave) ? [active] : [];
   let phaseAccounted = active.accounted;
   let w2Accounted = W2_LIMITS.has(wave) ? active.accounted : 0;
   const billingStop = (record) => {
-    if (record.reserve.wave === W5_LOO || STUDIES.has(record.reserve.wave)) return record.result?.status === 'policy_stop';
+    if ([W5_LOO, W5_REPEAT.wave].includes(record.reserve.wave) || STUDIES.has(record.reserve.wave)) {
+      return record.result?.status === 'policy_stop';
+    }
     if (W3_LIMITS.has(record.reserve.wave)) return record.result?.status === 'policy_stop' && !record.reconciliation;
     return record.result?.reason === 'reservation_bound_exceeded'
       || (W2_LIMITS.has(record.reserve.wave) && record.result?.status === 'policy_stop');
   };
-  let exceeded = [...active.records.values()].some(billingStop);
+  // * Preserve the shared stop for every caller. Only an actual reservation overrun is a bound violation.
+  let exceeded = false, boundExceeded = false;
+  const observeStops = (records) => {
+    for (const record of records.values()) {
+      if (!billingStop(record)) continue;
+      exceeded = true;
+      boundExceeded ||= record.result.reason === 'reservation_bound_exceeded';
+    }
+  };
+  observeStops(active.records);
   if (STUDIES.has(wave)) active.related = new Map();
   for (const file of readdirSync(folder)) {
     if (!/^raw-w.*\.jsonl$/i.test(file) || file === basename(journal)) continue;
     const siblingWave = [...LIMITS.keys()].find((key) => fileFor(key) === file);
     if (!siblingWave || siblingWave === wave) throw new Error('Unrecognized or duplicate phase journal. Reconcile before dispatch.');
     const sibling = parseJournal(join(folder, file), siblingWave, null, isBoundedW1(wave) && !isBoundedW1(siblingWave));
+    inventory?.set(siblingWave, sibling.records);
     if (active.related && (W2_LIMITS.has(siblingWave) || STUDIES.has(siblingWave))) active.related.set(siblingWave, sibling);
     if (wave === IMPLICIT && siblingWave === 'w1.1-10k') active.screen = sibling;
     if (wave === W4_REPEAT.wave && siblingWave === W4_TEXT) active.originalW4 = sibling;
+    if (wave === W5_REPEAT.wave && siblingWave === W5_LOO) active.originalW5 = sibling;
     if (RERUN.get(siblingWave) === wave || originalWave(wave) === siblingWave) active.legacyRecords = sibling.records;
     if (isCiWave(siblingWave)) ciJournals.push(sibling);
     phaseAccounted += sibling.accounted;
     if (W2_LIMITS.has(siblingWave)) w2Accounted += sibling.accounted;
-    exceeded ||= sibling.accounted > LIMITS.get(siblingWave)
-      || [...sibling.records.values()].some(billingStop);
+    exceeded ||= sibling.accounted > LIMITS.get(siblingWave);
+    observeStops(sibling.records);
   }
   // * A sequence assigned under the shared writer lock orders reservations and settlements even within one millisecond.
   const events = ciJournals.flatMap((ledger) => [...ledger.records.values()].flatMap((record) => {
@@ -300,7 +315,13 @@ export function loadPhase(journal, wave, cells) {
     if (event.reserve && event.wave === STAGE_A) stageAStarted = true;
     ciAccounted += event.delta;
   }
-  return { ...active, phaseAccounted, w2Accounted, exceeded: exceeded || ciAccounted > waveLimit(DIAGNOSTIC, stageAStarted),
+  if (inventory) {
+    for (const key of LIMITS.keys()) {
+      if (!inventory.get(key)?.size) throw new Error(`Missing or empty phase journal: ${fileFor(key)}.`);
+    }
+    active.inventory = inventory;
+  }
+  return { ...active, phaseAccounted, w2Accounted, boundExceeded, exceeded: exceeded || ciAccounted > waveLimit(DIAGNOSTIC, stageAStarted),
     ciAccounted, stageAStarted, ciSeq: events.length };
 }
 
@@ -378,7 +399,9 @@ export async function runW1({
           available_w12_usd: usd(Math.max(0, waveLimit(wave, phase.stageAStarted) - phase.ciAccounted)) } : {}),
         ...observedBilling(records),
         phase_accounted_usd: usd(phase.phaseAccounted), phase_limit_usd: usd(PHASE_LIMIT),
-        reserved_w64_usd: usd(W64_RESERVE), prior_bound_exceeded: phase.exceeded },
+        reserved_w64_usd: usd(W64_RESERVE), prior_bound_exceeded: phase.boundExceeded,
+        prior_policy_or_budget_stop: !phase.boundExceeded && (phase.exceeded || phase.accounted > waveLimit(wave, phase.stageAStarted)
+          || phase.phaseAccounted > PHASE_LIMIT - W64_RESERVE) },
       ...plan.summarize(records),
       ...(gate ? { prerequisite: gate } : {}),
       ...(repeat ? { comparison: repeatComparison(original, plan, legacyRecords, records, charged) } : {}),
@@ -422,7 +445,7 @@ export async function runW1({
     while (true) {
       const limit = waveLimit(wave, phase.stageAStarted);
       if (phase.exceeded || phase.accounted > limit || phase.phaseAccounted > PHASE_LIMIT - W64_RESERVE) {
-        stop = 'prior_billing_bound_exceeded'; break;
+        stop = phase.boundExceeded ? 'prior_billing_bound_exceeded' : 'prior_policy_or_budget_stop'; break;
       }
       const { job, delay } = nextJob(jobs, records, now());
       if (!job) {
@@ -465,7 +488,8 @@ export async function runW1({
       if (isCiWave(wave)) phase.ciAccounted += charged(record);
       const reason = seriesStop(record);
       if (reason) {
-        phase.exceeded ||= result.reason === 'reservation_bound_exceeded';
+        phase.boundExceeded ||= result.reason === 'reservation_bound_exceeded';
+        phase.exceeded ||= phase.boundExceeded;
         stop = `${job.id}: ${reason}`; break;
       }
     }

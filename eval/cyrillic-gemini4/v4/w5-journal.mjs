@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual as same } from 'node:util';
 import { hash } from './w1-traffic.mjs';
 import { envelopeFailure, measureEnvelope, requireHistory, validCatalog, validEnvelope } from './w4-journal.mjs';
-import { buildPlan, gradePaper, LIMIT, NO_CONTEXT, reconstructStack, sourceHits, WAVE } from './w5-plan.mjs';
+import { buildPlan, gradePaper, NO_CONTEXT, reconstructStack, REPEAT, sourceHits, WAVE } from './w5-plan.mjs';
 
 const floors = [
   ['raw-w3-2.jsonl', 60400, '96aa7b92ac07fe645cd1d6eebc0a2aeb81fdc67a2ffa2bdb2829333d7998e0a6'],
@@ -31,10 +31,10 @@ export function historicalBaseline(directory) {
 }
 
 export function experiment(plan, at) {
-  return { event: 'experiment', wave: WAVE, version: 5, plan_sha256: plan.id, nonce: plan.id.slice(0, 32), at };
+  return { event: 'experiment', wave: plan.wave, version: 5, plan_sha256: plan.id, nonce: plan.id.slice(0, 32), at };
 }
 export function reservation(job, catalog, at) {
-  return { event: 'reserve', wave: WAVE, ...job.audit, catalog, at };
+  return { event: 'reserve', wave: job.wave, ...job.audit, catalog, at };
 }
 
 function classify(r, audit, duplicate) {
@@ -64,7 +64,8 @@ export async function measure(send, job, generations) {
 
 export function validResult(r, reserve, gold, generations) {
   const { source_hits: hitsBySlot, ...envelope } = r;
-  if (!validEnvelope(envelope, reserve, WAVE, fingerprint) || r.error_code !== null) return false;
+  if (![WAVE, REPEAT.wave].includes(reserve.wave) || !validEnvelope(envelope, reserve, reserve.wave, fingerprint)
+      || r.error_code !== null) return false;
   const { slots: s } = r;
   if (s !== null) {
     if (!s || !r.response_shape || r.finish !== 'stop' || Object.keys(s).length !== 7
@@ -91,8 +92,8 @@ export function sealed(record) {
 }
 
 /** Only a settled, metered prefix may advance. A missing settlement retains its entire reservation. */
-export function parseW5Journal(contents, charged) {
-  const plan = buildPlan();
+export function parseW5Journal(contents, charged, wave = WAVE) {
+  const plan = buildPlan(wave);
   const records = new Map();
   const generations = new Set();
   let lastAt = 0, accounted = 0, prior;
@@ -107,7 +108,7 @@ export function parseW5Journal(contents, charged) {
     } else if (r.event === 'reserve') {
       const job = plan.jobs[records.size];
       if (!job || (prior && sealed(prior)) || !validCatalog(r.catalog, 'flex')
-          || !same(r, reservation(job, r.catalog, r.at)) || accounted + r.reserve_nusd > LIMIT) invalid();
+          || !same(r, reservation(job, r.catalog, r.at)) || accounted + r.reserve_nusd > plan.limit) invalid();
       prior = { reserve: r };
       records.set(r.id, prior);
       accounted += r.reserve_nusd;
@@ -118,5 +119,5 @@ export function parseW5Journal(contents, charged) {
       accounted += charged(prior) - prior.reserve.reserve_nusd;
     }
   }
-  return { records, preflights: new Map(), nonce: plan.id.slice(0, 32), accounted, lastAt };
+  return { records, preflights: new Map(), nonce: plan.id.slice(0, 32), accounted, lastAt, sha256: hash(contents) };
 }

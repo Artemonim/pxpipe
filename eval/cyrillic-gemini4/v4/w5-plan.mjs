@@ -26,6 +26,9 @@ export const POLICY = { min_exact: 6, require_all_valid: true, require_all_price
   require_all_source_facts: true, max_exact_losses: 0, require_lower_cost_per_solved: true,
   max_absent_inventions: 0, max_false_refusals: 0, ni_margin: -0.03, family: ARMS.length - 1, alpha: 0.05 };
 const FROZEN_PLAN = 'e0d6dba44b5e51f5fca5ce6998a94af3f66885e459ab0fea314813b2f6f61d2f';
+export const REPEAT = Object.freeze({ wave: 'w5.0-10k', limit: 1_800_000_000, cap: 10_000,
+  original_sha256: 'ae554fd4487cd058a2a1d77b5d2885116176034a4369b5ce63112e5870404310',
+  plan_sha256: '8615514938d0b2fb07358cc6b32d063532027eded05c7db04b51a8c01cbf2b7b' });
 const ABSENT = 'нет данных';
 const NEUTRAL = new Set(['reply', 'search', 'read', 'ask_consultant', 'income_signal']);
 const IF_ABSENT = 'Если цены для этого груза в справочнике нет, ответьте о цене отдельно словами «' + ABSENT + '».';
@@ -105,40 +108,45 @@ export function reconstructStack(history) {
   }));
 }
 
-function planJob(arm, sources, item, index, position) {
+function planJob(arm, sources, item, index, position, wave) {
   const fixture = 'e' + String(index + 1).padStart(2, '0');
   const noContext = arm === NO_CONTEXT;
-  const sessionId = 'w50-' + hash('w5.0/paper/v2/' + arm + (noContext ? '/' + fixture : '')).slice(0, 24);
+  const sessionId = 'w50-' + hash(wave + '/paper/v2/' + arm + (noContext ? '/' + fixture : '')).slice(0, 24);
   const cell = { id: fixture + '/' + arm, fixture, arm, group: 'stack', sources, position, arm_sequence: noContext ? index : index + 1,
     answerable: item.answerable, stratum: item.stratum, dual: item.capRefs.length === 2 };
   const { spec, grade, ...meta } = buildJob(cell, null, { ...FACTORS[noContext ? STACK : arm], item, sessionId, noContext });
-  const prepared = prepareRequest(spec);
+  const cap = wave === REPEAT.wave ? REPEAT.cap : CAP;
+  const prepared = prepareRequest({ ...spec, maxTokens: cap });
   const body = JSON.parse(prepared.wire);
   body.provider.max_price.request = 0;
   const wire = JSON.stringify(body);
   const rate = PRICES.flex;
-  if (spec.maxTokens !== CAP || spec.serviceTier !== 'flex' || body.tools || body.plugins.length
+  if (spec.maxTokens !== CAP || body.max_tokens !== cap || spec.serviceTier !== 'flex' || body.tools || body.plugins.length
       || body.provider.allow_fallbacks || body.provider.only.length !== 1 || body.provider.only[0] !== rate.tag) {
     throw new Error('Unapproved W5 request.');
   }
   const audit = { ...meta, ...prepared.audit, wire_sha256: hash(wire), wire_bytes: Buffer.byteLength(wire),
     session_sha256: hash(sessionId), question_sha256: hash(item.user), schema_sha256: spec.responseFormat ? digest(spec.responseFormat) : null,
-    reserve_nusd: prepared.audit.prompt_bound * (rate.input + rate.writeUpper) + CAP * rate.output };
-  return { audit, wire, gold: item.gold };
+    reserve_nusd: prepared.audit.prompt_bound * (rate.input + rate.writeUpper) + cap * rate.output };
+  return { wave, audit, wire, gold: item.gold };
 }
 
 /** The W1.3 control starts with Step1. Each new question has a prior probe followed by one rotated paired block. */
-export function buildPlan() {
+export function buildPlan(wave = WAVE) {
+  const repeat = wave === REPEAT.wave;
+  if (!repeat && wave !== WAVE) throw new Error('Unknown W5 protocol.');
+  const limit = repeat ? REPEAT.limit : LIMIT;
   const jobs = SOURCES.flatMap((sources, index) => {
     const item = episode(sources);
     if (item.gold.some((a) => !NEUTRAL.has(a.type)) || !gradePaper(JSON.stringify({ actions: item.gold }), item.gold)?.exact) {
       throw new Error('Invalid W5 paper task.');
     }
-    const block = ARMS.map((_, j) => planJob(ARMS[(j + index) % ARMS.length], sources, item, index, j + 1));
-    return index === 0 ? block : [planJob(NO_CONTEXT, sources, item, index, null), ...block];
+    const block = ARMS.map((_, j) => planJob(ARMS[(j + index) % ARMS.length], sources, item, index, j + 1, wave));
+    return index === 0 ? block : [planJob(NO_CONTEXT, sources, item, index, null, wave), ...block];
   });
-  const id = digest({ version: 2, factors: FACTORS, policy: POLICY, prices: PRICES.flex, limit: LIMIT,
+  const version = repeat ? { wave, original: FROZEN_PLAN } : 2;
+  const id = digest({ version, factors: FACTORS, policy: POLICY, prices: PRICES.flex, limit,
     jobs: jobs.map(({ audit, gold }) => ({ audit, gold })) });
-  if (id !== FROZEN_PLAN) throw new Error('W5 plan drift. Computed SHA-256 ' + id);
-  return { id, jobs };
+  if (id !== (repeat ? REPEAT.plan_sha256 : FROZEN_PLAN)) throw new Error('W5 plan drift. Computed SHA-256 ' + id);
+  return { id, jobs, wave, limit, cap: repeat ? REPEAT.cap : CAP };
 }
