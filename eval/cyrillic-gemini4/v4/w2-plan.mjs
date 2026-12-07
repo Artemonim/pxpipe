@@ -11,7 +11,7 @@ export const VERTEX = 'google-vertex/global';
 export const H = 'google/gemini-4-hydrogen';
 export const N = 'google/gemini-4-neon';
 export const BUNDLE_HASH = 'dc633f80dcd6c9b08880e5ad57dc828725fe3e70517fdf1322930fbae722ee4b';
-const QUESTION = 'По бюллетеню верни только JSON-массив из пяти элементов по порядку: тариф цифрами как строку, дословное исключение из расписания, цвет ящика, точный код партии с исходным алфавитом и регистром, имя кладовщика. Для отсутствующего поля используй null.';
+export const QUESTION = 'По бюллетеню верни только JSON-массив из пяти элементов по порядку: тариф цифрами как строку, дословное исключение из расписания, цвет ящика, точный код партии с исходным алфавитом и регистром, имя кладовщика. Для отсутствующего поля используй null.';
 const VIDEO_QUESTION = 'Перепиши по порядку каждую отдельную карточку. Ответ — только JSON-массив объектов с полями card (крупный код) и line (весь мелкий текст, включая тариф). Объедини переносы строк одним пробелом.';
 let fixtures;
 let compressionSource;
@@ -81,13 +81,18 @@ export function cells(wave) {
   return all;
 }
 
-export function compressionEvidence(algorithm) {
+export function compressionPayload(algorithm) {
   compressionSource ??= memoryFixtures().find((f) => f.family === 'prose' && f.stress === 'ordinary');
   const source = Buffer.from(compressionSource.source);
   const gzip = algorithm === 'gzip';
   const packed = (gzip ? gzipSync : brotliCompressSync)(source);
   const restored = (gzip ? gunzipSync : brotliDecompressSync)(Buffer.from(packed.toString('base64'), 'base64'));
   if (!source.equals(restored)) throw new Error('Local compression round trip failed.');
+  return { source, packed };
+}
+
+export function compressionEvidence(algorithm) {
+  const { source, packed } = compressionPayload(algorithm);
   return { source_fixture: compressionSource.id, source_bytes: source.length, packed_bytes: packed.length, base64_bytes: packed.toString('base64').length,
     source_sha256: hash(source), equal: true, source_over_base64: source.length / packed.toString('base64').length };
 }
@@ -141,7 +146,7 @@ export function buildRequest(cell, nonce) {
   const text = prefix + context + question;
   const parts = [{ type: chat ? 'text' : 'input_text', text }];
   if (asset) parts.push(contentPart(cell, asset));
-  const cap = cell.model === N ? 1024 : 640;
+  const cap = cell.repeat10k ? 10000 : cell.model === N ? 1024 : 640;
   const rate = rates(cell.model);
   const tags = providerTags(cell);
   const body = { model: cell.model, service_tier: 'default', stream: false, temperature: 0,

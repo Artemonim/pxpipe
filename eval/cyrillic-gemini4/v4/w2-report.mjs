@@ -92,9 +92,9 @@ function mediumScreen(rows) {
     explicit_cache: 'documented_implicit_only_direct_unmeasured', decision: 'INCONCLUSIVE', economics_recalculation: false };
 }
 
-export function summarizeW2(wave, phase, baselines) {
+export function summarizeW2(wave, phase, baselines, plan = cells(wave)) {
   const assets = corpus().assets;
-  const rows = cells(wave).map((cell) => {
+  const rows = plan.map((cell) => {
     const fixture = assets[cell.asset];
     const row = { ...cell, ...phase.records.get(cell.id) };
     const block = phase.preflights?.get(cell.id);

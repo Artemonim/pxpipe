@@ -15,6 +15,8 @@ import { IMPLICIT, IMPLICIT_LIMIT, implicitGate, implicitPlan, validImplicitRese
 import { ENDPOINT, hash, localSender, measureRequest, prepareRequest, routeAssessment, validDiagnostics, validReservation } from './w1-traffic.mjs';
 import { cells as w2Cells, W2_LIMITS } from './w2-plan.mjs';
 import { validW2Block, validW2Reservation, validW2Result } from './w2-journal.mjs';
+import { DIRECT, REPEATS, repeatCells, STUDIES } from './w2-repeat-plan.mjs';
+import { parseDirect } from './w2-direct-journal.mjs';
 import { CACHE_EXTRA, LEDGER_LIMITS as W3_LIMITS, LIMITS as W3_LEGACY, LOW_10K, RERUN } from './w3-plan.mjs';
 import { validW3Block, validW3CanaryRecovery, validW3Reconciliation, validW3Reservation, validW3Result } from './w3-journal.mjs';
 import { LIMIT as W4_LIMIT, WAVE as W4_TEXT } from './w4-plan.mjs';
@@ -39,6 +41,7 @@ const LIMITS = new Map([
   ...REPEAT_LIMITS,
   [IMPLICIT, IMPLICIT_LIMIT],
   ...W2_LIMITS,
+  ...STUDIES,
   ...W3_LIMITS,
   [W4_TEXT, W4_LIMIT],
   [OPTICS, OPTICS_LIMIT],
@@ -96,6 +99,7 @@ export function append(path, row) {
 
 export function charged(record) {
   const result = record.result;
+  if (DIRECT.has(record.reserve.wave)) return Math.max(record.reserve.reserve_nusd, result?.estimated_nusd ?? 0);
   const observed = Math.ceil((result?.observed_usd ?? 0) * UNIT);
   if (!result || ['ambiguous', 'policy_stop'].includes(result.status) || result.observed_usd === null) {
     return Math.max(observed, record.reserve.reserve_nusd);
@@ -104,7 +108,7 @@ export function charged(record) {
 }
 
 export function validResult(row, reserve) {
-  if (W2_LIMITS.has(reserve.wave)) return validW2Result(row, reserve);
+  if (W2_LIMITS.has(reserve.wave) || REPEATS.has(reserve.wave)) return validW2Result(row, reserve);
   if (W3_LIMITS.has(reserve.wave) && !validW3Result(row, reserve)) return false;
   const { usage, route } = row;
   const original = originalWave(reserve.wave);
@@ -153,13 +157,14 @@ function validW1Reservation(row, wave, nonce) {
 }
 
 function parseJournal(path, wave, cellsById, historicalRead = false) {
-  const w2 = W2_LIMITS.has(wave);
+  const w2 = W2_LIMITS.has(wave) || REPEATS.has(wave);
   const w3 = W3_LIMITS.has(wave);
   // * W3 validates attempt-qualified IDs against its own manifest and the preceding pair history.
   if (w3) cellsById = null;
   if (isBoundedW1(wave) && !cellsById) cellsById = new Map(PLANS.get(wave).cells().map((cell) => [cell.id, cell]));
   const implicitOrder = wave === IMPLICIT ? [...cellsById.keys()] : null;
-  if (w2 && !cellsById) cellsById = new Map(w2Cells(wave).map((cell) => [cell.id, cell]));
+  if (REPEATS.has(wave)) cellsById = new Map(repeatCells(wave).map((cell) => [cell.id, cell]));
+  else if (w2 && !cellsById) cellsById = new Map(w2Cells(wave).map((cell) => [cell.id, cell]));
   const records = new Map();
   const preflights = new Map();
   let nonce = null;
@@ -176,6 +181,7 @@ function parseJournal(path, wave, cellsById, historicalRead = false) {
   if (!contents.endsWith('\n')) throw new Error(`Incomplete journal: ${basename(path)}.`);
   // * A pre-existing Windows checkout can carry CRLF separators. Preserve every byte inside each JSON row.
   if (historicalRead) contents = contents.replaceAll('\r\n', '\n');
+  if (DIRECT.has(wave)) return parseDirect(contents, wave, charged);
   if (wave === W4_TEXT) return parseW4Journal(contents, charged);
   if (wave === OPTICS) return parseOpticsJournal(contents, charged);
   if (wave === OPTICS_CONFIRM.wave) return parseOpticsJournal(contents, charged, OPTICS_CONFIRM);
@@ -255,17 +261,19 @@ export function loadPhase(journal, wave, cells) {
   let phaseAccounted = active.accounted;
   let w2Accounted = W2_LIMITS.has(wave) ? active.accounted : 0;
   const billingStop = (record) => {
-    if (record.reserve.wave === W5_LOO) return record.result?.status === 'policy_stop';
+    if (record.reserve.wave === W5_LOO || STUDIES.has(record.reserve.wave)) return record.result?.status === 'policy_stop';
     if (W3_LIMITS.has(record.reserve.wave)) return record.result?.status === 'policy_stop' && !record.reconciliation;
     return record.result?.reason === 'reservation_bound_exceeded'
       || (W2_LIMITS.has(record.reserve.wave) && record.result?.status === 'policy_stop');
   };
   let exceeded = [...active.records.values()].some(billingStop);
+  if (STUDIES.has(wave)) active.related = new Map();
   for (const file of readdirSync(folder)) {
     if (!/^raw-w.*\.jsonl$/i.test(file) || file === basename(journal)) continue;
     const siblingWave = [...LIMITS.keys()].find((key) => fileFor(key) === file);
     if (!siblingWave || siblingWave === wave) throw new Error('Unrecognized or duplicate phase journal. Reconcile before dispatch.');
     const sibling = parseJournal(join(folder, file), siblingWave, null, isBoundedW1(wave) && !isBoundedW1(siblingWave));
+    if (active.related && (W2_LIMITS.has(siblingWave) || STUDIES.has(siblingWave))) active.related.set(siblingWave, sibling);
     if (wave === IMPLICIT && siblingWave === 'w1.1-10k') active.screen = sibling;
     if (RERUN.get(siblingWave) === wave || originalWave(wave) === siblingWave) active.legacyRecords = sibling.records;
     if (isCiWave(siblingWave)) ciJournals.push(sibling);

@@ -1,7 +1,10 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it, expect, onTestFinished } from 'vitest';
+import { memoryFixtures } from './w1-memory-fixtures.mjs';
+import { runStudy } from './w2-repeat-10k.mjs';
 import { runW2 } from './w2-runner.mjs';
 
 const N = 'google/gemini-4-neon';
@@ -330,4 +333,313 @@ it('withholds a cheaper exact Responses format and fallback scoring when provide
   }
   expect(rowFor(routing, 'w2.3.13').result).toMatchObject({ status: 'completed', score: null, route: { verification: 'unknown' } });
   expect(formats.screen.candidate_ids).toEqual([]);
+});
+
+const GOOGLE_MODEL = 'gemini-4-hydrogen';
+const GOOGLE_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const BATCH_ENDPOINT = `${GOOGLE_BASE}/models/${GOOGLE_MODEL}:batchGenerateContent`;
+const TIMESTAMP = 1_796_500_000_000;
+
+// * GenerateContent usage counts candidates, thoughts, and tool-use prompts separately.
+function nativeGeneration({ parts = [{ text: JSON.stringify(BULLETIN) }], finishReason = 'STOP',
+  prompt = 240, candidates = 25, thoughts = 75, tool, image } = {}) {
+  return { modelVersion: GOOGLE_MODEL, candidates: [{ content: { role: 'model', parts }, finishReason }],
+    usageMetadata: { promptTokenCount: prompt, candidatesTokenCount: candidates, thoughtsTokenCount: thoughts,
+      totalTokenCount: prompt + candidates + thoughts + (tool ?? 0),
+      ...(tool === undefined ? {} : { toolUsePromptTokenCount: tool }),
+      ...(image === undefined ? {} : { promptTokensDetails: [
+        { modality: 'TEXT', tokenCount: prompt - image }, { modality: 'IMAGE', tokenCount: image },
+      ] }) } };
+}
+
+it('resumes an acknowledged Google Batch by GET after a transient failure and settles one inline result', async () => {
+  const directory = newLedger();
+  const journal = join(directory, 'raw-w3-2-batch.jsonl');
+  const name = 'batches/123456';
+  const posts = [];
+  const gets = [];
+  let instant = TIMESTAMP;
+  const transport = {
+    send: async (wire, endpoint, id) => {
+      posts.push({ endpoint, id, batch: JSON.parse(wire).batch,
+        persisted: readFileSync(journal, 'utf8') });
+      return Response.json({ name, metadata: { state: 'BATCH_STATE_PENDING' } });
+    },
+    status: async (endpoint) => {
+      gets.push(endpoint);
+      if (gets.length === 1) return Response.json({ error: { code: 503, status: 'UNAVAILABLE' } }, { status: 503 });
+      // * The REST reference wraps the result list in metadata.output.inlinedResponses.
+      const { key } = posts[0].batch.input_config.requests.requests[0].metadata;
+      return Response.json({ name, metadata: { state: 'BATCH_STATE_SUCCEEDED',
+        output: { inlinedResponses: { inlinedResponses: [{ metadata: { key }, response: nativeGeneration() }] } } } });
+    },
+  };
+  const options = { directory, wave: 'w3.2-batch', transport, now: () => instant };
+  const started = await runStudy({ ...options, mode: 'batch-start' });
+  expect(posts).toHaveLength(1);
+  const [{ batch, endpoint, id, persisted }] = posts;
+  expect(endpoint).toBe(BATCH_ENDPOINT);
+  expect(batch.input_config.requests.requests).toHaveLength(1);
+  const [item] = batch.input_config.requests.requests;
+  expect(item.metadata.key).toBe(batch.display_name);
+  expect(item.request.generationConfig).toMatchObject({ maxOutputTokens: 10000, thinkingConfig: { thinkingLevel: 'LOW' } });
+  const reserve = JSON.parse(persisted.trimEnd().split('\n').at(-1));
+  expect(reserve).toMatchObject({ event: 'reserve', id });
+  const held = reserve.reserve_nusd / 1e9;
+  expect(held).toBeGreaterThan(10000 * 3.75 / 1e6);
+  expect(started).toMatchObject({ reserved_attempts: 1, observed_usd: null,
+    budget: { wave_accounted_usd: held }, rows: [{ state: 'pending' }] });
+
+  await runStudy({ ...options, mode: 'batch-start' });
+  instant += 30_000;
+  const interrupted = await runStudy({ ...options, mode: 'batch-status' });
+  expect(interrupted).toMatchObject({ reserved_attempts: 1, accounting: { held_usd: held },
+    rows: [{ state: 'ambiguous', result: { http_status: 503, batch: { name } } }] });
+
+  instant += 30_000;
+  await runStudy({ ...options, mode: 'batch-status' });
+  await runStudy({ ...options, mode: 'batch-status' });
+  expect(posts).toHaveLength(1);
+  expect(gets).toEqual([`${GOOGLE_BASE}/${name}`, `${GOOGLE_BASE}/${name}`]);
+
+  const report = await runStudy({ directory, wave: 'w3.2-batch', mode: 'report' });
+  // * Published paid Batch rates are $0.75/million input and $3.75/million output including thoughts.
+  const estimated = (240 * 0.75 + 100 * 3.75) / 1e6;
+  expect(report).toMatchObject({ reserved_attempts: 1, verified_completed: 1, exact_ITT: 1, observed_usd: null,
+    accounting: { held_usd: held, estimated_count: 1, estimated_subtotal_usd: estimated },
+    rows: [{ state: 'completed', estimated_usd: estimated, result: { batch: { name, done: true } } }] });
+});
+
+it('keeps the one Batch slot reserved when a submission has no acknowledgment', async () => {
+  const directory = newLedger();
+  const posted = [];
+  const polled = [];
+  const transport = {
+    send: async (_wire, endpoint) => {
+      posted.push(endpoint);
+      throw new DOMException('Timed out', 'TimeoutError');
+    },
+    status: async (endpoint) => { polled.push(endpoint); return Response.json({}); },
+  };
+  const options = { directory, transport, now: () => TIMESTAMP };
+  const first = await runStudy({ ...options, mode: 'batch-start' });
+  const repeat = await runStudy({ ...options, mode: 'batch-start' });
+  const status = await runStudy({ ...options, mode: 'batch-status' });
+  expect(posted).toEqual([BATCH_ENDPOINT]);
+  expect(polled).toEqual([]);
+  expect(first).toMatchObject({ reserved_attempts: 1, observed_usd: null, rows: [{ state: 'ambiguous' }] });
+  expect(first.accounting.held_usd).toBeGreaterThan(10000 * 3.75 / 1e6);
+  expect(repeat.accounting.held_usd).toBe(first.accounting.held_usd);
+  expect(status).toMatchObject({ stop: 'no_acknowledged_batch', observed_usd: null,
+    accounting: { held_usd: first.accounting.held_usd } });
+});
+
+it('applies the OpenRouter 10,000-token cap and continues past a format rejection until access is denied', async () => {
+  const directory = newLedger();
+  const wave = 'w2.1-10k';
+  const posted = new Map();
+  const send = async (wire, endpoint, id) => {
+    const { max_tokens, max_output_tokens, reasoning } = JSON.parse(wire);
+    posted.set(id, { endpoint, max_tokens, max_output_tokens, effort: reasoning.effort });
+    if (id === 'w2.1.02') {
+      // * The original W2 journal records an unsupported MIME 400 from AI Studio through OpenRouter.
+      return Response.json({ error: { code: 400, message: 'Unsupported file format',
+        metadata: { provider_name: 'Google AI Studio' } } }, { status: 400 });
+    }
+    if (id === 'w2.1.03') return Response.json({ error: { code: 403 } }, { status: 403 });
+    if (id === 'w2.1.18') return completion(wire, endpoint, { answer: Array(5).fill(null) });
+    const body = await completion(wire, endpoint, id === 'w2.1.01' ? { output: 10000 } : {}).json();
+    if (id === 'w2.1.01') {
+      body.choices[0].finish_reason = 'length';
+      body.choices[0].message.content = '["731",';
+      body.usage.completion_tokens_details = { reasoning_tokens: 9975 };
+    }
+    if (id === 'w2.1.19') {
+      delete body.provider;
+      delete body.service_tier;
+      body.openrouter_metadata = { endpoints: { available: [
+        { model: N, provider: 'Google AI Studio', selected: true },
+      ], total: 1 } };
+    }
+    return Response.json(body);
+  };
+  const stopped = await runStudy({ directory, wave, mode: 'live', transport: { send }, catalog: approvedCatalog,
+    now: () => TIMESTAMP });
+  expect(stopped.stops).toEqual(expect.arrayContaining([
+    expect.stringContaining('w2.1.02'), expect.stringContaining('w2.1.03'),
+  ]));
+  expect(posted.size).toBe(6);
+  expect(posted.has('w2.1.04')).toBe(false);
+  expect(posted.get('w2.1.01')).toEqual({ endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+    max_tokens: 10000, max_output_tokens: undefined, effort: 'low' });
+  expect(posted.get('w2.1.19')).toEqual({ endpoint: 'https://openrouter.ai/api/v1/responses',
+    max_tokens: undefined, max_output_tokens: 10000, effort: 'high' });
+
+  const report = await runStudy({ directory, wave, mode: 'report' });
+  const formatRejected = rowFor(report, 'w2.1.02');
+  expect(formatRejected).toMatchObject({ state: 'ambiguous', result: { http_status: 400, observed_usd: null,
+    score: null, error: { code: 400, category: 'unsupported_mime' } } });
+  const refused = rowFor(report, 'w2.1.03');
+  expect(refused).toMatchObject({ state: 'ambiguous', result: { http_status: 403, observed_usd: null } });
+  expect(refused.reserve.reserve_nusd).toBeGreaterThan(10000 * 7500);
+  expect(report).toMatchObject({ reserved_attempts: 6, http_rejected: 2, length: 1, observed_usd: null, exact_ITT: 2 / 6,
+    completion: { max: 10000, p95: 10000 }, reasoning: { max: 9975, p95: 9975 },
+    budget: { policy_stop: false },
+    accounting: { held_usd: (formatRejected.reserve.reserve_nusd + refused.reserve.reserve_nusd) / 1e9 } });
+  expect(rowFor(report, 'w2.1.19').result).toMatchObject({ route: { verification: 'verified' }, score: { exact: true } });
+  expect(rowFor(report, 'w2.1.01').result).toMatchObject({ finish: 'length', model_completed: false, score: null });
+});
+
+it('blocks additional spend when selected OpenRouter metadata contradicts the reported provider', async () => {
+  const directory = newLedger();
+  const posted = [];
+  const send = async (wire, endpoint, id) => {
+    posted.push(id);
+    const body = await completion(wire, endpoint, { provider: 'Google AI Studio' }).json();
+    body.openrouter_metadata = { endpoints: { available: [
+      { model: 'google/gemini-4-hydrogen', provider: 'Google', selected: true },
+    ], total: 1 } };
+    return Response.json(body);
+  };
+  const result = await runStudy({ directory, wave: 'w2.3-10k', mode: 'live', transport: { send }, catalog: approvedCatalog,
+    now: () => TIMESTAMP });
+  expect(result).toMatchObject({ reserved_attempts: 1, verified_completed: 0, budget: { policy_stop: true } });
+  expect(rowFor(result, posted[0])).toMatchObject({ state: 'policy_stop', result: { reason: 'route_mismatch', score: null } });
+  const sibling = await runStudy({ directory, mode: 'batch-start', transport: { send }, now: () => TIMESTAMP });
+  expect(sibling).toMatchObject({ reserved_attempts: 0, stop: 'prior_billing_or_route_stop', budget: { policy_stop: true } });
+  expect(posted).toHaveLength(1);
+});
+
+it.each([
+  { finishReason: 'MAX_TOKENS', thoughts: 9975, lengthStops: 2 },
+  { finishReason: 'OTHER', thoughts: 75, lengthStops: 0 },
+])('keeps Gemini image metering and runs both ultra probes after two $finishReason candidate finishes', async ({
+  finishReason, thoughts, lengthStops,
+}) => {
+  const directory = newLedger();
+  const wave = 'w2.3-direct';
+  const send = async (wire) => {
+    const request = JSON.parse(wire);
+    const image = request.contents[0].parts.find((part) => part.inlineData);
+    const resolution = image?.mediaResolution?.level;
+    if (image && resolution !== 'MEDIA_RESOLUTION_ULTRA_HIGH') {
+      const imageTokens = resolution === 'MEDIA_RESOLUTION_MEDIUM' ? 560 : 1120;
+      return Response.json(nativeGeneration({ prompt: 140 + imageTokens, image: imageTokens, candidates: 25, thoughts,
+        finishReason, parts: [{ text: '["731",' }] }));
+    }
+    return Response.json(nativeGeneration(image ? { prompt: 2380, image: 2240 } : {}));
+  };
+  await runStudy({ directory, wave, mode: 'live', transport: { send }, now: () => TIMESTAMP });
+  const report = await runStudy({ directory, wave, mode: 'report' });
+  expect(report).toMatchObject({ reserved_attempts: 5, http_accepted: 5, completed: 3, length: lengthStops,
+    exact_ITT: 3 / 5, observed_usd: null });
+  const medium = report.screen.images.find(({ requested_resolution }) => requested_resolution === 'medium');
+  expect(rowFor(report, medium.id).result).toMatchObject({ route: { verification: 'verified' },
+    finish: finishReason, model_completed: false });
+  expect(medium).toMatchObject({ verified_exact: null, observed_image_tokens: 560, deltas: { 560: 0, 1120: -560 } });
+  const solvedUltra = report.rows.filter((row) => row.resolution === 'ultra_high' && row.result?.score?.exact);
+  expect(solvedUltra.map(({ asset }) => asset).sort()).toEqual(['sheet2', 'sheet4']);
+});
+
+it('closes the Gemini image branch after two explicit OTHER prompt blocks', async () => {
+  const directory = newLedger();
+  const wave = 'w2.3-direct';
+  const posted = [];
+  const send = async (wire) => {
+    const image = JSON.parse(wire).contents[0].parts.find((part) => part.inlineData);
+    const resolution = image?.mediaResolution?.level ?? (image ? 'default' : 'text');
+    posted.push(resolution);
+    if (resolution === 'text' || resolution === 'MEDIA_RESOLUTION_ULTRA_HIGH') {
+      return Response.json(nativeGeneration());
+    }
+    // * A set Gemini prompt block reason is an explicit rejection and has no candidates.
+    return Response.json({ promptFeedback: { blockReason: 'OTHER' } });
+  };
+  await runStudy({ directory, wave, mode: 'live', transport: { send }, now: () => TIMESTAMP });
+  const report = await runStudy({ directory, wave, mode: 'report' });
+  expect(posted).toEqual(['text', 'default', 'MEDIA_RESOLUTION_MEDIUM']);
+  expect(report).toMatchObject({ reserved_attempts: 3, http_accepted: 3, verified_completed: 1,
+    exact_ITT: 1 / 3, budget: { policy_stop: false } });
+});
+
+it('grades the server sandbox digest without settling a bill and stops on tool use outside its reserve', async () => {
+  const directory = newLedger();
+  const wave = 'w2.4-direct';
+  const source = Buffer.from(memoryFixtures().find(({ id }) => id === 'p1').source, 'utf8');
+  const digest = `${source.length} ${createHash('sha256').update(source).digest('hex')}`;
+  const posts = [];
+  const send = async (wire, endpoint, id) => {
+    const { tools, generationConfig } = JSON.parse(wire);
+    posts.push({ endpoint, tools, cap: generationConfig.maxOutputTokens });
+    const brotli = id === 'w2.4-direct.2';
+    const output = brotli ? "ModuleNotFoundError: No module named 'brotli'" : digest;
+    const parts = [
+      { executableCode: { language: 'PYTHON', code: brotli ? 'import brotli' : `print(${JSON.stringify(digest)})` } },
+      { codeExecutionResult: { outcome: brotli ? 'OUTCOME_FAILED' : 'OUTCOME_OK', output } },
+      { text: brotli ? 'UNAVAILABLE' : digest },
+    ];
+    // * Server retries can add tool prompt tokens without changing the output-token configuration.
+    const tool = id === 'w2.4-direct.3' ? 15_001 : 600;
+    return Response.json(nativeGeneration({ parts, tool, prompt: id === 'w2.4-direct.1' ? 13000 : 1700 }));
+  };
+  const study = await runStudy({ directory, wave, mode: 'live', transport: { send }, now: () => TIMESTAMP });
+  expect(study.stop).toContain('reservation_bound_exceeded');
+  expect(posts).toHaveLength(3);
+  for (const post of posts) expect(post).toEqual({ endpoint: `${GOOGLE_BASE}/models/${GOOGLE_MODEL}:generateContent`,
+    tools: [{ codeExecution: {} }], cap: 10000 });
+
+  const report = await runStudy({ directory, wave, mode: 'report' });
+  expect(report).toMatchObject({ verified_completed: 1, solved: 1, exact_ITT: 1 / 3, observed_usd: null,
+    unknown_prices: 3, budget: { policy_stop: true }, screen: { decision: 'INCONCLUSIVE' } });
+  expect(report.accounting.held_usd).toBe(report.budget.wave_accounted_usd);
+  expect(report.accounting.held_usd).toBeGreaterThan(3 * 10000 * 7.5 / 1e6);
+  const plain = report.rows.find(({ arm }) => arm === 'plain');
+  expect(plain).toMatchObject({ state: 'completed', result: { observed_usd: null, score: { exact: true } } });
+  expect(report.rows.find(({ arm }) => arm === 'brotli')).toMatchObject({ state: 'failed',
+    result: { sandbox: { dependency_missing: true }, score: { exact: false } } });
+  expect(report.rows.find(({ arm }) => arm === 'gzip')).toMatchObject({ state: 'policy_stop', result: { score: null } });
+});
+
+it('grades a recovered Google Python execution and prices its tool prompt without releasing the reserve', async () => {
+  const directory = newLedger();
+  const wave = 'w2.4-direct';
+  const source = Buffer.from(memoryFixtures().find(({ id }) => id === 'p1').source, 'utf8');
+  const digest = `${source.length} ${createHash('sha256').update(source).digest('hex')}`;
+  const posted = [];
+  const send = async (wire, _endpoint, id) => {
+    posted.push(id);
+    if (id !== 'w2.4-direct.3') {
+      return Response.json(nativeGeneration({ parts: [{ text: 'UNAVAILABLE' }],
+        prompt: id === 'w2.4-direct.1' ? 13000 : 1700 }));
+    }
+    const armor = JSON.parse(wire).contents[0].parts[0].text.split('\n').at(-1);
+    const code = ['import base64, gzip, hashlib',
+      `data = gzip.decompress(base64.b64decode(${JSON.stringify(armor)}))`,
+      'print(len(data), hashlib.sha256(data).hexdigest())'].join('\n');
+    // * GenerateContent pairs optional execution IDs and can return an internal retry after a tool error.
+    const parts = [
+      { executableCode: { id: 'gzip-1', language: 'PYTHON', code: 'import pgzip' } },
+      { codeExecutionResult: { id: 'gzip-1', outcome: 'OUTCOME_FAILED',
+        output: "ModuleNotFoundError: No module named 'pgzip'" } },
+      { executableCode: { id: 'gzip-2', language: 'PYTHON', code } },
+      { codeExecutionResult: { id: 'gzip-2', outcome: 'OUTCOME_OK', output: digest + '\n' } },
+      { text: digest },
+    ];
+    return Response.json(nativeGeneration({ parts, prompt: 2400, tool: 900, candidates: 2000, thoughts: 120 }));
+  };
+  await runStudy({ directory, wave, mode: 'live', transport: { send }, now: () => TIMESTAMP });
+  const report = await runStudy({ directory, wave, mode: 'report' });
+  const recovered = report.rows.find(({ arm }) => arm === 'gzip');
+  // * Published paid Hydrogen Standard rates apply to 3,300 input tokens and 2,120 output tokens.
+  const estimated = (3300 * 1.5 + 2120 * 7.5) / 1e6;
+  expect(recovered).toMatchObject({ state: 'completed', estimated_usd: estimated,
+    result: { observed_usd: null, score: { exact: true },
+      sandbox: { code_parts: 2, execution_parts: 2, dependency_missing: true, outcome: 'OUTCOME_OK' } } });
+  expect(posted.filter((id) => id === recovered.id)).toHaveLength(1);
+  const reservations = readFileSync(join(directory, 'raw-w2-4-direct.jsonl'), 'utf8').trimEnd().split('\n')
+    .map((line) => JSON.parse(line)).filter((row) => row.event === 'reserve');
+  expect(reservations.filter((row) => row.id === recovered.id)).toHaveLength(1);
+  expect(recovered.reserve.reserve_nusd / 1e9).toBeGreaterThanOrEqual((2400 * 1.5 + (10000 + 15000) * 7.5) / 1e6);
+  expect(report.observed_usd).toBeNull();
+  expect(report.accounting.held_usd).toBe(reservations.reduce((sum, row) => sum + row.reserve_nusd, 0) / 1e9);
 });

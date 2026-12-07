@@ -119,19 +119,28 @@ function standardMeter(cell, usage, cost) {
 
 export function assessRoute(cell, route, usage, observed) {
   const { model, provider, tier, tag, generation_model, generation_provider, generation_tier } = route;
-  const identity = providerTags(cell).find((allowed) => [provider, generation_provider, tag]
+  const selected = cell.repeat10k ? route.selected : null;
+  const identity = providerTags(cell).find((allowed) => [provider, generation_provider, tag, selected?.provider, selected?.tag]
     .every((v) => v == null || v === names[allowed] || v === allowed));
-  if ([model, generation_model].some((v) => v != null && models.get(v) !== cell.model)
+  if (selected?.conflict || [model, generation_model, selected?.model].some((v) => v != null && models.get(v) !== cell.model)
       || !identity
       || [tier, generation_tier].some((v) => v != null && !['auto', 'default', 'standard'].includes(v))) {
     return { verification: 'mismatch', evidence: null };
   }
-  if (models.get(model) === cell.model && provider != null) {
+  if (models.get(model ?? selected?.model) === cell.model && (provider ?? selected?.provider) != null) {
     if ([tier, generation_tier].some((v) => ['default', 'standard'].includes(v))) return { verification: 'verified', evidence: 'service_tier' };
-    if (tag === identity) return { verification: 'verified', evidence: 'provider_tag' };
+    if (!cell.repeat10k && tag === identity) return { verification: 'verified', evidence: 'provider_tag' };
     if (standardMeter(cell, usage, observed)) return { verification: 'verified', evidence: 'metered_default_rate' };
   }
   return { verification: 'unknown', evidence: null };
+}
+
+function selectedEndpoint(metadata, providers) {
+  const available = metadata?.endpoints?.available;
+  const selected = Array.isArray(available) ? available.filter((e) => e?.selected === true) : [];
+  const entry = selected.length === 1 ? selected[0] : null;
+  return { conflict: selected.length > 1, model: observedModel(entry?.model), provider: known(entry?.provider, providers),
+    tag: known(metadata?.provider_tag, [VERTEX, STUDIO]) };
 }
 
 /** Store bounded observations, numeric meters and schema-checked routing evidence; raw model strings never enter the journal. */
@@ -174,6 +183,7 @@ export async function measure(transport, cell, request) {
   const tier = known(p?.service_tier ?? g?.service_tier, ['default', 'standard', 'flex', 'priority', 'auto']);
   const actualTag = known(tag, [VERTEX, STUDIO]);
   const route = { model, provider, tier, tag: actualTag,
+    ...(cell.repeat10k ? { selected: selectedEndpoint(p?.openrouter_metadata, providers) } : {}),
     generation_model: observedModel(g?.model), generation_provider: known(g?.provider_name, providers),
     generation_tier: known(g?.service_tier, ['default', 'standard', 'flex', 'priority', 'auto']),
     generation_matched: Boolean(g), effective_resolution: null, effective_processing: null, effective_cache_mode: null };
@@ -190,13 +200,16 @@ export async function measure(transport, cell, request) {
     && (chat ? finish === 'stop' && !choice.message.tool_calls?.length : finish === 'completed' && message?.status !== 'incomplete');
   let status = complete ? 'completed' : 'failed';
   let reason = complete ? null : accepted ? 'incomplete_model_output' : 'transport_rejected';
-  if (observed === null || !response || (!p && accepted)) { status = 'ambiguous'; reason = 'unknown_billing_or_transport'; }
+  if (observed === null || !response || (!p && accepted) || (cell.repeat10k && (response.status === 408 || response.status >= 500))) {
+    status = 'ambiguous'; reason = 'unknown_billing_or_transport';
+  }
   if (mismatch || (responseCost !== null && generationCost !== null && Math.abs(responseCost - generationCost) > 1e-8)) {
     status = 'policy_stop'; reason = mismatch ? 'route_mismatch' : 'conflicting_billing';
   }
   if (Math.ceil((observed ?? 0) * 1e9) > request.audit.reserve_nusd
       || [usage.prompt_tokens, usage.generation_prompt_tokens].some((v) => v > request.audit.prompt_bound)
-      || [usage.completion_tokens, usage.generation_completion_tokens, usage.reasoning_tokens].some((v) => v > request.audit.completion_bound)) {
+      || [usage.completion_tokens, usage.generation_completion_tokens, usage.reasoning_tokens,
+        cell.repeat10k && usage.generation_reasoning_tokens].some((v) => v > request.audit.completion_bound)) {
     status = 'policy_stop'; reason = 'reservation_bound_exceeded';
   }
   return { status, reason, http_status: count(response?.status), transport_accepted: accepted, model_completed: complete,

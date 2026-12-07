@@ -20,7 +20,7 @@ const HELP = `Usage: node eval/cyrillic-gemini4/v4/w2-runner.mjs [--wave w2.1|w2
 
 const usd = (n) => n / 1e9;
 
-function researchTransport() {
+export function researchTransport() {
   let key;
   try { key = parseEnv(readFileSync(new URL('../../../.env', import.meta.url), 'utf8')).OPENROUTER_KEY; }
   catch { throw new Error('Research credential file unavailable.'); }
@@ -49,7 +49,7 @@ function textControls(directory) {
   });
 }
 
-async function preflight(cell, catalogs, fetchCatalog) {
+export async function preflight(cell, catalogs, fetchCatalog) {
   // * Cache a single catalog snapshot, including retrieval failure, for all routes of this model in this invocation.
   if (!catalogs.has(cell.model)) {
     try { catalogs.set(cell.model, await fetchCatalog(cell.model)); }

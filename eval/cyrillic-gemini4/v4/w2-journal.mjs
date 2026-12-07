@@ -38,7 +38,8 @@ function validCatalog(e, model, tag) {
 }
 
 export function validW2Reservation(r, cell, nonce) {
-  if (!cell || cell.blocked || r.fallback !== cell.fallback || !Object.entries(cell).every(([k, v]) => r[k] === v)) return false;
+  if (!cell || cell.blocked || r.repeat10k !== cell.repeat10k || r.fallback !== cell.fallback
+      || !Object.entries(cell).every(([k, v]) => r[k] === v)) return false;
   const { audit } = buildRequest(cell, nonce);
   if (!Object.entries(audit).every(([k, v]) => r[k] === v)) return false;
   const evidence = cell.fallback ? [r.catalog, r.fallback_catalog] : [r.catalog];
@@ -58,18 +59,22 @@ export function validW2Result(r, reserve) {
       || !['prompt_tokens', 'completion_tokens', 'cached_tokens', 'write_tokens', 'reasoning_tokens'].every((k) => k in r.usage)) return false;
   const prices = [r.response_cost_usd, r.generation_cost_usd].filter(price);
   if (r.observed_usd !== (prices.length ? Math.max(...prices) : null)) return false;
+  if (reserve.repeat10k && typeof r.route.selected?.conflict !== 'boolean') return false;
   const route = assessRoute(reserve, r.route, r.usage, r.observed_usd);
   if (route.verification !== r.route.verification || route.evidence !== r.route.evidence) return false;
   const overrun = Math.ceil((r.observed_usd ?? 0) * 1e9) > reserve.reserve_nusd
     || [r.usage.prompt_tokens, r.usage.generation_prompt_tokens].some((v) => v > reserve.prompt_bound)
-    || [r.usage.completion_tokens, r.usage.generation_completion_tokens, r.usage.reasoning_tokens].some((v) => v > reserve.completion_bound);
+    || [r.usage.completion_tokens, r.usage.generation_completion_tokens, r.usage.reasoning_tokens,
+      reserve.repeat10k && r.usage.generation_reasoning_tokens].some((v) => v > reserve.completion_bound);
   if (overrun) return r.status === 'policy_stop' && r.reason === 'reservation_bound_exceeded';
   if (r.route.verification === 'mismatch') return r.status === 'policy_stop' && r.reason === 'route_mismatch';
   if (prices.length === 2 && Math.abs(prices[0] - prices[1]) > 1e-8) return r.status === 'policy_stop' && r.reason === 'conflicting_billing';
   if (r.model_completed && (!r.transport_accepted || !['completed', 'stop'].includes(r.finish))) return false;
   const graded = r.model_completed && (!reserve.fallback || route.verification === 'verified');
   if (graded ? typeof r.score?.exact !== 'boolean' || typeof r.score?.valid !== 'boolean' : r.score !== null) return false;
-  if (r.observed_usd === null || r.http_status === null) return r.status === 'ambiguous' && r.reason === 'unknown_billing_or_transport';
+  if (r.observed_usd === null || r.http_status === null || (reserve.repeat10k && (r.http_status === 408 || r.http_status >= 500))) {
+    return r.status === 'ambiguous' && r.reason === 'unknown_billing_or_transport';
+  }
   return r.model_completed ? r.status === 'completed' && r.reason === null
     : r.status === 'failed' && r.reason === (r.transport_accepted ? 'incomplete_model_output' : 'transport_rejected');
 }
