@@ -11,6 +11,7 @@ import { DIRECT, REPEATS, repeatCells } from './w2-repeat-plan.mjs';
 import { cells as w3Cells, LOW_10K, RERUN, ticket } from './w3-plan.mjs';
 import { buildPlan as w4Plan, REPEAT as W4_REPEAT, WAVE as W4 } from './w4-plan.mjs';
 import { buildPlan as w5Plan, REPEAT as W5_REPEAT, WAVE as W5 } from './w5-plan.mjs';
+import { LIMITS as FUNCTIONAL } from './w5-functional-plan.mjs';
 
 const help = `Usage: node eval/cyrillic-gemini4/v4/cap-audit.mjs [--markdown | --help]
 Read the complete local v4 phase. JSON by default, compact Markdown with --markdown.
@@ -64,7 +65,7 @@ function observation({ reserve: a, result: r }) {
   if (a.wave === W4 || a.wave === W4_REPEAT.wave) {
     exact = r?.status === 'completed' && a.targets.every((v, i) => r.slots[i] === (v === null ? 'refused' : 'matched'));
   }
-  if (a.wave === W5 || a.wave === W5_REPEAT.wave) exact = r?.status === 'completed' && r.slots.exact;
+  if (a.wave === W5 || a.wave === W5_REPEAT.wave || FUNCTIONAL.has(a.wave)) exact = r?.status === 'completed' && r.slots.exact;
   return { wave: a.wave, id: a.id, cap: a.completion_bound, arm: a.arm, status: r?.status ?? 'unresolved',
     reason: r?.reason ?? null, http: r?.http_status ?? null, verified: r?.route.verification === 'verified',
     length, at_cap: output === a.completion_bound, completed, exact: completed ? exact : null,
@@ -211,6 +212,7 @@ export function auditCaps() {
     if (a.protocol === LOW_10K) return 'cache_10k';
     if (DIRECT.has(a.wave)) return 'google_direct_and_batch';
     if (a.wave.startsWith('w4.optics')) return 'optics';
+    if (FUNCTIONAL.has(a.wave)) return 'functional';
     if (!a.wave.endsWith('-10k')) return 'baseline';
     return plans.has(a.wave.slice(0, -4)) ? 'repeats' : 'supplements';
   };

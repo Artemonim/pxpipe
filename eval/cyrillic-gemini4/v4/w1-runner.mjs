@@ -29,6 +29,8 @@ import { parseFamiliesJournal, STUDY as OPTICS_FAMILIES } from './w4-optics-fami
 import { parseDashJournal, STUDY as OPTICS_DASH } from './w4-optics-families-dash-journal.mjs';
 import { LIMIT as W5_LIMIT, REPEAT as W5_REPEAT, WAVE as W5_LOO } from './w5-plan.mjs';
 import { parseW5Journal } from './w5-journal.mjs';
+import { LIMITS as FUNCTIONAL } from './w5-functional-plan.mjs';
+import { parseFunctionalJournal } from './w5-functional-journal.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UNIT = 1_000_000_000;
@@ -52,6 +54,7 @@ const LIMITS = new Map([
   [OPTICS_DASH.wave, OPTICS_DASH.limit],
   [W5_LOO, W5_LIMIT],
   [W5_REPEAT.wave, W5_REPEAT.limit],
+  ...FUNCTIONAL,
 ]);
 const PLANS = new Map([
   ['w1.0', { cells: cacheCells, build: buildCacheJobs, summarize: summarizeCache }],
@@ -191,6 +194,7 @@ function parseJournal(path, wave, cellsById, historicalRead = false) {
   if (wave === OPTICS_FAMILIES.wave) return parseFamiliesJournal(contents, charged);
   if (wave === OPTICS_DASH.wave) return parseDashJournal(contents, charged);
   if (wave === W5_LOO || wave === W5_REPEAT.wave) return parseW5Journal(contents, charged, wave);
+  if (FUNCTIONAL.has(wave)) return parseFunctionalJournal(contents, charged, wave);
   const lines = contents.slice(0, -1).split('\n');
   for (const [index, line] of lines.entries()) {
     const invalid = () => { throw new Error(`Invalid journal ${basename(path)} at row ${index + 1}.`); };
@@ -264,6 +268,7 @@ export function loadPhase(journal, wave, cells, { captureInventory = false } = {
   let phaseAccounted = active.accounted;
   let w2Accounted = W2_LIMITS.has(wave) ? active.accounted : 0;
   const billingStop = (record) => {
+    if (FUNCTIONAL.has(record.reserve.wave)) return !record.result || record.result.status === 'policy_stop';
     if ([W5_LOO, W5_REPEAT.wave].includes(record.reserve.wave) || STUDIES.has(record.reserve.wave)) {
       return record.result?.status === 'policy_stop';
     }
@@ -277,7 +282,7 @@ export function loadPhase(journal, wave, cells, { captureInventory = false } = {
     for (const record of records.values()) {
       if (!billingStop(record)) continue;
       exceeded = true;
-      boundExceeded ||= record.result.reason === 'reservation_bound_exceeded';
+      boundExceeded ||= record.result?.reason === 'reservation_bound_exceeded';
     }
   };
   observeStops(active.records);
@@ -317,6 +322,7 @@ export function loadPhase(journal, wave, cells, { captureInventory = false } = {
   }
   if (inventory) {
     for (const key of LIMITS.keys()) {
+      if (FUNCTIONAL.has(key)) continue;
       if (!inventory.get(key)?.size) throw new Error(`Missing or empty phase journal: ${fileFor(key)}.`);
     }
     active.inventory = inventory;

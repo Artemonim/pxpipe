@@ -110,7 +110,7 @@ export function buildJob(cell, nonce, settings = {}) {
   const includeSchema = settings.schema ?? (!actions || arm.endsWith('+schema') || group === 'memory' || modern);
   const sessionId = settings.sessionId ?? `w13-${hash(`${nonce}/${group}/${arm}`).slice(0, 24)}`;
   const caps = shown(STACK_CAPABILITIES, item.capRefs, item.user, dynamic);
-  const kb = shown(STACK_KB, item.kbRefs, item.user, settings.bm25 ?? (arm === 'Text-BM25-top3' || modern));
+  const kb = shown(settings.kb ?? STACK_KB, item.kbRefs, item.user, settings.bm25 ?? (arm === 'Text-BM25-top3' || modern));
   const memory = shown(item.memory, item.memoryRefs, item.user, settings.bm25 ?? (arm === 'BM25-top3' || modern));
   const system = [sessionId, actions ? ROUTER_RULES : KB_RULE];
   if (!settings.noContext && (group === 's1' || group === 'stack')) system.push(ROUTER_REGISTER);

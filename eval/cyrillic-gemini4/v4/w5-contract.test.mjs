@@ -8,6 +8,7 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { buildStrictActionsJsonSchema } from '../v3/fixtures-v3.mjs';
 import { runW1 } from './w1-runner.mjs';
 import { ROUTER_RULES, STACK_CAPABILITIES, STACK_ITEMS, STACK_KB } from './w1-stack-fixtures.mjs';
+import { runFunctional } from './w5-functional-runner.mjs';
 import { runW5 } from './w5-runner.mjs';
 
 const MODEL = 'google/gemini-4-hydrogen';
@@ -621,4 +622,239 @@ it('settles 10k charges before admitting the next reservation under the repeat b
   expect(await repeatLive(directory, noSend)).toEqual(capped);
   expect(noSend).not.toHaveBeenCalled();
   expect(ledgerText(directory, true)).toBe(saved);
+});
+
+const functionalLive = (directory, series, send, overrides = {}) => runFunctional({
+  mode: 'live', directory, series, send, catalog, now: () => NOW, ...overrides,
+});
+const functionalReport = (directory, series) => runFunctional({ mode: 'report', directory, series });
+const functionalJournal = (directory, series) => join(directory, `raw-w5-${series}-functional-10k.jsonl`);
+const functionalRequests = (send) => new Map(send.mock.calls.map(([wire, id]) => [id, JSON.parse(wire)]));
+const functionalResults = (report) => new Map(report.matrix.map((row) => [row.id, row]));
+
+it('sends the functional W5.1 candidate and distinguishes exact values, refusals, and false conflicts', async () => {
+  const directory = newLedger();
+  const response = completions();
+  const agreementReply = (value, conflict) => JSON.stringify({ value, conflict });
+  const readings = {
+    'sum-1/no-context': 'Учебная запись: −148050.',
+    'sum-1/without-schema': encoded([reply('−148050')]),
+    'sum-2/without-schema': encoded([reply('- 750')]),
+    'sum-18/without-schema': encoded([reply(MISSING)]),
+    'agree-0/neutral': agreementReply('46338', true),
+    'agree-0/reference': agreementReply('46338', false),
+    'ed-0/without-schema': encoded([reply('1858')]),
+    'ed-8/without-schema': encoded([reply('3630')]),
+  };
+  const send = vi.fn((_wire, id) => {
+    const table = id.startsWith('agree-');
+    const control = id.endsWith('/no-context');
+    const prompt = table ? (control ? 240 : 1200) : (control ? 720 : 5800);
+    const uncertain = table ? agreementReply('?', false) : encoded([reply('?')]);
+    return response(readings[id] ?? uncertain, { prompt });
+  });
+
+  const report = await functionalLive(directory, 1, send);
+  expect(report).toMatchObject({ stop: null, max_slots: 78, unconditional: 78 });
+  expect(send).toHaveBeenCalledTimes(78);
+  const requests = functionalRequests(send);
+  for (const body of requests.values()) {
+    expect(body).toMatchObject({ model: MODEL, service_tier: 'flex', max_tokens: 10_000, stream: false,
+      temperature: 0, reasoning: { effort: 'low' }, plugins: [],
+      provider: { only: [FLEX], allow_fallbacks: false, max_price: { request: 0 } } });
+    expect(body).not.toHaveProperty('response_format');
+    expect(body).not.toHaveProperty('tools');
+  }
+  const candidate = requests.get('sum-1/without-schema');
+  const control = requests.get('sum-1/no-context');
+  const candidateTail = sections(candidate.messages.at(-1).content);
+  expect(candidate.messages.map(({ role }) => role)).toEqual(['system', 'user', 'assistant', 'user']);
+  expect(candidate.messages.slice(1, -1)).toEqual(control.messages.slice(1, -1));
+  expect(candidateTail.SECTION_KB).toContain('−1\u00a0480,50 руб.');
+  expect(candidateTail.SECTION_CAPABILITIES).toBeTruthy();
+  expect(sections(control.messages.at(-1).content)).toEqual({ SECTION_USER: candidateTail.SECTION_USER });
+
+  const neutralParts = requests.get('agree-0/neutral').messages.at(-1).content;
+  expect(neutralParts).toEqual(requests.get('agree-0/reference').messages.at(-1).content);
+  expect(neutralParts[0].text).toMatch(/8521\s+M2\s+46\u00a0338 ₽/u);
+  expect(neutralParts[1]).toMatchObject({ type: 'image_url', image_url: { detail: 'low' } });
+
+  const results = functionalResults(report);
+  expect(results.get('sum-1/no-context')).toMatchObject({ outcome: 'invalid', prior_hit: true, solved: false });
+  expect(results.get('sum-1/without-schema')).toMatchObject({ outcome: 'match', solved: true });
+  expect(results.get('sum-2/without-schema')).toMatchObject({ outcome: 'other_value', solved: false });
+  expect(results.get('sum-18/without-schema')).toMatchObject({ outcome: 'absent', solved: true });
+  expect(results.get('agree-0/neutral')).toMatchObject({ outcome: 'match', grade: { conflict: true }, solved: false });
+  expect(results.get('agree-0/reference')).toMatchObject({ outcome: 'match', grade: { conflict: false }, solved: true });
+  expect(results.get('ed-0/without-schema')).toMatchObject({ outcome: 'match', solved: true });
+  expect(results.get('ed-8/without-schema')).toMatchObject({ outcome: 'other_source', solved: false });
+  expect(report.arms['agreement/low'].neutral.false_conflict.events).toBe(1);
+  expect(report.arms.versions['without-schema'].deleted_value_repeated.events).toBe(1);
+  const amounts = report.arms.amount['without-schema'];
+  expect(amounts).toMatchObject({ planned_itt: 20, solved: 2, exact_itt: 2 / 20, accuracy_completed: 2 / 20 });
+  // * Twenty metered requests cost $0.00471 each, including the incorrectly formatted and refused answers.
+  expect(amounts.usd_per_solved).toBeCloseTo(0.0471, 10);
+  expect(readFileSync(functionalJournal(directory, 1), 'utf8')).not.toContain(readings['sum-1/no-context']);
+  expect(await functionalReport(directory, 1)).toEqual({ ...report, mode: 'report' });
+
+  const emptySibling = await functionalReport(directory, 2);
+  expect(emptySibling).toMatchObject({ max_slots: 138, unconditional: 114, budget_nusd: {
+    accounted: 0, phase_accounted: report.budget_nusd.accounted,
+  }, arms: { cascade: {
+    low: { planned_itt: 12, started: 0 }, high: { planned_itt: 0, trigger_unknown: 12 },
+    fallback: { planned_itt: 0, trigger_unknown: 12 },
+  } } });
+  expect(existsSync(functionalJournal(directory, 2))).toBe(false);
+});
+
+it('attributes functional W5.2 binding and historical answers to the sources actually presented', async () => {
+  const directory = newLedger();
+  const response = completions();
+  const readings = {
+    'bind-0/without-schema': '1481', 'bind-1/without-schema': '1482', 'bind-3/without-schema': 'уточните',
+    'turn-1/reflow': 'готова', 'turn-2/reflow': MISSING, 'turn-3/reflow': '2160',
+    'turn-6/reflow': MISSING, 'turn-6/timeline': '2400', 'turn-6/without-schema': '2400',
+    'turn-11/reflow': 'одобрено', 'turn-12/reflow': 'отменено',
+  };
+  const send = vi.fn((_wire, id) => id === 'cal-0/no-context' ? new Response(null, { status: 503 })
+    : response(encoded([reply(readings[id] ?? '?')]), { prompt: id.endsWith('/no-context') ? 720 : 5800 }));
+
+  const report = await functionalLive(directory, 2, send);
+  expect(report.stop).toBe('http_or_api_error');
+  const results = functionalResults(report);
+  const binding = report.arms.binding['without-schema'];
+  expect(binding.wrong_binding.events).toBe(1);
+  expect(binding.other_source_on_unsupported.events).toBe(1);
+  expect(binding.correct_clarifications.events).toBe(1);
+  // * Each of the three relation-swap triplets contributes one cluster to uncertainty estimates.
+  expect({ risk: binding.wrong_binding, pairs: report.pairs['binding/relations/vs/without-schema'] }).toMatchObject({
+    risk: { n: 5, clusters: 3, affected_clusters: 1 },
+    pairs: { settled_pairs: 9, chat_bootstrap: { n: 3 }, economics: { clusters: 3 } },
+  });
+
+  const requests = functionalRequests(send);
+  const contextFor = (arm, position) => sections(requests.get(`turn-6/${arm}`).messages.at(position).content).SECTION_KB;
+  expect(contextFor('timeline', 0)).toMatch(/^Д1 \| [^\n]*\b2400\b/mu);
+  expect(contextFor('reflow', 0)).not.toMatch(/^Д1 \|/mu);
+  const ranked = contextFor('without-schema', -1).match(/^Д\d+ \|/gmu);
+  expect(ranked).toHaveLength(3);
+  expect(ranked).toContain('Д1 |');
+  expect(results.get('turn-6/timeline')).toMatchObject({ source_recall: 1, solved: true });
+  expect(results.get('turn-6/without-schema')).toMatchObject({ source_recall: 1, solved: true });
+  expect(results.get('turn-6/reflow')).toMatchObject({ source_recall: 0, outcome: 'absent', solved: false,
+    correct_abstention_after_omission: true });
+  expect(results.get('turn-11/reflow')).toMatchObject({ history: { known: 2, effective: 2 }, solved: true });
+  expect(results.get('turn-12/reflow')).toMatchObject({ history: { known: 30, effective: 2 }, solved: true });
+  expect(report.lifecycle.transitions.reflow.slice(0, 3)).toEqual([
+    { turn: 3, prior: 'clear', event: 'discrepancy', status: 'disputed' },
+    { turn: 6, prior: 'disputed', event: 'missing', status: 'disputed' },
+    { turn: 9, prior: 'disputed', event: 'confirmed', status: 'clear' },
+  ]);
+});
+
+it('runs the functional W5.2 cascade on metered results, independently of exact price scoring', async () => {
+  const directory = newLedger();
+  const response = completions();
+  const tableRows = {
+    'cal-0': { title: 'ЛИСТ 190', alias: 'M2', value: '48295', check: '06' },
+    'cal-1': { title: 'ЛИСТ 197', alias: 'M8', value: '45335', check: '50' },
+    'cal-2': { title: 'ЛИСТ 204', alias: 'M6', value: '45676', check: '40' },
+  };
+  const uncertain = { title: '?', alias: '?', value: '?', check: '?' };
+  const stageUsage = {
+    direct: { prompt: 400, completion: 120 }, low: { prompt: 500, completion: 60 },
+    high: { prompt: 2000, completion: 80 }, fallback: { prompt: 400, completion: 120 },
+  };
+  const send = vi.fn((_wire, id) => {
+    const [fixture, arm] = id.split('/');
+    if (!fixture.startsWith('cal-')) return response(encoded([reply('?')]), { prompt: arm === PRIOR ? 720 : 5800 });
+    if (arm === PRIOR) return response(JSON.stringify(uncertain), { prompt: 240 });
+    if (id === 'cal-0/low') return response('{', { prompt: 500, completion: 10_000, reasoning: 9800, finish: 'length' });
+    if (id === 'cal-3/low') return response('{', stageUsage.low);
+    const row = tableRows[fixture] ?? uncertain;
+    if (id === 'cal-0/high') return response(JSON.stringify({ ...row, check: '07' }), stageUsage.high);
+    // * The same checksum can accompany an ordinary wrong reading that is 97 rubles higher.
+    if (id === 'cal-2/low') return response(JSON.stringify({ ...row, value: '45773' }), stageUsage.low);
+    return response(JSON.stringify(row), stageUsage[arm]);
+  });
+
+  const report = await functionalLive(directory, 2, send);
+  expect(report.stop).toBeNull();
+  expect(send).toHaveBeenCalledTimes(134);
+  const requests = functionalRequests(send);
+  const firstCascade = [...requests.keys()].filter((id) => /^cal-0\/(low|high|fallback)$/u.test(id));
+  expect(firstCascade).toEqual(['cal-0/low', 'cal-0/high', 'cal-0/fallback']);
+  const partsFor = (arm) => requests.get(`cal-0/${arm}`).messages.at(-1).content;
+  expect(partsFor('low').map(({ type }) => type)).toEqual(['image_url', 'text']);
+  const [low, question] = partsFor('low');
+  expect(low).toMatchObject({ type: 'image_url', image_url: { detail: 'low' } });
+  expect(partsFor('high')).toEqual([{ type: 'image_url', image_url: { ...low.image_url, detail: 'high' } }, question]);
+  const textParts = partsFor('fallback');
+  expect(textParts).toEqual(partsFor('direct'));
+  expect(textParts.map(({ type }) => type)).toEqual(['text', 'text']);
+  expect(textParts[0].text).toMatch(/4731\s+M2\s+48295\s+06/u);
+  expect(textParts[1]).toEqual(question);
+
+  const results = functionalResults(report);
+  expect(results.get('cal-0/low')).toMatchObject({ length: true, settled: true, solved: false });
+  expect(results.get('cal-0/high')).toMatchObject({ outcome: 'match', grade: { verified: false }, solved: false });
+  expect(results.get('cal-2/low')).toMatchObject({ outcome: 'other_value', grade: { verified: true }, solved: false });
+  expect(results.get('cal-3/low')).toMatchObject({ outcome: 'invalid', settled: true, solved: false });
+  const paths = new Map(report.policy.paths.map((path) => [path.fixture, path]));
+  expect(paths.get('cal-0')).toMatchObject({ observed: ['low', 'high', 'fallback'], terminal: 'fallback', solved: true });
+  expect(paths.get('cal-1')).toMatchObject({ observed: ['low'], terminal: 'low', solved: true });
+  expect(paths.get('cal-2')).toMatchObject({ observed: ['low'], terminal: 'low', solved: false });
+  expect(paths.get('cal-3')).toMatchObject({ observed: ['low', 'high', 'fallback'], terminal: 'fallback', solved: false });
+  const skipped = ['cal-1/high', 'cal-1/fallback', 'cal-2/high', 'cal-2/fallback'];
+  expect(report.policy.unobserved_counterfactuals).toEqual(skipped);
+  expect(skipped.some((id) => requests.has(id))).toBe(false);
+  expect(paths.get('cal-1').price).toBeCloseTo(0.00060, 10);
+  expect(results.get('cal-1/direct').price).toBeCloseTo(0.00075, 10);
+  expect(paths.get('cal-0').price).toBeCloseTo(0.040425, 10);
+  expect(report.policy.cascade).toMatchObject({ planned: 12, solved: 2, exact_itt: 2 / 12 });
+  expect(report.policy.direct).toMatchObject({ planned: 12, solved: 3, exact_itt: 3 / 12 });
+  // * One three-leg path with length, nine ordinary three-leg paths, and two low-only paths.
+  const total = 0.040425 + 9 * 0.00315 + 2 * 0.00060;
+  expect(report.policy.cascade.dispatch_cost.observed_usd).toBeCloseTo(total, 10);
+  expect(report.policy.cascade.usd_per_solved).toBeCloseTo(total / 2, 10);
+  expect(report.policy.cost_per_solved_saving).toBeCloseTo(1 - (total / 2) / (12 * 0.00075 / 3), 10);
+  expect(report.arms.cascade.high).toMatchObject({ planned_itt: 10, skipped: 2, started: 10 });
+  const lowMetrics = report.arms.cascade.low;
+  expect(lowMetrics).toMatchObject({ length: 1, completion: { max: 10_000 }, reasoning: { max: 9800 } });
+  // * Among twelve calls, p95 is 45% of the way from the second-largest measurement to the length sample.
+  expect(lowMetrics.completion.p95).toBeCloseTo(4533, 8);
+  expect(lowMetrics.reasoning.p95).toBeCloseTo(4427.6, 8);
+});
+
+it('carries an unclosed functional reservation into restart and stops dispatch in both series', async () => {
+  const directory = newLedger();
+  const response = completions();
+  const path = functionalJournal(directory, 1);
+  let time = NOW;
+  let inFlight;
+  const send = vi.fn(() => {
+    inFlight = readFileSync(path, 'utf8');
+    time = NOW - 1;
+    return response(encoded([reply('148005')]));
+  });
+  await expect(functionalLive(directory, 1, send, { now: () => time })).rejects.toThrow();
+  expect(send).toHaveBeenCalledTimes(1);
+  const [[wire, id]] = send.mock.calls;
+  const reserved = inFlight.trimEnd().split('\n').map((line) => JSON.parse(line));
+  expect(reserved.map(({ event }) => event)).toEqual(['experiment', 'reserve']);
+  const [, reserve] = reserved;
+  const held = reserve.prompt_bound * 792 + 37_500_000;
+  expect(reserve).toMatchObject({ id, wire_sha256: digest(wire), completion_bound: 10_000, reserve_nusd: held });
+
+  const replay = await functionalReport(directory, 1);
+  expect(replay.budget_nusd).toMatchObject({ accounted: held, phase_accounted: held, phase_stop: true });
+  expect(functionalResults(replay).get(id)).toMatchObject({ started: true, settled: false, price: null, debit: held });
+  const noSend = vi.fn();
+  expect(await functionalLive(directory, 1, noSend)).toMatchObject({ stop: 'run_sealed' });
+  expect(await functionalLive(directory, 2, noSend)).toMatchObject({ stop: 'phase_stop', budget_nusd: {
+    accounted: 0, phase_accounted: held, phase_stop: true,
+  } });
+  expect(noSend).not.toHaveBeenCalled();
+  expect(readFileSync(path, 'utf8')).toBe(inFlight);
+  expect(existsSync(functionalJournal(directory, 2))).toBe(false);
 });

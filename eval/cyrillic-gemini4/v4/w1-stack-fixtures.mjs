@@ -8,7 +8,7 @@ const search = (query, limit) => ({ type: 'search', query, limit });
 const consult = (query) => ({ type: 'ask_consultant', query });
 
 // * Each source owns an intact BM25 document. Gold document IDs never enter the ranking function.
-function collection(entries) {
+export function collection(entries) {
   const chunks = entries.map(([id, text]) => `${id} | ${text}`);
   const index = indexArchive(chunks);
   return { ids: entries.map(([id]) => id), full: chunks.join('\n\n'), top3(query) {
