@@ -1,3 +1,5 @@
+// ! DEPRECATED v4 HISTORICAL HARNESS — DO NOT IMPORT OR COPY INTO v5.
+// ! Bare JSON.parse() without response_format rejected 87/137 photo answers (50/50 valid were 100% exact), and the caption regex rejects valid Russian quotes/brackets/Latin. Use v5/json-parse.mjs and json_schema instead.
 import { readFileSync } from 'node:fs';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { renderTextToImages } from '../../../dist/core/library.js';
@@ -108,6 +110,7 @@ function sheet(order, images) {
   return png(c);
 }
 
+// ! Historical v4 grade uses bare JSON.parse() without response_format (rejected 87/137 photo answers; 50/50 valid were 100% exact). Use v5/json-parse.mjs and json_schema in new code.
 function grade(answer, expected) {
   let list;
   try { list = JSON.parse(answer); } catch { list = null; }
@@ -162,6 +165,7 @@ function conversation(cell, seed, images, state) {
     let values;
     try { values = JSON.parse(answer); } catch { values = null; }
     const valid = Array.isArray(values) && values.length === order.length && values.every((s) => typeof s === 'string'
+      // ! Historical v4 caption regex rejects valid Russian quotes/brackets/Latin. Use v5/json-parse.mjs and json_schema in new code.
       && /^[а-яёА-ЯЁ0-9 .,!?():№₽/+—–-]{1,90}$/u.test(s) && !/\d{5}/.test(s));
     if (valid) state.set('captions', JSON.stringify(values));
     return { valid, exact: null, characters: valid ? values.join('').length : 0 };

@@ -1,3 +1,5 @@
+// ! DEPRECATED v4 HISTORICAL HARNESS — DO NOT IMPORT OR COPY INTO v5.
+// ! gradePatch uses bare JSON.parse() without response_format or markdown fence stripping (rejected 44/52 completed responses in v4 W1.2). Use eval/cyrillic-gemini4/v5/json-parse.mjs instead.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -60,6 +62,7 @@ export function checkCiSandbox() {
     toolchain: 'CPython compile + unittest', isolation_verified: true, checks: passed, revision_swaps: 3 };
 }
 
+// ! Historical v4 gradePatch uses bare JSON.parse() without response_format or markdown fence stripping (rejected 44/52 completed responses in v4 W1.2). Use v5/json-parse.mjs in new code.
 export function gradePatch(content, item) {
   const score = { valid: false, fact_correct: false, patch_state: 'invalid', exact: false };
   if (Buffer.byteLength(content) > 4096) return score;

@@ -797,6 +797,7 @@ it('gates the 10k low recovery on the attested canary and keeps a typed 403 stop
   const accounted = legacy.budget.accounted_usd + 0.0081432 + reserve.reserve_nusd / UNIT;
   expect(stopped.budget.accounted_usd).toBeCloseTo(accounted, 9);
   const stoppedBytes = readFileSync(path, 'utf8');
+  // ! Historical v4 ledger invariant only: v4 discarded error.message (blinding 403 diagnostics). Revoked for v5+; do NOT copy into v5 tests (use v5/diagnostics.mjs with secret redaction).
   expect(stoppedBytes.includes(rawMarker)).toBe(false);
   await expect(dispatch('segment-text4,segment-vp8l1', withheld)).resolves.toMatchObject({ stop: 'low_recovery_forbidden', attempts: 5 });
   expect(withheld).not.toHaveBeenCalled();

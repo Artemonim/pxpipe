@@ -1,3 +1,5 @@
+// ! DEPRECATED v4 HISTORICAL HARNESS — DO NOT IMPORT OR COPY INTO v5.
+// ! grade uses bare JSON.parse() without fence stripping (rejected 26/26 table replies with source_hit=true and +5 fence tokens, inflating cascade cost by +162.77%) and discards synthetic raw answers. Use v5/{json-parse,diagnostics}.mjs instead.
 import { isDeepStrictEqual as same } from 'node:util';
 import { gradeStack } from './w1-stack.mjs';
 import { hash } from './w1-traffic.mjs';
@@ -25,6 +27,7 @@ function exact(s, item) {
   return s.outcome === target && s.conflict !== true && (item.population !== 'cascade' || s.verified);
 }
 
+// ! Historical v4 grade uses bare JSON.parse() without fence stripping (rejected 26/26 table replies with source_hit=true and +5 fence tokens, inflating cascade cost by +162.77%) and discards synthetic raw answers. Use v5/{json-parse,diagnostics}.mjs in new code.
 /** Retain only finite judgments. Verification is a source lookup, independent of the evaluation answer. */
 export function grade(content, item) {
   const searchable = item.population === 'amount' ? content.replaceAll('−', '-') : content;

@@ -1,3 +1,5 @@
+// ! DEPRECATED v4 HISTORICAL HARNESS — DO NOT IMPORT OR COPY INTO v5.
+// ! register(seed) produces high-entropy Cyrillic/digit noise correlated with all 4 HTTP 403 refusals on default tier in v4. v5 cache tests must use natural synthetic Russian text on flex tier and log redacted error.message via v5/diagnostics.mjs.
 import { loadDenseGeometry, rasterizeDenseText } from '../v2/dense-renderer.mjs';
 import { imagePartV3, textPartV3 } from '../v3/openrouter-v3.mjs';
 import { encodePage } from '../webp.mjs';
@@ -13,6 +15,7 @@ function digits(seed, length) {
 
 // * W1's alternating Cyrillic markers and digits measured ~5,500 tokens for 2,304 pairs.
 // * Short profiles use 1,920 pairs. Only the provider's counters establish eligibility.
+// ! Historical v4 register(seed) produces high-entropy Cyrillic/digit noise correlated with all 4 HTTP 403 refusals on default tier. v5 cache tests must use natural synthetic Russian text on flex tier and log redacted error.message via v5/diagnostics.mjs.
 export function register(seed, pairs = 1920) {
   const numbers = digits(seed, pairs);
   return numbers.replace(/\d/g, (n, i) => 'ЖФЦЩШЮЯЪ'[(i + Number(n)) % 8] + n);

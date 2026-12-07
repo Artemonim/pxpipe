@@ -1,3 +1,5 @@
+// ! DEPRECATED v4 HISTORICAL HARNESS — DO NOT IMPORT OR COPY INTO v5.
+// ! readDiagnostics strips error.message and error.metadata.raw, blinding 4xx/5xx troubleshooting. Use eval/cyrillic-gemini4/v5/diagnostics.mjs instead.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
@@ -194,6 +196,7 @@ const limitSources = ['openrouter_credits', 'openrouter_key_limit', 'openrouter_
 const allowed = (list, value) => list.includes(value) ? value : null;
 
 // * Only documented Chat Completions codes and numeric retry counters cross the transport boundary.
+// ! Historical v4 allowlist drops error.message and error.metadata.raw (caused opaque HTTP 403). Use v5/diagnostics.mjs in new code.
 function readDiagnostics(response, payload) {
   const error = payload?.error ?? payload?.choices?.[0]?.error;
   const header = (name) => response?.headers?.get(name);

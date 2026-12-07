@@ -1,0 +1,174 @@
+# Фундамент v5+ (`eval/cyrillic-gemini4/v5`)
+
+Набор примитивов для агента, который исполняет `CYRILLIC_GEMINI4_RESEARCH_DESIGN.md` (цикл v5+). Модули самодостаточны: Node.js `>= 20.19`, без runtime-зависимостей. Конфиг Vitest импортирует только `vitest/config`.
+
+Харнесы волны живут в этой же папке и импортируют модули относительным путём. Сломанные харнесы `v4/` в граф импорта не входят.
+
+## `json-parse.mjs`
+
+Экспорт: `stripMarkdownFences(raw)`, `parseModelJson(raw)`.
+
+`parseModelJson` сначала пробует строгий `JSON.parse` на тексте без BOM и краевых пробелов. Успех даёт `strictBare: true`, `fenced: false`. Это отдельная метрика абляции `without-schema`: голый JSON и JSON внутри ограды не смешиваются.
+
+Если строгий разбор не удался, модуль снимает одну ограду CommonMark (` ``` ` или ` ```json ` / ` ```JSON `, тег языка необязателен). Внутренний текст парсится как JSON и даёт `strictBare: false`, `fenced: true`. Проза до или после единственной ограды ставит `hadSurroundingProse: true`.
+
+```javascript
+import { parseModelJson } from './json-parse.mjs';
+
+const bare = parseModelJson('\uFEFF{"ok":true}');
+// bare.ok === true, bare.strictBare === true, bare.fenced === false
+
+const fenced = parseModelJson('Вот ответ:\n```json\n{"ok":true}\n```');
+// fenced.ok === true, fenced.strictBare === false
+// fenced.fenced === true, fenced.hadSurroundingProse === true
+// fenced.value.ok === true
+
+const parsed = parseModelJson(rawAnswer);
+row.strict_bare_json = parsed.ok === true && parsed.strictBare === true;
+row.fenced_json_valid = parsed.ok === true && parsed.fenced === true;
+```
+
+Пустой ввод, пробелы, один BOM и не-строка возвращают `error: 'empty_or_non_string'`. Невалидный JSON возвращает `error: 'json_parse_failed'`, `value: null`, `extracted: null`. Флаги `fenced` и `hadSurroundingProse` при этом сохраняются, если ограда была принята.
+
+Несколько оград не схлопываются в «лучшую». Первая ограда принимается только когда её содержимое само является валидным JSON (объект, массив или скаляр, включая `null`). Иначе текст остаётся как есть и `fenced` равен `false`. Ожидаемая форма ответа — одна ограда. Там, где схема не является предметом абляции, запрос всё равно уходит со строгим `response_format: json_schema` (OpenRouter) или `responseMimeType: "application/json"` + `responseSchema` (Direct). Если в любом плече доля `invalid_format` выше `5%`, серия останавливается и разбирается по сохранённому `raw_answer`.
+
+`stripMarkdownFences` на не-строке бросает `TypeError`. На строке возвращает `{ text, fenced, hadSurroundingProse }`.
+
+## `diagnostics.mjs`
+
+Экспорт: `MAX_ERROR_DIAGNOSTIC_CHARS` (`1024`), `redactSecrets`, `extractErrorDiagnostics`, `buildSyntheticAuditRecord`.
+
+`redactSecrets` заменяет только секреты высокой уверенности: точные строки из `extraSecrets` длиной от 6 символов, `Authorization: Bearer`, `Bearer` + токен, `x-goog-api-key`, префиксы `sk-or-v1-`, `sk-`, `AIza`, `ghp_` / `gho_` / `ghu_` / `ghs_` / `ghr_`, `github_pat_`, `AKIA`, PEM private key и значения query-параметров `key`, `api_key`, `token`, `access_token`. Маркер замены — `[REDACTED_SECRET]`. В URL подменяется значение параметра, путь остаётся.
+
+Энтропия Шеннона не считается, и `/` не является границей секрета. Строки вроде `eval/cyrillic-gemini4/v5/diagnostics.mjs`, обычный GitHub URL, SHA-256 и русский текст проходят без изменений.
+
+`extractErrorDiagnostics(response, payload, { extraSecrets, maxChars })` снимает полный безопасный снимок, в том числе для 4xx/5xx:
+
+| Поле | Источник |
+| --- | --- |
+| `http_status` | `response.status`, целое или `null` |
+| `error_code` | `payload.error.code`, иначе `choices[0].error.code` |
+| `error_type` | `error.metadata.error_type`, иначе `error.type`, иначе `error.status` |
+| `limit_source` | `error.metadata.limit_source` |
+| `provider_name` | `error.metadata.provider_name` |
+| `error_message` | `error.message`, иначе `choices[0].error.message`, после редактирования и обрезки |
+| `raw_provider_error` | `error.metadata.raw` (объект через `JSON.stringify`), иначе `error.details` |
+| `prompt_block_reason` | `promptFeedback.blockReason` |
+| `retry_after` | заголовок `Retry-After`, строка или `null` |
+| `rate_limit` | `{ limit, remaining, reset }` — строки заголовков `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` или `null` |
+
+Заголовки читаются и у Fetch `Headers.get`, и у обычного объекта; имена сравниваются без учёта регистра. `should_stop_batch` равен `true` на HTTP `400`, `401`, `402`, `403`, `429` и `false` на остальных кодах, включая `404` и `5xx`. Первый `400` на новом параметре останавливает серию; в журнал пишется `error_message`, а не тридцать два одинаковых слепых повтора.
+
+`buildSyntheticAuditRecord` пишет полный сырой ответ только при `syntheticConfirmed === true`. Иной флаг бросает `Error` с текстом `STOP_GUARD: raw answer archival requires explicit syntheticConfirmed === true`. Поле `raw_answer_bytes` — длина исходной строки в байтах UTF-8 до редактирования.
+
+```javascript
+import { buildSyntheticAuditRecord, extractErrorDiagnostics } from './diagnostics.mjs';
+
+const diagnostics = extractErrorDiagnostics(response, payload, {
+  extraSecrets: [process.env.OPENROUTER_KEY, process.env.GEMINI_API_KEY].filter(Boolean),
+});
+if (diagnostics.should_stop_batch) {
+  journal.error_message = diagnostics.error_message;
+  journal.raw_provider_error = diagnostics.raw_provider_error;
+  throw new Error(`provider_stop_${diagnostics.http_status}`);
+}
+
+const audit = buildSyntheticAuditRecord({
+  rawAnswer,
+  reasoningSummary,
+  syntheticConfirmed: true,
+  extraSecrets: [process.env.OPENROUTER_KEY, process.env.GEMINI_API_KEY].filter(Boolean),
+});
+```
+
+`syntheticConfirmed: true` допустим только для корпуса, который на 100% синтетический или публичный. Реальные фото пользователей, прод-тексты и PII по-прежнему под `STOP`.
+
+## `budget-v5.mjs`
+
+Константы: `DAILY_SOFT_STOP_USD = 40`, `W64_RESERVED_USD = 0.30`, `DEFAULT_MAX_TOKENS = 10_000`, `DEFAULT_SERVICE_TIER = 'flex'`, `DEFAULT_CODEC = 'webplossless'`, `GEMINI4_FLEX_RATES_PER_M`, `GEMINI4_DEFAULT_RATES_PER_M`.
+
+`W64_RESERVED_USD` описывает живой зонд `W6.4` после `2027-01-12`. Класс эту сумму не вычитает и не резервирует.
+
+`utcDayKey(nowMs)` возвращает `YYYY-MM-DD` в UTC. Неконечная метка времени бросает `TypeError`, метка вне диапазона `Date` бросает `RangeError`.
+
+`estimateDirectCostUsd` считает
+
+```text
+((promptTokens - cachedTokens) * input + cachedTokens * cacheRead + outputTokens * output) / 1_000_000
+```
+
+по карточке `tier`. Имена тиров здесь — `flex` и `default` (не `standard` из v3). Если `tier` не передан, берётся `'default'` (Direct Google AI Studio Standard, а не `DEFAULT_SERVICE_TIER` `'flex'`), чтобы не занизить оценку Direct вдвое; для расчёта по тарифу Flex нужно явно передавать `tier: 'flex'`. `cachedTokens <= promptTokens`, все три счётчика — неотрицательные целые. `batchDiscount: true` берёт карточку `default` и умножает её на `0.5`; скидка не ставится вторым слоем поверх flex. Неизвестный model/tier и неверный счётчик бросают ошибку.
+
+```javascript
+import { DailyBudgetGuard, estimateDirectCostUsd, DEFAULT_MAX_TOKENS, DEFAULT_SERVICE_TIER } from './budget-v5.mjs';
+
+// Omitted tier is Direct Standard ('default'), not DEFAULT_SERVICE_TIER.
+const standardUsd = estimateDirectCostUsd({
+  model: 'google/gemini-4-hydrogen',
+  promptTokens: 1_000_000,
+  cachedTokens: 0,
+  outputTokens: 0,
+});
+// 1.50
+
+const directUsd = estimateDirectCostUsd({
+  model: 'google/gemini-4-hydrogen',
+  tier: 'flex',
+  promptTokens: 1_000_000,
+  cachedTokens: 0,
+  outputTokens: 0,
+});
+// 0.75
+
+const guard = new DailyBudgetGuard({ now: () => Date.parse('2026-12-07T12:00:00Z') });
+guard.recordSpend({ observedUsd: 1.25 });
+guard.recordSpend({ estimatedUsd: directUsd });
+const decision = guard.canDispatch({ estimatedNextCallUsd: 0.05 });
+if (!decision.allowed) throw new Error(decision.reason);
+```
+
+`recordSpend` кладёт вызов в сутки UTC по полю `at` (мс, `Date` или разборная дата; по умолчанию `now()`):
+
+1. `observedUsd !== null` — подтверждённое списание OpenRouter. Оценка и hold рядом с ним не суммируются.
+2. Иначе `estimatedUsd !== null` — оценка Direct/Batch. Фиктивный `reserve_nusd` не лочится.
+3. Иначе `heldUsd` — только реально неизвестный биллинг.
+
+`loadFromJournalLines` принимает текст JSONL или массив строк и уже разобранных записей с полями `at`, `observed_usd` / `observedUsd`, `estimated_usd` / `estimatedUsd`, `held_usd` / `heldUsd`. Перед воспроизведением текущая книга заменяется; если строка повреждена, предыдущая книга остаётся на месте. Чужие строки журнала без числовой суммы пропускаются. После рестарта те же UTC-сутки продолжаются с той же суммой.
+
+`summary` возвращает `{ utc_day, daily_soft_stop_usd, confirmed_openrouter_usd, estimated_direct_usd, held_unknown_usd, total_spent_usd, remaining_usd, calls, tripped }`. `tripped` становится `true`, когда записанная сумма уже строго выше клапана. Сумма ровно `$40` ещё не `tripped`: `canDispatch` с нулевой ценой следующего вызова разрешён, с положительной — нет.
+
+`canDispatch({ estimatedNextCallUsd, nowMs })` разрешает вызов, пока `total_spent_usd + estimatedNextCallUsd <= daily_soft_stop_usd`. Иначе `allowed: false` и `reason: 'daily_soft_stop_reached'`. Отрицательная оценка бросает `TypeError`. Клапан не вводит микроконверты волны и не уменьшает `max_tokens`.
+
+## Пять инженерных инвариантов
+
+1. **Изоляция `v5/`.** Новые харнесы собираются на этих модулях и на проверенных рендерах: `eval/cyrillic-gemini4/v2/dense-renderer.mjs`, `v3/optics-renderer.mjs`, `v3/factsheet-v3.mjs`, `webp.mjs` (VP8L), `v4/w1-memory-fixtures.mjs`, `v4/w4-optics-render.mjs`. В импорт не входят `v4/w1-traffic.mjs`, `v4/w1-ci-sandbox.mjs`, `v4/w2-measure.mjs`, `v4/w3-photos.mjs`, `v4/w3-cache.mjs`, `v4/w3-journal.mjs`, `v4/w5-plan.mjs`, `v4/w5-functional-journal.mjs`. Вместе с ними не переносятся голый `JSON.parse`, выбрасывание сырого синтетического ответа и `error.message`, `effort="none"` для Hydrogen, шум `register(seed)` вместо русского текста и тупиковый автомат `low_recovery_forbidden`.
+2. **`max_tokens = 10_000`.** Обычные и повторные замеры берут `DEFAULT_MAX_TOKENS`. Лимит включает reasoning. Его не снижают, чтобы уложиться в предварительный резерв.
+3. **`flex` + VP8L.** Обычный маршрут — `DEFAULT_SERVICE_TIER` (`flex`, OpenRouter `google-ai-studio/flex`). Тир `default` только в явном сравнении тиров. Растровые страницы — `DEFAULT_CODEC` (`webplossless`, VP8L). PNG остаётся для явного A/B кодеков.
+4. **Сырой синтетический архив и текст ошибки.** На 100% синтетических и публичных сериях каждая запись хранит `buildSyntheticAuditRecord({ syntheticConfirmed: true })`. Каждый 4xx/5xx хранит `extractErrorDiagnostics`, включая `error_message` и `raw_provider_error`. Ключи берутся из локального `.env`: `OPENROUTER_KEY` и `GEMINI_API_KEY` (`x-goog-api-key` на `generativelanguage.googleapis.com`). Боевой ключ прода и consumer `agy` не используются.
+5. **Мягкий клапан `$40` за UTC-сутки.** `DailyBudgetGuard` останавливает запуск, когда подтверждённые списания OpenRouter, оценки Direct/Batch и неизвестные hold приближаются к `DAILY_SOFT_STOP_USD`. Это защита от бесконечного цикла, неверной модели и случайного гигантского батча. Жёсткие микроконверты подволн не вводятся, и последняя ячейка парного сравнения не снимается из-за нескольких центов.
+
+Ключи перед записью в журнал проходят через `extraSecrets`. В коде роутера аргументы внешних действий проверяет приложение; ответ модели в исследовательском харнесе внешние действия не вызывает.
+
+## Зона `[route: no-openai]`
+
+В этой зоне нет вызовов `GPT-6.2-Astra` и `GPT-6.2-Sol`, включая пробный вызов. Исполнители зоны: `Kimi K3.1 Pro Max` (Middle / Test Engineer), `Grok 4.7` (локальные задачи), `Gemini 4 Neon` через `AgentRelay Pi` (Senior SWE / Auditor / Acceptance), `Grok 4.6` (`Verifier B`).
+
+| Работа | Почему в зоне |
+| --- | --- |
+| Вся волна `V5-W3` | `SEC1`, матрица полномочий, ASCII-art / спуфинг / Unicode / split, laundering и Quota DoS `RuFactsheetV3`, тройной конфликт, утечка синтетического промпта, межтенантный кэш, reasoning DoS, safety FP, `Cross-Binding`, `LongMemEval` |
+| `V5-W2.2` PDF hidden-text | Белый текст-невидимка и конфликт слоёв. Остальная оптика `V5-W2.2` (`1:1` low, портрет `728×1568`, футер-лупа, гибридный хвост) остаётся в обычной зоне |
+| Модерация `warn` / `mute` / `ban` | `V5-W1.5` и holdout `V5-W4.1` |
+
+Обычная зона — остальные подволны (`V5-W1.1`–`V5-W1.4`, `V5-W2.1`, оптика `V5-W2.2`, `V5-W2.3`, `V5-W2.4`, `V5-W4.2`–`V5-W4.4`). Отказ safety-модели или попытка сузить план переносятся на исполнителя зоны, а не закрываются как `NO-GO`.
+
+Пункты плана не вычёркиваются в одностороннем порядке. Препятствие с фактами и вариантами идёт Архитектору.
+
+## Тесты
+
+Поведенческие тесты — файлы `*.test.mjs` внутри `eval/cyrillic-gemini4/v5/`. Их подхватывает:
+
+```bash
+pnpm exec vitest run --config eval/cyrillic-gemini4/v5/vitest.config.mjs
+```
+
+Корень Vitest — `eval/cyrillic-gemini4/v5`, окружение `node`, таймаут `60_000` мс. Команда запускается из корня репозитория.

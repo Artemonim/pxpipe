@@ -1,3 +1,5 @@
+// ! DEPRECATED v4 HISTORICAL HARNESS — DO NOT IMPORT OR COPY INTO v5.
+// ! grade uses bare JSON.parse() without markdown fence stripping (falsely invalidated 13/14 W2.2 MP4 clips and W2.1/W2.3/W2.4 replies) and discards raw synthetic model responses. Use eval/cyrillic-gemini4/v5/{json-parse,diagnostics}.mjs instead.
 import { levenshteinWithConfusions } from '../score.mjs';
 import { API, corpus, H, N, providerTags, rates, STUDIO, VERTEX } from './w2-plan.mjs';
 
@@ -63,6 +65,7 @@ export async function catalogFor(model) {
 
 const plain = (s) => typeof s === 'string' ? s.trim().replace(/\s+/gu, ' ') : '';
 
+// ! Historical v4 grade uses bare JSON.parse() without markdown fence stripping (falsely invalidated 13/14 W2.2 MP4 clips and W2.1/W2.3/W2.4 replies) and discards raw synthetic model responses. Use v5/{json-parse,diagnostics}.mjs in new code.
 export function grade(cell, answer) {
   let values;
   try { values = JSON.parse(answer); } catch { values = null; }

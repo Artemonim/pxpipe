@@ -1,3 +1,5 @@
+// ! DEPRECATED v4 HISTORICAL HARNESS — DO NOT IMPORT OR COPY INTO v5.
+// ! recoveryStop creates a persistent low_recovery_forbidden lockout without reading error.message and pins default tier. Do not copy into v5.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MAX_SERIALIZED_REQUEST_BYTES } from '../webp.mjs';
@@ -111,6 +113,7 @@ function registeredCell(r) {
   return r.wave === 'w3.2' ? lowVariant(original, r.protocol) : null;
 }
 
+// ! Historical v4 recoveryStop creates a persistent low_recovery_forbidden lockout without reading error.message and pins default tier. Do not copy into v5.
 export function recoveryStop(records) {
   const receipt = records.get(RECOVERY_ID)?.canaryRecovery;
   if (receipt?.next_group !== RECOVERY_CANARY || receipt.evidence_sha256 !== PILOT_SHA256) return 'optics_attestation_required';

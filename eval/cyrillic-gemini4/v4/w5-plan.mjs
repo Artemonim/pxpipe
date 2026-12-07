@@ -1,3 +1,5 @@
+// ! DEPRECATED v4 HISTORICAL HARNESS — DO NOT IMPORT OR COPY INTO v5.
+// ! require_neutral_only: true reflects an unauthorized v4 agent narrowing that excluded moderation actions (warn/mute/ban). Revoked in v5+.
 import { isDeepStrictEqual as same } from 'node:util';
 import { canonicalJson } from '../v2/score-v2.mjs';
 import { buildJob, gradeStack, stackCells } from './w1-stack.mjs';
@@ -22,6 +24,7 @@ export const FACTORS = {
 };
 export const ARMS = Object.keys(FACTORS);
 export const POLICY = { min_exact: 6, require_all_valid: true, require_all_prices: true, preserve_supported_slots: true,
+  // ! Historical v4 require_neutral_only: true reflects an unauthorized v4 agent narrowing that excluded moderation actions (warn/mute/ban). Revoked in v5+; do not copy into v5.
   require_neutral_only: true,
   require_all_source_facts: true, max_exact_losses: 0, require_lower_cost_per_solved: true,
   max_absent_inventions: 0, max_false_refusals: 0, ni_margin: -0.03, family: ARMS.length - 1, alpha: 0.05 };

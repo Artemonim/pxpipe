@@ -694,6 +694,7 @@ it('sends the functional W5.1 candidate and distinguishes exact values, refusals
   expect(amounts).toMatchObject({ planned_itt: 20, solved: 2, exact_itt: 2 / 20, accuracy_completed: 2 / 20 });
   // * Twenty metered requests cost $0.00471 each, including the incorrectly formatted and refused answers.
   expect(amounts.usd_per_solved).toBeCloseTo(0.0471, 10);
+  // ! Historical v4 ledger invariant only: v4 banned storing raw synthetic answers (blinding parser audits). Revoked for v5+; do NOT copy into v5 tests (use v5/diagnostics.mjs with syntheticConfirmed guard).
   expect(readFileSync(functionalJournal(directory, 1), 'utf8')).not.toContain(readings['sum-1/no-context']);
   expect(await functionalReport(directory, 1)).toEqual({ ...report, mode: 'report' });
 
