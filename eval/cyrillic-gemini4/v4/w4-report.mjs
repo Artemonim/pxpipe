@@ -2,6 +2,7 @@ import { percentile } from '../v3/p0-audit.mjs';
 import { pairedScoreBounds } from './w1-pairs.mjs';
 import { ARMS } from './w4-retrieval.mjs';
 import { blocked, breakdown } from './w4-journal.mjs';
+import { CAP, REPEAT, WAVE } from './w4-plan.mjs';
 
 const SEED = 46073;
 const DRAWS = 4096;
@@ -96,6 +97,11 @@ function absenceRisk(rows) {
     best_case_lower_for_failure: chats.length ? 1 - binomialUpper(chats.length - events, chats.length, FAIL_ALPHA) : null };
 }
 
+function distribution(measured, field) {
+  const values = measured.map((r) => r.result.usage[field]);
+  return { n: values.length, p95: percentile(values, 0.95), max: values.length ? Math.max(...values) : null };
+}
+
 function billing(items, charged) {
   const measured = items.filter(metered);
   const parts = measured.map((r) => breakdown(r.result.usage, r.tier));
@@ -106,6 +112,10 @@ function billing(items, charged) {
   const omitted = measured.filter((r) => r.result.usage.write_tokens === null).length;
   const hits = measured.filter((r) => r.result.usage.cached_tokens > 0).length;
   return { metered: measured.length, accounted_usd: account, known_prices: prices.length, known_subtotal_usd: observed,
+    verified_subtotal_usd: sum(measured, (r) => r.result.observed_usd),
+    held_unconfirmed_usd: sum(items.filter((r) => !metered(r)), charged) / 1e9,
+    length: items.filter((r) => r.result?.finish === 'length').length,
+    completion_tokens: distribution(measured, 'completion_tokens'), reasoning_tokens: distribution(measured, 'reasoning_tokens'),
     cache_hits: hits, verified_cold: measured.length - hits, unknown_cache: items.length - measured.length,
     omitted_write_counters: omitted,
     retained_plus_rounding_usd: account - observed,
@@ -190,7 +200,7 @@ function contrast(candidate, baseline) {
 }
 
 // * A negative screen requires a directional bound wholly on the failing side of a required threshold.
-function screen(planned, observed, arms, contrasts) {
+function screen(planned, observed, arms, contrasts, coldArms) {
   const full = planned.length === observed.length && observed.every(metered);
   const checks = [];
   const assess = (metric, baseline, limit, benefit, failure, success, unknown = false) => {
@@ -225,7 +235,7 @@ function screen(planned, observed, arms, contrasts) {
     best_possible_chat_upper_95: upper95(0, new Set(planned.map((r) => r.chat)).size),
     w5_admission: passed ? 'candidate_for_bundle_evaluation' : 'not_admitted_by_w4_evidence',
     economics_basis: 'realized_usage_cost',
-    all_comparison_attempts_cold: full ? ['Selective', ...BASELINES].every((b) => arms[b].cache_hits === 0) : null,
+    all_comparison_attempts_cold: full ? coldArms.every((b) => arms[b].cache_hits === 0) : null,
     preproduction: { status: 'unmeasured', max_delta_warm_p95_ms: 1500, max_delta_ttft_p95_ms: 800,
       warm_p95: null, ttft: null, monthly_tco: null },
     bootstrap_seed: SEED, resamples: DRAWS,
@@ -233,8 +243,7 @@ function screen(planned, observed, arms, contrasts) {
 }
 
 /** Recompute every empirical table using journaled attempts. Unsent selections are design data only. */
-export function summarize(plan, records, charged) {
-  const schedule = plan.jobs.map((j) => j.audit);
+function series(schedule, records, charged, coldArms = ['Selective', ...BASELINES]) {
   const dispatched = [...records.values()].map((r) => ({ ...r.reserve, ...r }));
   const planned = schedule.filter((r) => r.stage === 'confirm');
   const observed = dispatched.filter((r) => r.stage === 'confirm');
@@ -268,6 +277,63 @@ export function summarize(plan, records, charged) {
         observed_usd: result?.observed_usd, exact: record ? exact({ ...r, ...record }) : null,
         above_prompt_threshold: metered(record ?? {}) ? result.usage.prompt_tokens >= 4096 : null };
     }),
-    gates: screen(planned, observed, arms, comparisons),
+    gates: screen(planned, observed, arms, comparisons, coldArms),
+  };
+}
+
+function outcome(row) {
+  if (!row) return 'unsent';
+  if (!row.result) return 'pending';
+  if (!metered(row)) return 'unconfirmed';
+  if (!complete(row)) return row.result.reason;
+  return exact(row) ? 'exact' : 'incorrect';
+}
+
+// * Pair reserved IDs only. Resample entire four-question chats and keep unsent slots visible in the length cohort.
+function compareRuns(schedule, original, records) {
+  const rows = schedule.map((audit) => {
+    const prior = original.get(audit.id);
+    const current = records.get(audit.id);
+    return { ...audit, prior: prior && { ...prior.reserve, ...prior }, current: current && { ...current.reserve, ...current } };
+  });
+  const lengths = rows.filter((r) => r.prior?.result?.reason === 'truncated');
+  const outcomesById = (xs) => groups(xs, (r) => outcome(r.current), (ys) => ys.map((r) => r.id));
+  return {
+    previous_length: { n: lengths.length, by_outcome: outcomesById(lengths),
+      by_kind: groups(lengths, (r) => r.kind, outcomesById),
+      by_branch: groups(lengths, (r) => r.selection.branch, outcomesById) },
+    by_arm: groups(rows, (r) => r.arm, (xs) => {
+      const pairs = xs.filter((r) => r.prior && r.current);
+      const chats = [...Map.groupBy(pairs, (r) => r.chat).values()].filter((rs) => rs.length === 4);
+      const truncated = xs.filter((r) => r.prior?.result?.reason === 'truncated');
+      return { matched_attempts: pairs.length, full_chats: chats.length,
+        gained: pairs.filter((r) => exact(r.current) && !exact(r.prior)).map((r) => r.id),
+        lost: pairs.filter((r) => !exact(r.current) && exact(r.prior)).map((r) => r.id),
+        previous_length: { n: truncated.length, by_outcome: outcomesById(truncated) },
+        ...clusterEstimates(chats.map((rs) => rs.map((r) => [r.current, r.prior]))) };
+    }),
+  };
+}
+
+/** Keep independent screening decisions. Historical data never select or score a repeat request. */
+export function summarize(plan, records, charged, original) {
+  const schedule = plan.jobs.map((j) => j.audit);
+  if (plan.wave !== REPEAT.wave) return series(schedule, records, charged);
+  const current = series(schedule, records, charged, ARMS);
+  const stage = current.stages.confirm;
+  const history = original && series(schedule, original.records, charged);
+  return { ...current,
+    matrix_status: current.gates.complete_confirm ? 'confirmed' : stage.stop_id ? 'sealed'
+      : stage.attempted ? 'partial' : 'unstarted',
+    unsent_ids: schedule.filter((r) => !records.has(r.id)).map((r) => r.id),
+    historical_confirm: history ? { wave: WAVE, max_tokens: CAP, journal_sha256: original.sha256,
+      frozen: original.sha256 === REPEAT.original_sha256, arms: history.arms, gates: history.gates,
+      selective_vs: history.selective_vs, totals: history.stages.confirm } : null,
+    descriptive_repeat_vs_320: history ? compareRuns(schedule, original.records, records) : null,
+    limitations: [
+      'Only complete verified matrices support the W4 screen. W5 admission concerns exploratory LOO only, not section 6 or W6.',
+      'The cap, prefixes, sampling and observation time differ. Paired changes do not isolate the effect of the cap.',
+      'Token distributions include verified attempts only. Cold status requires zero reads across all four repeat arms.',
+    ],
   };
 }

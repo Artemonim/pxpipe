@@ -4,7 +4,7 @@ import { isDeepStrictEqual as same } from 'node:util';
 import { hash, hasUnpricedComponents, routeAssessment } from './w1-traffic.mjs';
 import { H, STUDIO } from './w2-plan.mjs';
 import { requireW3History } from './w3-journal.mjs';
-import { buildPlan, grade, LIMIT, PRICES, STAGES, WAVE } from './w4-plan.mjs';
+import { buildPlan, grade, PRICES, REPEAT, WAVE } from './w4-plan.mjs';
 
 const floors = [
   [150540, '95b1c2759fb54e954e2f81e125dc161d772607e9cb658b9ceb075e18f23c3473'],
@@ -186,7 +186,7 @@ export function validEnvelope(r, reserve, wave, validId, withImages = false) {
 }
 
 export function validResult(r, reserve, gold) {
-  if (!validEnvelope(r, reserve, WAVE, (id) => gen(id) === id)) return false;
+  if (![WAVE, REPEAT.wave].includes(reserve.wave) || !validEnvelope(r, reserve, reserve.wave, (id) => gen(id) === id)) return false;
   const { slots } = r;
   if (slots !== null && (!Array.isArray(slots) || !r.response_shape || r.finish !== 'stop' || slots.length !== gold.length
       || !slots.every((s, i) => ['matched', 'refused', 'other'].includes(s) && !(gold[i] === null && s === 'matched')))) return false;
@@ -200,18 +200,18 @@ export function blocked(record) {
 }
 
 export function experiment(plan, at) {
-  return { event: 'experiment', wave: WAVE, version: 4, plan_sha256: plan.id, nonce: plan.id.slice(0, 32), at };
+  return { event: 'experiment', wave: plan.wave, version: 4, plan_sha256: plan.id, nonce: plan.id.slice(0, 32), at };
 }
-export function reservation(job, catalog, at) {
-  return { event: 'reserve', wave: WAVE, ...job.audit, timing: job.timing, catalog, at };
+export function reservation(job, catalog, at, wave = WAVE) {
+  return { event: 'reserve', wave, ...job.audit, timing: job.timing, catalog, at };
 }
 
 /** A stage consumes a prefix of its own immutable schedule. A failed technical attempt permanently seals it. */
-export function parseW4Journal(contents, charged) {
-  const plan = buildPlan();
+export function parseW4Journal(contents, charged, wave = WAVE) {
+  const plan = buildPlan(wave);
   const records = new Map();
   const generations = new Set();
-  const stages = new Map(STAGES.map((s) => [s, []]));
+  const stages = new Map([...plan.byStage.keys()].map((s) => [s, []]));
   let accounted = 0;
   let lastAt = 0;
   const lines = contents.slice(0, -1).split('\n');
@@ -219,7 +219,7 @@ export function parseW4Journal(contents, charged) {
     const invalid = () => { throw new Error('Invalid W4 journal at row ' + (i + 1) + '.'); };
     let r;
     try { r = JSON.parse(line); } catch { invalid(); }
-    if (r?.wave !== WAVE || !integer(r.at) || r.at < lastAt) invalid();
+    if (r?.wave !== wave || !integer(r.at) || r.at < lastAt) invalid();
     lastAt = r.at;
     if (i === 0) {
       if (!same(r, experiment(plan, r.at))) invalid();
@@ -228,13 +228,13 @@ export function parseW4Journal(contents, charged) {
       const jobs = plan.byStage.get(r.stage);
       const job = jobs?.[prior.length];
       if (!job || prior.some(blocked) || records.has(r.id) || !validCatalog(r.catalog, job.audit.tier)
-          || !same(r, { ...reservation(job, r.catalog, r.at), timing: r.timing })
+          || !same(r, { ...reservation(job, r.catalog, r.at, wave), timing: r.timing })
           || Object.keys(r.timing ?? {}).length !== 2 || amount(r.timing.index_ms) === null || amount(r.timing.select_ms) === null
           || ((r.stage !== 'confirm' || prior.some(({ reserve: p }) => p.chat === r.chat && p.arm === r.arm))
             && r.timing.index_ms !== 0)) invalid();
-      if (r.stage !== 'confirm' && !prior.length && accounted + jobs.reduce((n, j) => n + j.audit.reserve_nusd, 0) > LIMIT) invalid();
+      if (r.stage !== 'confirm' && !prior.length && accounted + jobs.reduce((n, j) => n + j.audit.reserve_nusd, 0) > plan.limit) invalid();
       accounted += r.reserve_nusd;
-      if (accounted > LIMIT) invalid();
+      if (accounted > plan.limit) invalid();
       const record = { reserve: r };
       records.set(r.id, record);
       prior.push(record);
@@ -249,5 +249,5 @@ export function parseW4Journal(contents, charged) {
       accounted += charged(record) - record.reserve.reserve_nusd;
     }
   }
-  return { records, preflights: new Map(), nonce: plan.id.slice(0, 32), accounted };
+  return { records, preflights: new Map(), nonce: plan.id.slice(0, 32), accounted, sha256: hash(contents) };
 }

@@ -8,6 +8,9 @@ export const WAVE = 'w4.text';
 export const LIMIT = 1_100_000_000;
 export const CAP = 320;
 const FROZEN_PLAN = '4c552c84c647a86aef35dc17062d05b1ba815201394c512ce5a5e4ee953b751f';
+export const REPEAT = Object.freeze({ wave: 'w4.text-10k', limit: 3_000_000_000, cap: 10_000,
+  original_sha256: 'e8ba312f2079471cbbe235361f123dc79268aede4f7e871bf44bc639aae5371f',
+  plan_sha256: 'b0a02c54d282f64c2d4c451a2e6dbe27b4bcc8bdc492c38a050d8c77ff880d20' });
 export const STAGES = ['confirm', 'cache-flex', 'cache-default'];
 export const PRICES = {
   flex: { tag: STUDIO + '/flex', input: 750, read: 37.5, output: 3750, writeUpper: 42 },
@@ -21,19 +24,21 @@ const FORMAT = { type: 'json_schema', json_schema: { name: 'prices', strict: tru
 const signature = (value) => hash(JSON.stringify(value));
 
 /** All arms share the same framing, anchor and question. Card indices never enter the messages. */
-function buildJob(cell, source, task, selection, timing, tier = 'flex') {
+function buildJob(cell, source, task, selection, timing, tier = 'flex', repeat = false) {
   const memory = selection.shown.map((i) => source.cards[i]).join('\n');
-  const prefix = [{ role: 'system', content: SYSTEM + '\nЗаписи:\n' + memory },
+  const marker = repeat ? '[' + hash(REPEAT.wave + '/' + cell.id).slice(0, 16) + ']\n' : '';
+  const cap = repeat ? REPEAT.cap : CAP;
+  const prefix = [{ role: 'system', content: marker + SYSTEM + '\nЗаписи:\n' + memory },
     { role: 'user', content: 'Готовы?' }, { role: 'assistant', content: 'Да.' }];
   const messages = [...prefix, { role: 'user', content: task.question }];
-  const prepared = prepareRequest({ model: H, serviceTier: tier, effort: 'low', maxTokens: CAP,
+  const prepared = prepareRequest({ model: H, serviceTier: tier, effort: 'low', maxTokens: cap,
     messages, responseFormat: FORMAT });
   const body = JSON.parse(prepared.wire);
   body.provider.max_price.request = 0;
   const wire = JSON.stringify(body);
   const rate = PRICES[tier];
   const audit = { ...cell, ...prepared.audit, wire_sha256: hash(wire), wire_bytes: Buffer.byteLength(wire),
-    reserve_nusd: prepared.audit.prompt_bound * (rate.input + rate.writeUpper) + CAP * rate.output,
+    reserve_nusd: prepared.audit.prompt_bound * (rate.input + rate.writeUpper) + cap * rate.output,
     archive_sha256: signature(source.cards), prefix_sha256: signature(prefix), question_sha256: hash(task.question),
     prefix_content_o200k: prefix.reduce((n, m) => n + countTokens(m.content), 0),
     source_o200k: countTokens(source.cards.join('\n')), shown_o200k: countTokens(memory),
@@ -42,7 +47,9 @@ function buildJob(cell, source, task, selection, timing, tier = 'flex') {
 }
 
 /** Rotate both question kind and first arm. Local timing is excluded from the reproducibility hash. */
-export function buildPlan() {
+export function buildPlan(wave = WAVE) {
+  const repeat = wave === REPEAT.wave;
+  if (!repeat && wave !== WAVE) throw new Error('Unknown W4 text protocol.');
   const jobs = [];
   for (const [i, source] of textChats().entries()) {
     const indexes = new Map(ARMS.map((arm) => {
@@ -61,11 +68,11 @@ export function buildPlan() {
         const { chat } = source;
         const { kind } = task;
         jobs.push(buildJob({ stage: 'confirm', chat, kind, arm, id: [chat, kind, arm].join('/') },
-          source, task, selection, timing));
+          source, task, selection, timing, 'flex', repeat));
       }
     }
   }
-  for (const tier of ['flex', 'default']) {
+  for (const tier of repeat ? [] : ['flex', 'default']) {
     const stage = 'cache-' + tier;
     const source = cacheDesk(tier);
     for (const [i, task] of source.tasks.entries()) {
@@ -76,10 +83,13 @@ export function buildPlan() {
       jobs.push(job);
     }
   }
-  const id = signature({ protocol: 2, policy: POLICY, prices: PRICES, schedule: jobs.map(({ audit, gold }) => ({ audit, gold })) });
-  if (id !== FROZEN_PLAN) throw new Error('W4 plan drift. Check the frozen methods and dependencies before dispatch. Computed SHA-256 ' + id);
+  const protocol = repeat ? { wave, original: FROZEN_PLAN, limit: REPEAT.limit } : 2;
+  const id = signature({ protocol, policy: POLICY, prices: PRICES, schedule: jobs.map(({ audit, gold }) => ({ audit, gold })) });
+  if (id !== (repeat ? REPEAT.plan_sha256 : FROZEN_PLAN)) {
+    throw new Error('W4 plan drift. Check the frozen methods and dependencies before dispatch. Computed SHA-256 ' + id);
+  }
   const byStage = Map.groupBy(jobs, (job) => job.audit.stage);
-  return { id, jobs, byStage };
+  return { id, jobs, byStage, wave, limit: repeat ? REPEAT.limit : LIMIT };
 }
 
 /** Discard the raw answer. Preserve per-slot type and equality for audit, including a correctly absent slot. */

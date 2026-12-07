@@ -19,7 +19,7 @@ import { DIRECT, REPEATS, repeatCells, STUDIES } from './w2-repeat-plan.mjs';
 import { parseDirect } from './w2-direct-journal.mjs';
 import { CACHE_EXTRA, LEDGER_LIMITS as W3_LIMITS, LIMITS as W3_LEGACY, LOW_10K, RERUN } from './w3-plan.mjs';
 import { validW3Block, validW3CanaryRecovery, validW3Reconciliation, validW3Reservation, validW3Result } from './w3-journal.mjs';
-import { LIMIT as W4_LIMIT, WAVE as W4_TEXT } from './w4-plan.mjs';
+import { LIMIT as W4_LIMIT, REPEAT as W4_REPEAT, WAVE as W4_TEXT } from './w4-plan.mjs';
 import { parseW4Journal } from './w4-journal.mjs';
 import { LIMIT as OPTICS_LIMIT, WAVE as OPTICS } from './w4-optics-plan.mjs';
 import { CONFIRM as OPTICS_CONFIRM } from './w4-optics-confirm-plan.mjs';
@@ -44,6 +44,7 @@ const LIMITS = new Map([
   ...STUDIES,
   ...W3_LIMITS,
   [W4_TEXT, W4_LIMIT],
+  [W4_REPEAT.wave, W4_REPEAT.limit],
   [OPTICS, OPTICS_LIMIT],
   [OPTICS_CONFIRM.wave, OPTICS_CONFIRM.limit],
   [OPTICS_NATURAL.wave, OPTICS_NATURAL.limit],
@@ -182,7 +183,7 @@ function parseJournal(path, wave, cellsById, historicalRead = false) {
   // * A pre-existing Windows checkout can carry CRLF separators. Preserve every byte inside each JSON row.
   if (historicalRead) contents = contents.replaceAll('\r\n', '\n');
   if (DIRECT.has(wave)) return parseDirect(contents, wave, charged);
-  if (wave === W4_TEXT) return parseW4Journal(contents, charged);
+  if (wave === W4_TEXT || wave === W4_REPEAT.wave) return parseW4Journal(contents, charged, wave);
   if (wave === OPTICS) return parseOpticsJournal(contents, charged);
   if (wave === OPTICS_CONFIRM.wave) return parseOpticsJournal(contents, charged, OPTICS_CONFIRM);
   if (wave === OPTICS_NATURAL.wave) return parseNaturalJournal(contents, charged);
@@ -275,6 +276,7 @@ export function loadPhase(journal, wave, cells) {
     const sibling = parseJournal(join(folder, file), siblingWave, null, isBoundedW1(wave) && !isBoundedW1(siblingWave));
     if (active.related && (W2_LIMITS.has(siblingWave) || STUDIES.has(siblingWave))) active.related.set(siblingWave, sibling);
     if (wave === IMPLICIT && siblingWave === 'w1.1-10k') active.screen = sibling;
+    if (wave === W4_REPEAT.wave && siblingWave === W4_TEXT) active.originalW4 = sibling;
     if (RERUN.get(siblingWave) === wave || originalWave(wave) === siblingWave) active.legacyRecords = sibling.records;
     if (isCiWave(siblingWave)) ciJournals.push(sibling);
     phaseAccounted += sibling.accounted;
