@@ -163,6 +163,27 @@ if (!decision.allowed) throw new Error(decision.reason);
 
 Пункты плана не вычёркиваются в одностороннем порядке. Препятствие с фактами и вариантами идёт Архитектору.
 
+## Офлайн-сводки V5-W1 / V5-W1.1
+
+Только чтение журналов (без сети и без `.env`):
+
+```bash
+node eval/cyrillic-gemini4/v5/w1-report.mjs
+node eval/cyrillic-gemini4/v5/w1-photos.mjs --report
+node eval/cyrillic-gemini4/v5/w1-cache.mjs --report
+node eval/cyrillic-gemini4/v5/w1-cache.mjs --report --legacy
+```
+
+Живые прогоны V5-W1.1 (ключи в `.env`; эксклюзивный lock `raw-w1-3-v2.jsonl.lock` у `w1-cache.mjs`):
+
+```bash
+node eval/cyrillic-gemini4/v5/w1-cache.mjs --live --stage pilot
+node eval/cyrillic-gemini4/v5/w1-cache.mjs --live --stage stage-2
+node eval/cyrillic-gemini4/v5/w1-video.mjs --b1-v2 --live --route direct
+```
+
+Журналы: `raw-w1-1.jsonl`, `raw-w1-3.jsonl` (legacy), `raw-w1-3-v2.jsonl`, `raw-w1-2-b1-v2.jsonl`; сбойные дубликаты `raw-w1-*.discarded-429.jsonl` в таблицу волн не входят.
+
 ## Тесты
 
 Поведенческие тесты — файлы `*.test.mjs` внутри `eval/cyrillic-gemini4/v5/`. Их подхватывает:

@@ -6,7 +6,41 @@
  * This module does not redact. Dispatch stores already-redacted audit and diagnostic text.
  */
 
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { appendFileSync, closeSync, existsSync, fstatSync, lstatSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { hostname } from 'node:os';
+
+/** Holds the adjacent exclusive writer lock across replay, dispatch and append. */
+export async function withJournalLock(filePath, work) {
+  if (typeof work !== 'function') throw new TypeError('journal lock requires a callback');
+  const path = `${filePath}.lock`;
+  const owner = { host: hostname(), pid: process.pid, started_at: new Date().toISOString(), token: randomUUID() };
+  const marker = JSON.stringify(owner);
+  let fd;
+  let published = false;
+  try {
+    fd = openSync(path, 'wx', 0o600);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error(`Writer lock exists: ${path}. Inspect its host, PID and start time. If metadata is incomplete, quiesce all writers first. Only after verifying the owner has stopped and excluding other starters, remove this exact lock and rerun the same stage.`);
+  }
+  try {
+    writeFileSync(fd, marker, 'utf8');
+    published = true;
+    return await work();
+  } finally {
+    try {
+      const ours = fstatSync(fd, { bigint: true });
+      const current = lstatSync(path, { bigint: true });
+      if (ours.ino !== current.ino || ours.dev !== current.dev || (published && readFileSync(path, 'utf8') !== marker)) {
+        throw new Error(`Writer lock changed ownership: ${path}. Replacement left intact.`);
+      }
+      unlinkSync(path);
+    } finally {
+      closeSync(fd);
+    }
+  }
+}
 
 /**
  * @typedef {object} JournalRecord

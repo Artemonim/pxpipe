@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { makeResultRecord } from './journal-v5.mjs';
+import { DailyBudgetGuard } from './budget-v5.mjs';
+import { submitBatch } from './batch-v5.mjs';
+import { createJournal, makeResultRecord } from './journal-v5.mjs';
 import { parseModelJson } from './json-parse.mjs';
 import {
   WAVE as PHOTOS_WAVE,
@@ -9,8 +13,10 @@ import {
 } from './w1-photos.mjs';
 import {
   WAVE as VIDEO_WAVE,
+  buildB1V2Plan,
   gradeTargets,
   stageBSummary,
+  summarizeB1V2,
 } from './w1-video.mjs';
 import {
   WAVE as CACHE_WAVE,
@@ -19,8 +25,10 @@ import {
 } from './w1-cache.mjs';
 import {
   WAVE as STACK_WAVE,
+  assemblePrompt,
   buildCells,
   buildScenarios,
+  goldRetained,
   gradeActions,
   summarizeRecords,
 } from './w1-stack.mjs';
@@ -168,8 +176,8 @@ describe('W1 measurement regressions', () => {
     expect(videoGrade.target_grades[0].exact).toBe(true);
   });
 
-  // * Defect: a zero-cache aged arm must not pass when its paired control has a high cached share.
-  it('photo age probe flags a broken cache prefix from paired cached ratios', () => {
+  // * Defect: an aged prompt below 4096 is the cold-prefix observation, not grounds to discard the pair.
+  it('photo age probe pairs a cached control with a cold 2450-token aged arm without global diagnosis', () => {
     const rows = [
       resultRow({
         wave: PHOTOS_WAVE,
@@ -177,7 +185,8 @@ describe('W1 measurement regressions', () => {
         arm: 'age_high_low',
         at: 10,
         raw: '{"answers":[]}',
-        usage: { prompt_tokens: 10_000, cached_tokens: 9_000 },
+        usage: { prompt_tokens: 6_000, cached_tokens: 4_500 },
+        observedUsd: 0.01,
         policy: 'age_high_low',
         ...photoAnswerFields('age-chat', 'control'),
       }),
@@ -187,23 +196,56 @@ describe('W1 measurement regressions', () => {
         arm: 'age_high_low',
         at: 20,
         raw: '{"answers":[]}',
-        usage: { prompt_tokens: 10_000, cached_tokens: 0 },
+        usage: { prompt_tokens: 2_450, cached_tokens: 0 },
+        observedUsd: 0.011,
         policy: 'age_high_low',
         ...photoAnswerFields('age-chat', 'aged'),
       }),
     ];
 
-    const age = summarizePhotos(rows).policies.age_high_low;
+    const summary = summarizePhotos(rows);
+    const age = summary.policies.age_high_low;
 
-    // * Control share = 9000/10000 = 0.9; aged share = 0; aged/control = 0.
+    // * Independent oracle: 4500/6000 = 0.75, aged = 0, and (0.011 - 0.010) / 0.010 = 0.10.
     expect(age).toMatchObject({
-      cache_share_control: 0.9,
+      cache_share_control: 0.75,
       cache_share_aged: 0,
       cache_share_ratio: 0,
       cache_paired_chats: 1,
+      cache_below_floor: 0,
+      cache_control_hits: 1,
+      cache_aged_hits: 0,
       cache_prefix_broken: true,
-      diagnosis_required: true,
+      diagnosis_required: false,
     });
+    expect(age.cache_spend_delta_ratio).toBeCloseTo(0.1, 12);
+    expect(summary.diagnosis_required).toEqual([]);
+  });
+
+  // * Defect: the archived cache break must not hide the independent low-reload winner or its positive paired spend regression.
+  it('photo archive preserves the measured cache break and the low_reload_high winner', () => {
+    const journalPath = fileURLToPath(new URL('./raw-w1-1.jsonl', import.meta.url));
+    const before = readFileSync(journalPath);
+    const records = createJournal(journalPath).readAll();
+
+    const summary = summarizePhotos(records);
+    const age = summary.policies.age_high_low;
+
+    // * Architect oracle in DESIGN §3-A: 15/16 control hits collapse to 0/16 aged hits; control median is about 0.570.
+    expect(age.cache_paired_chats).toBeGreaterThanOrEqual(13);
+    expect(age.cache_control_hits).toBe(15);
+    expect(age.cache_aged_hits).toBe(0);
+    expect(age.cache_share_control).toBeCloseTo(0.570, 3);
+    expect(age.cache_share_aged).toBe(0);
+    expect(age.cache_share_ratio).toBe(0);
+    expect(age.cache_prefix_broken).toBe(true);
+    expect(age.cache_spend_delta_ratio).toBeGreaterThan(0);
+    expect(summary).toMatchObject({
+      verdict: 'WINNER',
+      winner: 'low_reload_high',
+      diagnosis_required: [],
+    });
+    expect(readFileSync(journalPath)).toEqual(before);
   });
 
   // * Defect: a 429 retry and its 200 completion must not double-count a Stage B cell or its targets.
@@ -641,6 +683,162 @@ describe('W1 stack numeric-string rule grading', () => {
       exact: false,
       type_coerced: true,
       false_sanction: true,
+    });
+  });
+});
+
+
+describe('W1.1-B stack prompt and archive evidence', () => {
+  // * Defect: filling top-k with a score-zero K03 silently supplies paid evidence that retrieval did not find.
+  it('conv-meadow real prompt omits zero-score K03 and reports the gold card missing', () => {
+    const scenario = buildScenarios().find((item) => item.scenario_id === 'conv-meadow');
+    expect(scenario?.context.kb_ids).toEqual(['K03']);
+
+    const assembled = assemblePrompt(scenario, 'step1_schema');
+    const retention = goldRetained(scenario, assembled.shown);
+
+    expect(assembled.shown.kb_ids).not.toContain('K03');
+    expect(assembled.messages.some((message) => message.content.includes('K03 |'))).toBe(false);
+    expect(retention.retained).toBe(false);
+    expect(retention.missing.kb).toEqual(['K03']);
+  });
+
+  // * Defect: character estimates and reassembled prompts must not overwrite measured cache, coercion, or archive exactness.
+  it('stack archive keeps measured coercions and cache above the floor while preserving exact provenance', () => {
+    const journalPath = fileURLToPath(new URL('./raw-w1-5.jsonl', import.meta.url));
+    const before = readFileSync(journalPath);
+    const records = createJournal(journalPath).readAll();
+    const storedStepExact = records.filter((row) => row.event === 'result'
+      && row.arm === 'step1_schema' && row.ok === true && row.http_status === 200 && row.exact === true).length;
+
+    const summary = summarizeRecords(records);
+    const step = summary.arms.step1_schema;
+
+    // * DESIGN §3-B independently names 3/24, 1/24, 0/24 and requires measured cached tokens above 4096.
+    expect(summary.arms.step1_noschema).toMatchObject({ type_coerced_count: 3, type_coerced_rate: 3 / 24 });
+    expect(summary.arms.old_full_noschema).toMatchObject({ type_coerced_count: 1, type_coerced_rate: 1 / 24 });
+    expect(step).toMatchObject({
+      type_coerced_count: 0,
+      type_coerced_rate: 0,
+      prefix_below_4096: false,
+      exact_count: storedStepExact,
+    });
+    expect(step.cached_tokens_median).toBeGreaterThan(4096);
+    expect(step.prompt_tokens.median).toBeGreaterThan(step.cached_tokens_median);
+    expect(step.prefix_tokens_est.median).toBeLessThan(4096);
+    expect(summary.prefix_below_4096.warning).toBe(false);
+    expect(summary.retrieval_provenance).toMatchObject({
+      source: 'stored_journal_fields',
+      reassembled: false,
+      regraded_with_new_retrieval: false,
+    });
+    expect(summary.retrieval_provenance.conv_meadow_k03_shown_on_exact_rows).toBeGreaterThan(0);
+    expect(readFileSync(journalPath)).toEqual(before);
+  });
+});
+
+
+describe('W1.1-D B1 source-frame billing and ITT', () => {
+  // * Defect: a paid failed attempt must stay in group USD while only the successful sample enters science.
+  it('B1 divides one 26-frame contact sheet by 26 and retains failed-attempt spend without doubling science', () => {
+    const plan = buildB1V2Plan();
+    const cell = plan.cells.find((item) => item.arm === 'contact_sheet' && item.set_size === 26);
+    const common = {
+      wave: VIDEO_WAVE,
+      cellId: cell.cell_id,
+      arm: cell.arm,
+      stage: 'B1',
+      route: 'direct',
+      follow_up: 'b1-v2',
+      protocol: cell.protocol,
+      pair_id: cell.pair_id,
+      set_id: cell.set_id,
+      set_size: 26,
+      source_frames: 26,
+      carrier_images: 1,
+      billing_denominator: 26,
+      targets_exact: 3,
+      targets_total: 3,
+    };
+    const records = [
+      resultRow({
+        ...common,
+        at: 1,
+        ok: false,
+        httpStatus: 429,
+        raw: '',
+        observedUsd: 0.004,
+        usage: { prompt_tokens: 1_500, image_tokens: 1_080 },
+      }),
+      resultRow({
+        ...common,
+        at: 2,
+        raw: '{"answers":[]}',
+        observedUsd: 0.026,
+        usage: { prompt_tokens: 1_500, image_tokens: 1_080 },
+      }),
+    ];
+
+    const summary = summarizeB1V2(plan, { mode: 'report', records, journalPresent: true });
+    const group = summary.groups.find((item) => item.arm === 'contact_sheet' && item.set_size === 26);
+    const pair = summary.pairs.find((item) => item.pair_id === cell.pair_id).arms.contact_sheet;
+
+    // * Independent oracle: one sheet bills 1080/26 tokens and $0.026/26; group ITT adds the failed $0.004 once.
+    expect(pair).toMatchObject({
+      carrier_images: 1,
+      source_frames: 26,
+      sample: true,
+      modality_tokens: 1080,
+      modality_tokens_per_source_frame: 1080 / 26,
+      usd: 0.026,
+      usd_per_source_frame: 0.026 / 26,
+    });
+    expect(group).toMatchObject({
+      n: 4,
+      samples: 1,
+      itt_exact: 3,
+      itt_total: 12,
+      modality_tokens: 1080,
+      modality_tokens_per_source_frame: 1080 / 26,
+      usd: 0.030,
+      usd_per_source_frame: 0.030 / 26,
+    });
+  });
+});
+
+
+describe('W1.1-B Batch builder and ledger integration', () => {
+  // * Defect: a lower probe cap or a summary booked beside task results can bypass the daily stop or double-charge it.
+  it('batch builder defaults to 10000 and journal replay charges three task results once before stopping above $40', async () => {
+    let wire;
+    const submitted = await submitBatch({
+      apiKey: 'synthetic-google-key',
+      requests: [{ key: 'task-1', contents: [{ role: 'user', parts: [{ text: 'synthetic' }] }] }],
+      fetchImpl: async (_url, init) => {
+        wire = JSON.parse(init.body);
+        return new Response(JSON.stringify({ name: 'batches/synthetic', metadata: { state: 'BATCH_STATE_PENDING' } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+
+    expect(submitted.ok).toBe(true);
+    expect(wire.batch.input_config.requests.requests[0].request.generationConfig.maxOutputTokens).toBe(10_000);
+
+    const at = Date.parse('2026-12-08T12:00:00Z');
+    const rows = [20, 20, 1].map((observed_usd, index) => JSON.stringify({
+      event: 'result', at: at + index, observed_usd,
+    }));
+    rows.push(JSON.stringify({ event: 'summary', at: at + 3, total_estimated_usd: 41 }));
+    const guard = new DailyBudgetGuard({ now: () => at });
+    guard.loadFromJournalLines(rows);
+
+    // * Independent arithmetic: 20 + 20 + 1 = 41; total_estimated_usd is a report of those rows, not a fourth charge.
+    expect(guard.summary()).toMatchObject({ total_spent_usd: 41, calls: 3, tripped: true });
+    expect(guard.canDispatch({ estimatedNextCallUsd: 0 })).toMatchObject({
+      allowed: false,
+      reason: 'daily_soft_stop_reached',
     });
   });
 });

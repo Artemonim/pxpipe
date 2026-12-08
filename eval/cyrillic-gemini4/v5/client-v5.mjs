@@ -49,7 +49,7 @@ const PACING_TOKEN_WINDOW_MS = 60_000;
 const PACING_TPM_WAIT_CAP_MS = 120_000;
 
 /** Prompt-token estimate is character length divided by this factor. */
-const PACING_CHARS_PER_TOKEN = 3.3;
+export const PACING_CHARS_PER_TOKEN = 3.3;
 
 /** Extra attempts after the first when the status is HTTP 429. Four attempts in total. */
 const RATE_LIMIT_RETRY_CAP = 3;
@@ -141,6 +141,7 @@ export const MODELS = Object.freeze({
  * @property {string|null} service_tier
  * @property {string|null} effort
  * @property {boolean} ok
+ * @property {string|null} [outcome_code] OpenRouter failure category, including a truncated response.
  * @property {number|null} http_status
  * @property {number|null} api_ms Duration of the final attempt only.
  * @property {number} queue_wait_ms Pacing sleep, pace-lock wait, OpenRouter lane wait, and retry backoff. Attempt durations are excluded.
@@ -872,7 +873,7 @@ function openRouterPromptChars(source) {
  */
 function directPromptChars(source) {
   if (Object.hasOwn(source, 'promptCharsEstimate')) return requiredPromptChars(source.promptCharsEstimate);
-  let chars = jsonCharLength(source.parts ?? []);
+  let chars = jsonCharLength(source.contents ?? source.parts ?? []);
   if (source.systemInstruction != null) chars += jsonCharLength(source.systemInstruction);
   return chars;
 }
@@ -935,6 +936,28 @@ function pacingDelayMs(now, nextTokens) {
   const intervalWait = sinceStart >= minIntervalMs ? 0 : minIntervalMs - sinceStart;
   const tokenWait = tokenWindowWaitMs(now, nextTokens, tpmLimit);
   return Math.max(0, intervalWait, tokenWait);
+}
+
+/** Forecasts serial POST starts without reserving capacity. Token counts include media, not base64 bytes. */
+export function forecastPacedStarts(requests, now = Date.now(), history = promptReservations, lastStart = lastDispatchStartMs) {
+  const { minIntervalMs, tpmLimit } = pacingEnv();
+  let available = now;
+  let last = lastStart;
+  let samples = [...history];
+  return requests.map(({ earliest, tokens, duration }) => {
+    let start = Math.max(available, earliest, last ? last + minIntervalMs : 0);
+    samples = samples.filter((item) => item.at + PACING_TOKEN_WINDOW_MS > start);
+    let total = samples.reduce((sum, item) => sum + item.tokens, tokens);
+    for (const sample of samples) {
+      if (total <= tpmLimit) break;
+      start = Math.max(start, sample.at + PACING_TOKEN_WINDOW_MS);
+      total -= sample.tokens;
+    }
+    samples.push({ at: start, tokens });
+    last = start;
+    available = start + duration;
+    return start;
+  });
 }
 
 /**
@@ -1230,7 +1253,7 @@ export async function pacedRetry(fn, options = {}) {
  * Validation, a missing research key, the missing-cost breaker, and `syntheticConfirmed !== true` throw before or instead of a journal row.
  * An omitted `seed` keeps the v3 default seed. `reasoning.exclude` is false so the synthetic archive can store the summary.
  * `allowLowImageTokens` defaults to true because v5 measures low-detail and tiny images below the v3 1000-token floor.
- * @param {{ client?: OpenRouterClientV3, model: string, effort?: string, serviceTier?: string, messages: object[], responseFormat?: object|null, ablation?: boolean, maxTokens?: number, temperature?: number, seed?: number|null, fetchImpl?: typeof fetch, syntheticConfirmed?: boolean, envPath?: string, allowLowImageTokens?: boolean, allowSafetyRefusal?: boolean, promptCharsEstimate?: number, pacing?: { enabled?: boolean, maxRetries?: number } }} spec
+ * @param {{ client?: OpenRouterClientV3, model: string, effort?: string, serviceTier?: string, messages: object[], tools?: object[], responseFormat?: object|null, ablation?: boolean, maxTokens?: number, temperature?: number, seed?: number|null, fetchImpl?: typeof fetch, syntheticConfirmed?: boolean, envPath?: string, allowLowImageTokens?: boolean, allowSafetyRefusal?: boolean, promptCharsEstimate?: number, pacing?: { enabled?: boolean, maxRetries?: number } }} spec
  * @returns {Promise<NormalizedDispatch>}
  */
 export async function dispatchOpenRouter(spec) {
@@ -1276,6 +1299,7 @@ function prepareOpenRouterDispatch(spec) {
     allowLowImageTokens: source.allowLowImageTokens !== false,
     extraBody: routeExtraBody(tier),
   };
+  if (source.tools != null) completionSpec.tools = source.tools;
   if (Object.hasOwn(source, 'seed')) completionSpec.seed = source.seed;
   if (source.allowSafetyRefusal === true) completionSpec.allowSafetyRefusal = true;
   assertPinnedRoute(buildCompletionBodyV3(/** @type {Parameters<typeof buildCompletionBodyV3>[0]} */ (completionSpec)), tier);
@@ -1354,7 +1378,7 @@ async function executeOpenRouterDispatch(ready) {
   const usage = result || payload
     ? usageFromOpenRouter(result?.usage, plainObject(payload) ? /** @type {{ usage?: unknown }} */ (payload).usage : null)
     : emptyUsage();
-  const observedUsd = finiteCount(result?.usage?.cost);
+  const observedUsd = finiteCount(result?.usage?.cost) ?? finiteCount(payload?.usage?.cost);
   const diagnostics = extractErrorDiagnostics(
     { status: httpStatus, headers: snapshot?.headers ?? null },
     payload ?? (snapshot?.invalidJson ? { error: { message: 'upstream returned invalid JSON' } } : null),
@@ -1377,6 +1401,7 @@ async function executeOpenRouterDispatch(ready) {
   });
   return {
     route: 'openrouter',
+    outcome_code: error?.code ?? null,
     model: /** @type {string} */ (source.model),
     service_tier: observedTier ?? tier,
     effort: typeof effort === 'string' ? effort : null,
@@ -1559,9 +1584,9 @@ function resolveGoogleKey(apiKey, researchEnv) {
  * `candidates[0].finishReason === 'MAX_TOKENS'` also sets `ok` false and keeps the candidate text and audit.
  * That refusal still keeps a non-null `error_message` carrying the block reason or an empty-content label.
  * Candidate text is parsed with `parseModelJson`. Thought parts become `reasoning_summary`.
- * `promptCharsEstimate` defaults to the JSON length of `parts`, plus `systemInstruction` when it is present.
+ * `promptCharsEstimate` defaults to the JSON length of `contents` or `parts`, plus `systemInstruction` when it is present.
  * `pacing.enabled: false` skips the interval and TPM waits. `pacing.maxRetries` replaces the retry caps.
- * @param {{ model: string, parts: object[], responseSchema?: object|null, ablation?: boolean, allowBlockedRefusal?: boolean, systemInstruction?: string|object|null, thinkingLevel?: string, maxOutputTokens?: number, fetchImpl?: typeof fetch, apiKey?: string, syntheticConfirmed?: boolean, envPath?: string, promptCharsEstimate?: number, pacing?: { enabled?: boolean, maxRetries?: number } }} spec
+ * @param {{ model: string, parts?: object[], contents?: {role: 'user'|'model', parts: object[]}[], responseSchema?: object|null, ablation?: boolean, allowBlockedRefusal?: boolean, systemInstruction?: string|object|null, thinkingLevel?: string, maxOutputTokens?: number, fetchImpl?: typeof fetch, apiKey?: string, syntheticConfirmed?: boolean, envPath?: string, promptCharsEstimate?: number, pacing?: { enabled?: boolean, maxRetries?: number } }} spec
  * @returns {Promise<NormalizedDispatch>}
  */
 export async function dispatchDirectGoogle(spec) {
@@ -1588,7 +1613,18 @@ function prepareDirectGoogle(spec) {
   }
   const model = /** @type {string} */ (source.model);
   const bare = bareGoogleModel(model);
-  const parts = assertGoogleParts(source.parts);
+  let contents;
+  if (source.contents === undefined) {
+    contents = [{ role: 'user', parts: assertGoogleParts(source.parts) }];
+  } else {
+    if (source.parts !== undefined || !Array.isArray(source.contents) || source.contents.length === 0) {
+      throw new TypeError('provide either parts or a nonempty contents array');
+    }
+    contents = source.contents.map((turn) => {
+      if (turn?.role !== 'user' && turn?.role !== 'model') throw new TypeError('invalid Google content role');
+      return { role: turn.role, parts: assertGoogleParts(turn.parts) };
+    });
+  }
   const maxOutputTokens = source.maxOutputTokens === undefined ? DEFAULT_MAX_TOKENS : source.maxOutputTokens;
   if (!Number.isSafeInteger(maxOutputTokens) || /** @type {number} */ (maxOutputTokens) < 1) {
     throw new TypeError('maxOutputTokens must be a positive safe integer');
@@ -1617,7 +1653,7 @@ function prepareDirectGoogle(spec) {
   }
   /** @type {Record<string, unknown>} */
   const body = {
-    contents: [{ role: 'user', parts }],
+    contents,
     generationConfig,
   };
   if (systemInstruction) body.systemInstruction = systemInstruction;

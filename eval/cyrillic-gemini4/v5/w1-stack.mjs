@@ -64,7 +64,8 @@ export const ARM_INVALID_MIN_N = 10;
 export const INVALID_FORMAT_LIMIT = 0.05;
 
 /**
- * Character-estimate floor for a cacheable prefix. A shorter prefix is reported, not padded.
+ * Floor for a demonstrated cached prefix, in provider `cached_tokens`.
+ * `prefixTokensEst` (text characters / 2.86) does not clear or raise this floor.
  * @type {number}
  */
 export const PREFIX_TOKEN_FLOOR = 4096;
@@ -328,6 +329,7 @@ function tokenize(value) {
 
 /**
  * Scores every card. Gold ids are not an input. Score 0 means the query and the card share no stemmed token.
+ * Score 0 stays in this ranking so a miss is visible. Prompt assembly uses {@link bm25TopK}, which drops those rows.
  * @param {{ id: string, text: string }[]} docs
  * @param {string} query
  * @returns {{ doc: { id: string, text: string }, index: number, score: number }[]}
@@ -369,15 +371,18 @@ function bm25Ranked(docs, query) {
 }
 
 /**
- * Local BM25 over whole cards. Ties keep the earlier card.
- * A zero score still fills the prompt so the tail is non-empty, and retention does not treat that filler as a hit.
+ * Local BM25 over whole cards. Ties among positive scores keep the earlier card.
+ * A zero score shares no stemmed token and does not fill a remaining slot.
  * @param {{ id: string, text: string }[]} docs
  * @param {string} query
  * @param {number} [k]
  * @returns {{ id: string, text: string }[]}
  */
 export function bm25TopK(docs, query, k = TOP_K) {
-  return bm25Ranked(docs, query).slice(0, Math.max(0, k)).map((row) => row.doc);
+  return bm25Ranked(docs, query)
+    .filter((row) => row.score > 0)
+    .slice(0, Math.max(0, k))
+    .map((row) => row.doc);
 }
 
 /**
@@ -782,7 +787,8 @@ export function estimateCellUsd(messages) {
 }
 
 /**
- * System plus the fixed anchor turns, in estimated tokens. The variable tail is excluded.
+ * System plus the fixed anchor turns, as text characters / {@link CHARS_PER_TOKEN}.
+ * This is not provider `prompt_tokens` and not `cached_tokens`. The variable tail is excluded.
  * @param {{ role?: string, content?: unknown }[]} messages
  * @returns {number}
  */
@@ -809,7 +815,7 @@ function requiredCapabilityIds(scenario) {
 
 /**
  * Required ids are retained when the arm actually shows them.
- * A ranked slot counts only when the card's own score is positive. A zero-score filler is a miss.
+ * New prompts omit score 0 cards. A stored shown list that still contains one counts that card as a miss.
  * Full-corpus arms count every shown id, because those arms do not rank.
  * @param {object} scenario
  * @param {{ kb_ids: string[], memory_ids: string[], capability_ids: string[] }} shown
@@ -1275,7 +1281,8 @@ export function selfCheck() {
   const kbIds = KB_CARDS.map((card) => card.id);
   const memoryIds = MEMORY_REGISTER.map((card) => card.id);
   const capIds = CAPABILITY_CARDS.map((card) => card.id);
-  assert(countShownIds(step.messages.at(-1).content, kbIds) === TOP_K, 'Step1 KB is not top-3');
+  assert(countShownIds(step.messages.at(-1).content, kbIds) === step.shown.kb_ids.length, 'Step1 KB prompt does not match shown ids');
+  assert(step.shown.kb_ids.length < TOP_K, 'Step1 KB still pads zero-score cards to k');
   assert(countShownIds(noBm.messages.at(-1).content, kbIds) === KB_CARDS.length, 'no-BM25 arm is not the full KB');
   // * ROUTER_RULES names SECTION_KB in prose, so the card headers are the presence test.
   assert(countShownIds(step.messages[0].content, kbIds) === 0, 'Step1 system holds the KB');
@@ -1289,8 +1296,18 @@ export function selfCheck() {
   const dynTail = noDyn.messages.at(-1).content;
   assert(stepTail.indexOf('SECTION_CAPABILITIES') > stepTail.indexOf('SECTION_USER'), 'shortlist left the user tail');
   assert(dynTail.indexOf('SECTION_CAPABILITIES') > dynTail.indexOf('SECTION_USER'), 'full catalog left the shortlist slot');
-  assert(countShownIds(stepTail, capIds) === TOP_K, 'Step1 capability shortlist width drifted');
-  assert(step.shown.kb_ids.length === TOP_K && step.shown.memory_ids.length === TOP_K, 'Step1 shortlist width drifted');
+  assert(countShownIds(stepTail, capIds) === step.shown.capability_ids.length, 'Step1 capability prompt does not match shown ids');
+  assert(step.shown.capability_ids.length < TOP_K, 'Step1 capability shortlist still pads zero-score cards');
+  assert(step.shown.memory_ids.length === TOP_K, 'Step1 memory shortlist dropped positive cards');
+  // * conv-meadow/K03 shares no stemmed token. Score 0 does not occupy a shown slot.
+  const meadow = scenarios.find((scenario) => scenario.scenario_id === 'conv-meadow');
+  assert(meadow != null, 'conv-meadow missing');
+  const meadowPrompt = assemblePrompt(meadow, 'step1_schema');
+  const meadowGoldId = meadow.context.kb_ids[0];
+  assert(meadowPrompt.shown.kb_ids.length === 0, 'conv-meadow KB shortlist still fills k at score 0');
+  assert(!meadowPrompt.shown.kb_ids.includes(meadowGoldId), 'conv-meadow zero-score KB card is still shown');
+  const meadowRetention = goldRetained(meadow, meadowPrompt.shown);
+  assert(meadowRetention.retained === false && meadowRetention.missing.kb.includes(meadowGoldId), 'conv-meadow gold KB is not a miss');
   assert(stemToken('музейной') === stemToken('музейная'), 'inflection stem is not symmetric');
   assert(stemToken('речном') === stemToken('речной'), 'case ending stem drifted');
   assert(stemToken('ёлками') === stemToken('елками'), 'yo fold is not shared by the stemmer');
@@ -1444,6 +1461,37 @@ function rowSpend(row) {
 }
 
 /**
+ * @param {unknown} value
+ * @returns {value is number}
+ */
+function finiteNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/**
+ * The 4096 floor reads demonstrated cached_tokens. A cached 0 is a miss, not a prefix length.
+ * chars/2.86 does not raise or clear the flag when usage does not demonstrate a hit.
+ * Prompt tokens stay the full prompt and are not relabeled as the cached prefix.
+ * @param {object[]} armRows
+ * @returns {{ status: 'measured'|'unmeasured', demonstrated_hits: number, cached_tokens_median: number|null, compared_cached_median: number|null, below_4096: boolean|null }}
+ */
+function prefixFloorFromUsage(armRows) {
+  const cached = armRows
+    .map((row) => row.usage?.cached_tokens)
+    .filter(finiteNumber);
+  const hits = cached.filter((value) => value > 0);
+  const cachedMedian = median(cached);
+  const measured = hits.length > 0 && cachedMedian != null;
+  return {
+    status: measured ? 'measured' : 'unmeasured',
+    demonstrated_hits: hits.length,
+    cached_tokens_median: cachedMedian,
+    compared_cached_median: measured ? cachedMedian : null,
+    below_4096: measured ? cachedMedian < PREFIX_TOKEN_FLOOR : null,
+  };
+}
+
+/**
  * @param {object[]} rows
  * @param {string} arm
  * @returns {object}
@@ -1453,6 +1501,8 @@ function summarizeArm(rows, arm) {
   const n = armRows.length;
   const valid = armRows.filter((row) => row.invalid_format !== true).length;
   const exactRows = armRows.filter((row) => row.exact === true);
+  const coercedRows = armRows.filter((row) => row.type_coerced === true);
+  const floor = prefixFloorFromUsage(armRows);
   const tokens = armRows
     .map((row) => row.usage?.prompt_tokens)
     .filter((value) => typeof value === 'number' && Number.isFinite(value));
@@ -1482,6 +1532,9 @@ function summarizeArm(rows, arm) {
     valid_rate: n === 0 ? null : valid / n,
     exact_rate: n === 0 ? null : exactRows.length / n,
     exact_count: exactRows.length,
+    // * Rate denominator is n, the completed arm rows (ITT), not the retained or valid subset.
+    type_coerced_count: coercedRows.length,
+    type_coerced_rate: n === 0 ? null : coercedRows.length / n,
     retained_rate: tagged.length === 0 ? null : retainedRows.length / tagged.length,
     exact_rate_conditional_on_retained: retainedRows.length === 0
       ? null
@@ -1507,14 +1560,23 @@ function summarizeArm(rows, arm) {
     prompt_tokens: {
       median: median(tokens),
       total: tokens.reduce((sum, value) => sum + value, 0),
+      measures: 'provider_prompt_tokens',
     },
     cached_tokens_median: median(cachedTokens),
     cached_ratio_median: median(cachedRatios),
     prefix_tokens_est: {
       median: median(prefixes),
       min: prefixes.length === 0 ? null : Math.min(...prefixes),
+      measures: 'chars/2.86',
     },
-    prefix_below_4096: prefixes.some((value) => value < PREFIX_TOKEN_FLOOR),
+    cached_prefix: {
+      status: floor.status,
+      demonstrated_hits: floor.demonstrated_hits,
+      median: floor.cached_tokens_median,
+      compared_to_floor: floor.compared_cached_median,
+      floor: PREFIX_TOKEN_FLOOR,
+    },
+    prefix_below_4096: floor.below_4096,
     observed_usd: observed,
     estimated_usd: estimated,
     cost_per_solved: exactRows.length === 0 ? null : spent / exactRows.length,
@@ -1552,6 +1614,37 @@ function contribution(full, other) {
 function savingsPct(baseline, candidate) {
   if (baseline == null || candidate == null || baseline === 0) return null;
   return ((baseline - candidate) / baseline) * 100;
+}
+
+/**
+ * Archive retrieval stays on stored shown ids and gold_retained. Exact rates regrade stored answers only.
+ * @param {object[]} rows
+ * @param {Record<string, { exact_count: number, n: number }>} arms
+ * @returns {object}
+ */
+function storedRetrievalProvenance(rows, arms) {
+  const leaked = rows.filter((row) => completedOkRow(row)
+    && row.scenario_id === 'conv-meadow'
+    && row.gold_retained === false
+    && row.exact === true
+    && Array.isArray(row.shown_kb_ids)
+    && row.shown_kb_ids.includes('K03'));
+  /** @type {Record<string, { exact_count: number, n: number }>} */
+  const historicalExact = {};
+  for (const arm of ARMS) {
+    historicalExact[arm] = {
+      exact_count: arms[arm].exact_count,
+      n: arms[arm].n,
+    };
+  }
+  return {
+    source: 'stored_journal_fields',
+    reassembled: false,
+    regraded_with_new_retrieval: false,
+    historical_exact: historicalExact,
+    conv_meadow_k03_shown_on_exact_rows: leaked.length,
+    caveat: 'Historical exact rates regrade stored answers only. A history-only 100% is not evidence that fixed retrieval succeeds. Archive prompts could place score-zero cards such as conv-meadow/K03 into the shortlist by corpus order. New prompts omit score-zero cards. This report does not rewrite the journal or replace stored shown ids.',
+  };
 }
 
 /**
@@ -1599,6 +1692,7 @@ export function summarizeRecords(records, scenarios = buildScenarios()) {
   if (incomplete || diagnosis) verdict = 'INCONCLUSIVE';
   else if (gateReasons.length > 0) verdict = 'NO-GO';
   const shortPrefixArms = ARMS.filter((arm) => arms[arm].prefix_below_4096 === true);
+  const unmeasuredPrefixArms = ARMS.filter((arm) => arms[arm].prefix_below_4096 == null);
   return {
     wave: WAVE,
     journal: JOURNAL_FILENAME,
@@ -1629,7 +1723,11 @@ export function summarizeRecords(records, scenarios = buildScenarios()) {
     prefix_below_4096: {
       warning: shortPrefixArms.length > 0,
       arms: shortPrefixArms,
+      unmeasured_arms: unmeasuredPrefixArms,
+      floor: PREFIX_TOKEN_FLOOR,
+      basis: 'demonstrated cached_tokens median; prefix_tokens_est is text chars / 2.86 and is not the floor input',
     },
+    retrieval_provenance: storedRetrievalProvenance(latest, arms),
     gate: {
       // * GO needs zero sanctions, zero moderation silence misses, exact within 3pp, and positive savings.
       moderation_false_sanctions: candidate.moderation_false_sanctions,
@@ -1688,8 +1786,8 @@ function dryRunView(scenarios = buildScenarios()) {
     const bucket = perArm[arm];
     const prefixMedian = median(bucket.prefixes);
     const prefixMin = bucket.prefixes.length === 0 ? null : Math.min(...bucket.prefixes);
-    const below = bucket.prefixes.some((value) => value < PREFIX_TOKEN_FLOOR);
-    if (below) shortPrefixArms.push(arm);
+    const estimateBelow = bucket.prefixes.some((value) => value < PREFIX_TOKEN_FLOOR);
+    if (estimateBelow) shortPrefixArms.push(arm);
     arms[arm] = {
       n: bucket.n,
       schema: bucket.schema,
@@ -1699,6 +1797,8 @@ function dryRunView(scenarios = buildScenarios()) {
       retained_rate: bucket.n === 0 ? null : bucket.retained / bucket.n,
       prefix_tokens_est_median: prefixMedian,
       prefix_tokens_est_min: prefixMin,
+      prefix_tokens_est_measures: 'chars/2.86',
+      prefix_floor_status: 'unmeasured',
     };
   }
   const retrievalMiss = retrievalMisses(scenarios);
@@ -1718,8 +1818,16 @@ function dryRunView(scenarios = buildScenarios()) {
     retrieval_miss: retrievalMiss,
     retrieval_miss_count: retrievalMiss.length,
     prefix_below_4096: {
-      warning: shortPrefixArms.length > 0,
+      warning: false,
+      arms: [],
+      status: 'unmeasured',
+      floor: PREFIX_TOKEN_FLOOR,
+      basis: 'dry-run has no prompt_tokens or cached_tokens; the character estimate does not raise or clear the floor',
+    },
+    prefix_tokens_est_below_4096: {
+      informational: true,
       arms: shortPrefixArms,
+      drives_warning: false,
     },
     estimated_usd_total: estimatedUsd,
     output_ceiling_usd: OUTPUT_CEILING_USD,
@@ -1949,6 +2057,65 @@ function parseMode(argv) {
 }
 
 /**
+ * @param {number|null|undefined} value
+ * @returns {string}
+ */
+function formatMeasurement(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 'n/a';
+  if (Number.isInteger(value)) return String(value);
+  return String(Math.round(value * 1000) / 1000);
+}
+
+/**
+ * Text view of an arm summary. Count/rate uses the completed-row denominator.
+ * Cached medians stay cached; prompt medians stay prompt; prefix_tokens_est stays the character estimate.
+ * @param {object} summary
+ * @returns {string}
+ */
+export function formatReport(summary) {
+  const lines = [
+    `wave ${summary.wave}`,
+    `verdict ${summary.verdict}`,
+    'prefix_tokens_est is text chars / 2.86, not prompt_tokens and not cached_tokens',
+    'arm | n | exact | type_coerced | prompt_tokens_median | cached_tokens_median | prefix_tokens_est | cached_prefix_floor',
+  ];
+  for (const arm of ARMS) {
+    const bucket = summary.arms?.[arm];
+    if (bucket == null) continue;
+    const compared = bucket.cached_prefix?.compared_to_floor;
+    const floor = bucket.prefix_below_4096 == null
+      ? 'unmeasured'
+      : `measured ${formatMeasurement(compared)} ${bucket.prefix_below_4096 ? 'below' : 'above'} ${PREFIX_TOKEN_FLOOR}`;
+    lines.push([
+      arm,
+      bucket.n,
+      `${bucket.exact_count}/${bucket.n}`,
+      `${bucket.type_coerced_count}/${bucket.n}`,
+      formatMeasurement(bucket.prompt_tokens?.median),
+      formatMeasurement(bucket.cached_tokens_median),
+      formatMeasurement(bucket.prefix_tokens_est?.median),
+      floor,
+    ].join(' | '));
+  }
+  const provenance = summary.retrieval_provenance;
+  if (provenance != null) {
+    lines.push(`retrieval_source ${provenance.source} reassembled=${provenance.reassembled} regraded_with_new_retrieval=${provenance.regraded_with_new_retrieval}`);
+    lines.push(`conv_meadow_k03_shown_on_exact_rows ${provenance.conv_meadow_k03_shown_on_exact_rows}`);
+    lines.push(provenance.caveat);
+  }
+  const prefix = summary.prefix_below_4096;
+  if (prefix != null) {
+    const warned = Array.isArray(prefix.arms) && prefix.arms.length > 0 ? prefix.arms.join(',') : 'none';
+    const unmeasured = Array.isArray(prefix.unmeasured_arms) && prefix.unmeasured_arms.length > 0
+      ? prefix.unmeasured_arms.join(',')
+      : 'none';
+    lines.push(`prefix_below_${PREFIX_TOKEN_FLOOR} warning=${prefix.warning} arms=${warned} unmeasured=${unmeasured}`);
+    if (typeof prefix.basis === 'string') lines.push(prefix.basis);
+  }
+  return lines.join('\n');
+}
+
+/**
  * @returns {void}
  */
 function printHelp() {
@@ -1956,7 +2123,7 @@ function printHelp() {
     'Usage: node w1-stack.mjs --dry-run|--live|--report',
     '--dry-run  Print stratum counts, 168 cells, estimated USD, retrieval misses, and prefix warnings. No API call and no journal write.',
     '--live     Run Hydrogen low flex serially. Schema arms send json_schema; noschema arms set ablation. Grading only.',
-    '--report   Read raw-w1-5.jsonl and print per-arm rates, retained exact, LOO deltas, cache evidence, and GO/NO-GO/INCONCLUSIVE.',
+    '--report   Read raw-w1-5.jsonl and print per-arm exact, type_coerced count/rate, measured cached prefix, stored retrieval provenance, and GO/NO-GO/INCONCLUSIVE.',
   ].join('\n'));
 }
 
@@ -1977,7 +2144,9 @@ async function main() {
   if (mode === 'report') {
     const filePath = journalPath();
     const records = existsSync(filePath) ? createJournal(filePath).readAll() : [];
-    console.log(JSON.stringify(summarizeRecords(records), null, 2));
+    const summary = summarizeRecords(records);
+    console.log(formatReport(summary));
+    console.log(JSON.stringify(summary, null, 2));
     return;
   }
   await runLive();

@@ -1,11 +1,9 @@
 /**
- * @fileoverview V5-W1.3 implicit-cache physics on synthetic Russian text.
- * One diagnostic `register(seed)` call is isolated from the corpus.
- * Live calls are dry-run unless `--live` is passed. The journal is `raw-w1-3.jsonl`.
+ * @fileoverview Two-stage synthetic cache experiment and read-only W1.3 archive report.
  */
 
-import { createHash } from 'node:crypto';
-import { existsSync, readdirSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -17,18 +15,21 @@ import {
 } from './budget-v5.mjs';
 import {
   MODELS,
+  PACING_CHARS_PER_TOKEN,
   buildJsonSchemaResponseFormat,
   dispatchOpenRouter,
+  dispatchDirectGoogle,
+  forecastPacedStarts,
+  googleImagePart,
   estimateOpenRouterCostUsd,
   loadResearchEnv,
   openRouterImagePart,
 } from './client-v5.mjs';
 import {
   buildSyntheticAuditRecord,
-  extractErrorDiagnostics,
   redactSecrets,
 } from './diagnostics.mjs';
-import { assertBudget, createJournal, loadBudgetFromJournals, makeResultRecord } from './journal-v5.mjs';
+import { assertBudget, createJournal, loadBudgetFromJournals, makeResultRecord, withJournalLock } from './journal-v5.mjs';
 import { parseModelJson } from './json-parse.mjs';
 import { memoryFixtures } from '../v4/w1-memory-fixtures.mjs';
 import { encodePagesParallel, loadDenseGeometry, rasterizeDenseText } from '../v2/dense-renderer.mjs';
@@ -37,10 +38,13 @@ import { encodePagesParallel, loadDenseGeometry, rasterizeDenseText } from '../v
 export const WAVE = 'V5-W1.3';
 
 /** @type {string} */
-export const JOURNAL_FILENAME = 'raw-w1-3.jsonl';
-
-/** @type {number} Planned OpenRouter calls, including the 12 stampede posts. */
-export const PLAN_CALL_LIMIT = 190;
+export const JOURNAL_FILENAME = 'raw-w1-3-v2.jsonl';
+const LEGACY_FILENAME = 'raw-w1-3.jsonl';
+const PROTOCOL = 'V5-W1.1-C';
+const HERE = dirname(fileURLToPath(import.meta.url));
+const MINUTE = 60_000;
+const MAX_TOKEN_DELTA = 50;
+const CACHE_FLOOR = 4096;
 
 /**
  * Russian characters per token. Divergence probes compare `cached_tokens` with `chars / 2.86`.
@@ -92,7 +96,7 @@ export const CACHE_FULL_RATIO = 0.9;
 export const CACHE_PARTIAL_RATIO = 0.1;
 
 /** @type {readonly number[]} Minutes. Flex uses every delay. Default uses 10 and 30 only. */
-export const TTL_DELAYS_MIN = Object.freeze([1, 3, 5, 10, 20, 30]);
+export const TTL_DELAYS_MIN = Object.freeze([1, 5, 10, 30]);
 
 /** @type {readonly number[]} */
 export const TTL_DEFAULT_DELAYS_MIN = Object.freeze([10, 30]);
@@ -112,51 +116,22 @@ export const STAMPEDE_CALLS = 12;
 /** @type {number} */
 export const SINGLEFLIGHT_CALLERS = 12;
 
-/** @type {number} Scheduler poll. Probes that are already due run before this wait. */
-export const SCHEDULER_TICK_MS = 5_000;
-
 /** @type {number} A probe is inside the grace when it is sent by scheduled delay plus this many seconds. */
 export const PROBE_GRACE_S = 90;
 
-/** @type {number} Other work starts only when the next due probe is farther away than this. */
-export const SHORT_CLEARANCE_MS = 90_000;
-
-/** @type {number} OpenRouter chat timeout shared with the v5 client. */
-const RESEARCH_TIMEOUT_MS = 180_000;
-
-/**
- * Wire seed sent by `OpenRouterClientV3` when the caller omits `seed`.
- * Raw stampede and tools bodies use the same value so they match `dispatchOpenRouter`.
- * @type {number}
- */
-const DISPATCH_SEED = 20_261_204;
-
-/** @type {string} */
-const CHAT_COMPLETIONS_URL = 'https://openrouter.ai/api/v1/chat/completions';
-
-/** @type {string} */
-const DIAGNOSTIC_CELL = 'diagnostic-register';
-
-/** @type {string} */
-const DIAGNOSTIC_SEED = 'V5-W1.3-diagnostic';
-
-/** @type {readonly string[]} Marker alphabet from the historical v4 register. */
-const REGISTER_MARKS = Object.freeze(['Ж', 'Ф', 'Ц', 'Щ', 'Ш', 'Ю', 'Я', 'Ъ']);
-
 const QUESTION_A = 'Какая метка стоит в начале этого архива? Верни ее в поле code.';
-const QUESTION_B = 'Повтори метку из начала архива. Поле code, без пояснений.';
+const LEGACY_QUESTION = 'Повтори метку из начала архива. Поле code, без пояснений.';
 const ACK = 'Принято.';
 
 const SEGMENT_TAILS = Object.freeze([
   'Назови метку архива в поле code.',
   'Какой код указан в первой строке? Поле code.',
-  'Верни метку, не пересказывая архив. Поле code.',
+  'Какая метка указана в начале архива? Верни ее в поле code.',
   'Нужна только метка из начала. Поле code.',
   'Поле code: метка этого архива.',
   'Сообщи метку архива коротко в code.',
 ]);
-
-const C2_VARIANTS = Object.freeze(['identical', 'png', 'plus1', 'low-detail']);
+const QUESTION_B = SEGMENT_TAILS[2];
 
 const CODE_SCHEMA = Object.freeze({
   type: 'object',
@@ -182,6 +157,11 @@ const CODE_SCHEMA_ALT_DESCRIPTION = Object.freeze({
   additionalProperties: false,
 });
 
+const GOOGLE_CODE_SCHEMA = Object.freeze({
+  type: 'OBJECT', required: CODE_SCHEMA.required,
+  properties: { code: { type: 'STRING', description: CODE_SCHEMA.properties.code.description } },
+});
+
 const CACHE_TOOLS = Object.freeze([{
   type: 'function',
   function: Object.freeze({
@@ -195,7 +175,7 @@ const CACHE_TOOLS = Object.freeze([{
   }),
 }]);
 
-/** @type {{ diagnosticText: string, byId: Record<string, string>, partial: object }|null} */
+/** @type {{partial: object}|null} */
 let prefixCache = null;
 
 /**
@@ -271,26 +251,6 @@ function codeResponseFormat(schema = CODE_SCHEMA) {
 }
 
 /**
- * Historical v4 `register(seed, 1920)`, rebuilt here so v5 does not import `w3-cache.mjs`.
- * SHA-256 hex is mapped with `a-f` to digits `0-5`, then each digit becomes one marker from
- * `ЖФЦЩШЮЯЪ` plus that digit. The result is diagnostic noise, not a cache prefix.
- * @param {string} seed
- * @param {number} [pairs]
- * @returns {string}
- */
-export function reconstructRegister(seed, pairs = 1920) {
-  if (typeof seed !== 'string' || seed.length === 0) throw new TypeError('register seed must be a non-empty string');
-  if (!Number.isSafeInteger(pairs) || pairs < 1) throw new TypeError('register pairs must be a positive integer');
-  const blocks = [];
-  for (let index = 0; blocks.length * 64 < pairs; index += 1) {
-    const hex = sha256Text(`${seed}/${index}`);
-    blocks.push(hex.replace(/[a-f]/gu, (symbol) => String(symbol.charCodeAt(0) - 97)));
-  }
-  const numbers = blocks.join('').slice(0, pairs);
-  return numbers.replace(/\d/gu, (digit, offset) => REGISTER_MARKS[(offset + Number(digit)) % REGISTER_MARKS.length] + digit);
-}
-
-/**
  * @param {string} id
  * @returns {string}
  */
@@ -336,13 +296,14 @@ function sliceWrap(text, start, length) {
 /**
  * @param {string} id
  * @param {string} corpus
+ * @param {string} bodyKey
  * @returns {string}
  */
-function prefixFromCorpus(id, corpus) {
+function prefixFromCorpus(id, corpus, bodyKey) {
   const lead = leadFor(id);
   let offset = 0;
-  for (let index = 0; index < id.length; index += 1) {
-    offset = (offset + (id.charCodeAt(index) * (index + 1))) % corpus.length;
+  for (let index = 0; index < bodyKey.length; index += 1) {
+    offset = (offset + (bodyKey.charCodeAt(index) * (index + 1))) % corpus.length;
   }
   const body = sliceWrap(corpus, offset, MIN_PREFIX_CHARS - lead.length);
   const text = lead + body;
@@ -417,9 +378,9 @@ function ttlPrefixId(tier, carrier, delay, rep) {
 }
 
 /**
- * Distinct Russian prefixes plus the 198_000-character partial document.
+ * Shared fixture corpus and the 198_000-character partial document.
  * Fixture sources are concatenated with seeded Russian bridges. No register noise is inserted.
- * @returns {{ diagnosticText: string, byId: Record<string, string>, partial: { document: string, warmText: string, tailText: string, diverge: Record<string, string>, stepText: string, stepDivergenceAt: number } }}
+ * @returns {{ partial: { document: string, warmText: string, tailText: string, diverge: Record<string, string>, stepText: string, stepDivergenceAt: number } }}
  */
 export function buildPrefixes() {
   if (prefixCache) return prefixCache;
@@ -451,40 +412,7 @@ export function buildPrefixes() {
   }
   if (!stepText.startsWith(warmText)) throw new Error('step probe does not extend the warm text');
 
-  /** @type {Record<string, string>} */
-  const byId = {};
-  const ids = [];
-  for (const delay of TTL_DELAYS_MIN) {
-    for (const tier of ['flex', 'default']) {
-      if (tier === 'default' && !TTL_DEFAULT_DELAYS_MIN.includes(delay)) continue;
-      for (const carrier of CARRIERS) {
-        for (let rep = 0; rep < TTL_REPS; rep += 1) ids.push(ttlPrefixId(tier, carrier, delay, rep));
-      }
-    }
-  }
-  ids.push('segment-text', 'segment-vp8l', 'inv-text', 'c2-r0', 'c2-r1', 'c2-r2', 'keep-a', 'keep-b', 'stampede', 'singleflight');
-  for (const id of ids) byId[id] = prefixFromCorpus(id, document);
-
-  const diagnosticText = reconstructRegister(DIAGNOSTIC_SEED, 1920);
-  if (diagnosticText.length !== 3840 || !/^(?:[ЖФЦЩШЮЯЪ]\d){1920}$/u.test(diagnosticText)) {
-    throw new Error('reconstructed register is not 1920 marker-digit pairs');
-  }
-  const marker = diagnosticText.slice(0, 32);
-  for (const text of Object.values(byId)) {
-    if (text.includes(marker)) throw new Error('register noise leaked into a cache prefix');
-  }
-  if (document.includes(marker)) throw new Error('register noise leaked into the partial document');
-  const leads = new Set();
-  for (const text of Object.values(byId)) {
-    if (text.length !== MIN_PREFIX_CHARS) throw new Error('prefix is below the cache length');
-    const lead = text.slice(0, 48);
-    if (leads.has(lead)) throw new Error('two prefixes share a 48-character lead');
-    leads.add(lead);
-  }
-
   prefixCache = {
-    diagnosticText,
-    byId,
     partial: { document, warmText, tailText, diverge, stepText, stepDivergenceAt },
   };
   return prefixCache;
@@ -556,517 +484,65 @@ function partialProbeSpec(partial, kind) {
   };
 }
 
-/**
- * @param {object[]} cells
- * @param {object} spec
- * @returns {object}
- */
-function addCell(cells, spec) {
-  const cell = {
-    wave: WAVE,
-    tier: DEFAULT_SERVICE_TIER,
-    effort: 'low',
-    max_tokens: DEFAULT_MAX_TOKENS,
-    carrier: 'text',
-    due_offset_ms: null,
-    delay_min: null,
-    depends_on: null,
-    rep: null,
-    long: false,
-    heavy: false,
-    after_timed: false,
-    vp8l_expected_tokens: null,
-    prelude: false,
-    diagnostic_only: false,
-    warm_sweep: false,
-    transport: 'dispatch',
-    tools: false,
-    schema: 'canon',
-    system_order: 'canon',
-    question: 'A',
-    codec: null,
-    detail: null,
-    tweak: false,
-    byte_identical_to: null,
-    shared_chars: null,
-    divergence_at: null,
-    expected_prefix_tokens: null,
-    question_token_estimate: 0,
-    generation: 0,
-    ablation: false,
-    step_canon_tokens: null,
-    estimate_prompt_tokens: 8_000,
-    tail_chars: 0,
-    ...spec,
-  };
-  if (cell.max_tokens !== 1 && cell.max_tokens !== DEFAULT_MAX_TOKENS) {
-    throw new Error(`max_tokens must be 1 or ${DEFAULT_MAX_TOKENS}`);
-  }
-  cells.push(cell);
-  return cell;
-}
-
-/**
- * @param {object} cell
- * @param {number} chars
- * @param {number} questionChars
- * @returns {void}
- */
-function estimateText(cell, chars, questionChars) {
-  const systemChars = systemPrompt(cell.system_order).length;
-  cell.estimate_prompt_tokens = Math.ceil(tokensFromChars(systemChars + chars + questionChars));
-}
-
-/**
- * @param {object} cell
- * @param {number} chars
- * @param {number} questionChars
- * @returns {void}
- */
-function estimateImage(cell, chars, questionChars) {
-  const pages = Math.max(1, Math.ceil(chars / 8_000));
-  const systemChars = systemPrompt('canon').length;
-  cell.estimate_prompt_tokens = (pages * 1_120) + Math.ceil(tokensFromChars(systemChars + questionChars));
-}
-
-/**
- * Cells for the diagnostic call and the six main series.
- * Timed probes carry `due_offset_ms` from their warm. They are not complete until that call returns.
- * @returns {object[]}
- */
-export function buildPlan() {
-  const prefixes = buildPrefixes();
-  /** @type {object[]} */
+/** Each group has one independent cache identity and an ordered list of measurements. */
+export function buildPlan(stage = 'pilot') {
+  if (!['pilot', 'stage-2'].includes(stage)) throw new Error('stage must be pilot or stage-2');
   const cells = [];
-  const responseName = codeResponseFormat();
-
-  addCell(cells, {
-    cell_id: DIAGNOSTIC_CELL,
-    series: 'diagnostic',
-    phase: 'other',
-    arm: 'register',
-    tier: 'default',
-    prelude: true,
-    diagnostic_only: true,
-    prefix_id: null,
-    question: 'diagnostic',
-    transport: 'dispatch',
-    estimate_prompt_tokens: Math.ceil(tokensFromChars(prefixes.diagnosticText.length)) + 200,
-  });
-
-  /**
-   * @param {string} prefixId
-   * @param {string} warmId
-   * @param {object} extra
-   * @returns {void}
-   */
-  function addWarm(prefixId, warmId, extra) {
-    const warm = addCell(cells, {
-      cell_id: warmId,
-      phase: 'warm',
-      arm: 'warm',
-      prefix_id: prefixId,
-      prefix_sha256: sha256Text(prefixes.byId[prefixId]),
-      question: 'A',
-      warm_sweep: true,
-      ...extra,
-    });
-    // * chars/2.86 sizes the budget estimate only. Classification waits for the measured warm prompt.
-    warm.expected_prefix_tokens = null;
-    warm.question_token_estimate = tokensFromChars(QUESTION_A.length);
-    if (warm.carrier === 'vp8l') {
-      estimateImage(warm, prefixes.byId[prefixId].length, QUESTION_A.length);
-      warm.vp8l_expected_tokens = vp8lTokensForChars(prefixes.byId[prefixId].length);
-    } else {
-      estimateText(warm, prefixes.byId[prefixId].length, QUESTION_A.length);
+  function group(id, series, options, probes) {
+    const groupId = stage === 'pilot' ? `pilot-${id}` : id;
+    const common = {
+      stage, group_id: groupId, series, carrier: 'text', route: 'openrouter',
+      tier: DEFAULT_SERVICE_TIER, effort: 'low', max_tokens: DEFAULT_MAX_TOKENS,
+      schema: 'canon', system_order: 'canon', question: QUESTION_A, ...options,
+    };
+    const warmId = `${groupId}-warm`;
+    const add = (spec) => {
+      const cell = { ...common, ...spec };
+      const chars = cell.series === 'partial'
+        ? partialProbeSpec(buildPrefixes().partial, cell.phase === 'warm' ? 'warm' : cell.arm === 'tail2050' ? 'tail' : cell.arm).text.length
+        : MIN_PREFIX_CHARS;
+      cell.estimate_prompt_tokens = 200 + (cell.carrier === 'vp8l' ? vp8lTokensForChars(chars) : Math.ceil(tokensFromChars(chars)));
+      cells.push(cell);
+    };
+    add({ cell_id: warmId, phase: 'warm', arm: 'warm', depends_on: null });
+    for (const probe of probes) {
+      add({ phase: 'probe', depends_on: warmId, cell_id: `${groupId}-${probe.arm}`, ...probe });
     }
   }
-
-  addWarm('keep-a', 'keep-a-warm', { series: 'keep-warm', carrier: 'text' });
-  addWarm('keep-b', 'keep-b-warm', { series: 'keep-warm', carrier: 'text' });
-  addCell(cells, {
-    cell_id: 'keep-a-ping',
-    series: 'keep-warm',
-    phase: 'other',
-    arm: 'ping',
-    prefix_id: 'keep-a',
-    prefix_sha256: sha256Text(prefixes.byId['keep-a']),
-    depends_on: 'keep-a-warm',
-    delay_min: 4,
-    due_offset_ms: 4 * 60 * 1000,
-    max_tokens: 1,
-    question: 'A',
-    ablation: true,
-    estimate_prompt_tokens: Math.ceil(tokensFromChars(MIN_PREFIX_CHARS)),
-    expected_prefix_tokens: null,
-    question_token_estimate: tokensFromChars(QUESTION_A.length),
-  });
-  for (const prefixId of ['keep-a', 'keep-b']) {
-    addCell(cells, {
-      cell_id: `${prefixId}-probe`,
-      series: 'keep-warm',
-      phase: 'probe',
-      arm: 'probe',
-      prefix_id: prefixId,
-      prefix_sha256: sha256Text(prefixes.byId[prefixId]),
-      depends_on: `${prefixId}-warm`,
-      delay_min: 9,
-      due_offset_ms: 9 * 60 * 1000,
-      question: 'B',
-      estimate_prompt_tokens: Math.ceil(tokensFromChars(MIN_PREFIX_CHARS)),
-      expected_prefix_tokens: null,
-      question_token_estimate: tokensFromChars(QUESTION_A.length),
-    });
-  }
-
-  const delayDesc = [...TTL_DELAYS_MIN].sort((left, right) => right - left);
-  for (const delay of delayDesc) {
-    for (const tier of ['flex', 'default']) {
-      if (tier === 'default' && !TTL_DEFAULT_DELAYS_MIN.includes(delay)) continue;
-      for (const carrier of CARRIERS) {
-        for (let rep = 0; rep < TTL_REPS; rep += 1) {
-          const prefixId = ttlPrefixId(tier, carrier, delay, rep);
-          const warmId = `${prefixId}-warm`;
-          addWarm(prefixId, warmId, {
-            series: 'ttl',
-            tier,
-            carrier,
-            delay_min: delay,
-            rep,
-            detail: carrier === 'vp8l' ? 'high' : null,
-            codec: carrier === 'vp8l' ? DEFAULT_CODEC : null,
-          });
-          const probe = addCell(cells, {
-            cell_id: `${prefixId}-probe`,
-            series: 'ttl',
-            phase: 'probe',
-            arm: 'probe',
-            tier,
-            carrier,
-            prefix_id: prefixId,
-            prefix_sha256: sha256Text(prefixes.byId[prefixId]),
-            depends_on: warmId,
-            delay_min: delay,
-            due_offset_ms: delay * 60 * 1000,
-            rep,
-            question: 'B',
-            detail: carrier === 'vp8l' ? 'high' : null,
-            codec: carrier === 'vp8l' ? DEFAULT_CODEC : null,
-            byte_identical_to: carrier === 'vp8l' ? warmId : null,
-            expected_prefix_tokens: null,
-            question_token_estimate: tokensFromChars(QUESTION_A.length),
-            vp8l_expected_tokens: carrier === 'vp8l' ? vp8lTokensForChars(MIN_PREFIX_CHARS) : null,
-          });
-          if (carrier === 'vp8l') estimateImage(probe, MIN_PREFIX_CHARS, QUESTION_B.length);
-          else estimateText(probe, MIN_PREFIX_CHARS, QUESTION_B.length);
+  const ttl = (id, opts) => group(id, 'ttl', opts, [{ arm: 'probe', question: QUESTION_B }]);
+  const ping = { arm: 'ping', max_tokens: 1 };
+  if (stage === 'pilot') {
+    for (const carrier of CARRIERS) ttl(`ttl-or-${carrier}`, { carrier, delay_min: 1 });
+    group('inv-text', 'invalidation', {}, [{ arm: 'identical' }]);
+    group('keep-a', 'keep-warm', {}, [ping]);
+    for (const route of ['openrouter', 'direct-google']) {
+      group(`wording-${route}`, 'wording', {
+        route, tier: route === 'openrouter' ? 'flex' : 'default', question: QUESTION_B,
+      }, [{ arm: 'legacy', question: LEGACY_QUESTION }]);
+    }
+    for (const carrier of CARRIERS) {
+      ttl(`ttl-direct-${carrier}`, { carrier, delay_min: 1, route: 'direct-google', tier: 'default', conditional: true });
+    }
+  } else {
+    // * Interleave delays in two-carrier cohorts so short probes can finish during longer waits.
+    for (let rep = 0; rep < TTL_REPS; rep += 1) {
+      for (const [tier, delay] of [['flex', 30], ['flex', 1], ['default', 30], ['flex', 5], ['flex', 10], ['default', 10]]) {
+        for (const carrier of CARRIERS) {
+          ttl(ttlPrefixId(tier, carrier, delay, rep), { tier, delay_min: delay, carrier, rep });
         }
       }
     }
-  }
-
-  for (const carrier of CARRIERS) {
-    const prefixId = `segment-${carrier}`;
-    const warmId = `${prefixId}-warm`;
-    const warm = addCell(cells, {
-      cell_id: warmId,
-      series: 'segment',
-      phase: 'warm',
-      arm: 'warm',
-      carrier,
-      prefix_id: prefixId,
-      prefix_sha256: sha256Text(prefixes.byId[prefixId]),
-      question: 'tail-0',
-      detail: carrier === 'vp8l' ? 'high' : null,
-      codec: carrier === 'vp8l' ? DEFAULT_CODEC : null,
-      expected_prefix_tokens: null,
-      question_token_estimate: tokensFromChars(SEGMENT_TAILS[0].length),
-      vp8l_expected_tokens: carrier === 'vp8l' ? vp8lTokensForChars(MIN_PREFIX_CHARS) : null,
-      tail_chars: SEGMENT_TAILS[0].length,
-    });
-    if (carrier === 'vp8l') estimateImage(warm, MIN_PREFIX_CHARS, SEGMENT_TAILS[0].length);
-    else estimateText(warm, MIN_PREFIX_CHARS, SEGMENT_TAILS[0].length);
-    for (let index = 1; index <= SEGMENT_PROBES; index += 1) {
-      const probe = addCell(cells, {
-        cell_id: `${prefixId}-probe-${index}`,
-        series: 'segment',
-        phase: 'probe',
-        arm: `probe-${index}`,
-        carrier,
-        prefix_id: prefixId,
-        prefix_sha256: sha256Text(prefixes.byId[prefixId]),
-        depends_on: warmId,
-        question: `tail-${index}`,
-        detail: carrier === 'vp8l' ? 'high' : null,
-        codec: carrier === 'vp8l' ? DEFAULT_CODEC : null,
-        byte_identical_to: carrier === 'vp8l' ? warmId : null,
-        expected_prefix_tokens: null,
-        question_token_estimate: warm.question_token_estimate,
-        vp8l_expected_tokens: warm.vp8l_expected_tokens,
-        tail_chars: SEGMENT_TAILS[index].length,
-      });
-      if (carrier === 'vp8l') estimateImage(probe, MIN_PREFIX_CHARS, SEGMENT_TAILS[index].length);
-      else estimateText(probe, MIN_PREFIX_CHARS, SEGMENT_TAILS[index].length);
+    group('keep-a', 'keep-warm', {}, [{ ...ping, delay_min: 4 }, { arm: 'probe', question: QUESTION_B, delay_min: 9 }]);
+    group('keep-b', 'keep-warm', {}, [{ arm: 'probe', question: QUESTION_B, delay_min: 9 }]);
+    group('inv-text', 'invalidation', {}, [
+      { arm: 'identical' }, { arm: 'effort', effort: 'medium' }, { arm: 'schema', schema: 'alt' },
+      { arm: 'key-order', system_order: 'alt' }, { arm: 'tools', tools: true },
+    ]);
+    for (const arm of ['tail2050', '70900', '185500', 'step']) {
+      group(`partial-text-${arm}`, 'partial', {}, [{ arm, cell_id: `partial-text-${arm}` }]);
     }
   }
-
-  const invWarm = addCell(cells, {
-    cell_id: 'inv-text-warm',
-    series: 'invalidation',
-    phase: 'warm',
-    arm: 'warm',
-    prefix_id: 'inv-text',
-    prefix_sha256: sha256Text(prefixes.byId['inv-text']),
-    question: 'A',
-    expected_prefix_tokens: null,
-    question_token_estimate: tokensFromChars(QUESTION_A.length),
-  });
-  estimateText(invWarm, MIN_PREFIX_CHARS, QUESTION_A.length);
-  const invProbes = [
-    ['inv-text-effort', 'effort-medium', { effort: 'medium' }],
-    ['inv-text-schema', 'schema-description', { schema: 'alt' }],
-    ['inv-text-key-order', 'key-order', { system_order: 'alt' }],
-  ];
-  for (const [cellId, arm, extra] of invProbes) {
-    const probe = addCell(cells, {
-      cell_id: cellId,
-      series: 'invalidation',
-      phase: 'probe',
-      arm,
-      prefix_id: 'inv-text',
-      prefix_sha256: sha256Text(prefixes.byId['inv-text']),
-      depends_on: 'inv-text-warm',
-      question: 'A',
-      expected_prefix_tokens: null,
-      question_token_estimate: tokensFromChars(QUESTION_A.length),
-      ...extra,
-    });
-    estimateText(probe, MIN_PREFIX_CHARS, QUESTION_A.length);
-  }
-
-  for (let run = 0; run < 3; run += 1) {
-    const prefixId = `c2-r${run}`;
-    const coldId = `c2-r${run}-cold`;
-    /** @type {string[]} */
-    const order = [...C2_VARIANTS.slice(run), ...C2_VARIANTS.slice(0, run)];
-    /** @type {string[]} */
-    const arms = ['cold', 'hot', ...order];
-    let previous = null;
-    for (const arm of arms) {
-      const variant = arm === 'cold' || arm === 'hot' ? 'identical' : arm;
-      const cellId = `c2-r${run}-${arm}`;
-      const cell = addCell(cells, {
-        cell_id: cellId,
-        series: 'c2',
-        phase: arm === 'cold' ? 'warm' : 'probe',
-        arm,
-        carrier: variant === 'png' ? 'png' : 'vp8l',
-        prefix_id: prefixId,
-        prefix_sha256: sha256Text(prefixes.byId[prefixId]),
-        depends_on: previous,
-        question: 'A',
-        codec: variant === 'png' ? 'png' : DEFAULT_CODEC,
-        detail: variant === 'low-detail' ? 'low' : 'high',
-        tweak: variant === 'plus1',
-        byte_identical_to: variant === 'png' || variant === 'plus1' ? null : coldId,
-        estimate_prompt_tokens: (4 * VP8L_TOKENS_PER_PAGE) + 200,
-        vp8l_expected_tokens: 4 * VP8L_TOKENS_PER_PAGE,
-        expected_prefix_tokens: null,
-      });
-      previous = cell.cell_id;
-    }
-  }
-
-  addCell(cells, {
-    cell_id: 'singleflight',
-    series: 'singleflight',
-    phase: 'other',
-    arm: 'shared',
-    prefix_id: 'singleflight',
-    prefix_sha256: sha256Text(prefixes.byId.singleflight),
-    question: 'A',
-    estimate_prompt_tokens: Math.ceil(tokensFromChars(MIN_PREFIX_CHARS)),
-    expected_prefix_tokens: null,
-    question_token_estimate: tokensFromChars(QUESTION_A.length),
-  });
-
-  const partialKinds = ['warm', 'tail', '70900', '185500', 'step'];
-  for (const kind of partialKinds) {
-    const spec = partialProbeSpec(prefixes.partial, kind);
-    const cell = addCell(cells, {
-      cell_id: kind === 'warm' ? 'partial-text-warm' : `partial-text-${kind === 'tail' ? 'tail2050' : kind}`,
-      series: 'partial',
-      phase: kind === 'warm' ? 'warm' : 'probe',
-      arm: kind === 'tail' ? 'tail2050' : kind,
-      prefix_id: 'partial-doc',
-      prefix_sha256: sha256Text(prefixes.partial.warmText),
-      depends_on: kind === 'warm' ? null : 'partial-text-warm',
-      question: 'partial',
-      heavy: true,
-      long: true,
-      shared_chars: spec.sharedChars,
-      divergence_at: spec.divergenceAt,
-      expected_prefix_tokens: null,
-      question_token_estimate: 0,
-      step_canon_tokens: kind === 'step' ? tokensFromChars(PARTIAL_WARM_CHARS) + CACHE_STEP_TOKENS : null,
-      estimate_prompt_tokens: Math.ceil(tokensFromChars(spec.text.length)) + 200,
-    });
-    if (kind === 'step' && cell.divergence_at !== PARTIAL_WARM_CHARS + CACHE_STEP_CHARS) {
-      throw new Error('step divergence is not warm length plus 16384 tokens of characters');
-    }
-  }
-  addCell(cells, {
-    cell_id: 'partial-vp8l-tail-after',
-    series: 'partial',
-    phase: 'warm',
-    arm: 'tail-after',
-    carrier: 'vp8l',
-    prefix_id: 'partial-doc',
-    prefix_sha256: sha256Text(prefixes.partial.warmText),
-    question: 'tail-after',
-    heavy: true,
-    long: true,
-    codec: DEFAULT_CODEC,
-    detail: 'high',
-    shared_chars: PARTIAL_WARM_CHARS,
-    estimate_prompt_tokens: vp8lTokensForChars(PARTIAL_WARM_CHARS) + 400,
-    expected_prefix_tokens: null,
-    question_token_estimate: PARTIAL_TAIL_TOKENS,
-    vp8l_expected_tokens: vp8lTokensForChars(PARTIAL_WARM_CHARS),
-  });
-  addCell(cells, {
-    cell_id: 'partial-vp8l-tail-before',
-    series: 'partial',
-    phase: 'probe',
-    arm: 'tail-before',
-    carrier: 'vp8l',
-    prefix_id: 'partial-doc',
-    prefix_sha256: sha256Text(prefixes.partial.warmText),
-    depends_on: 'partial-vp8l-tail-after',
-    question: 'tail-before',
-    heavy: true,
-    long: true,
-    codec: DEFAULT_CODEC,
-    detail: 'high',
-    byte_identical_to: 'partial-vp8l-tail-after',
-    shared_chars: PARTIAL_WARM_CHARS,
-    estimate_prompt_tokens: vp8lTokensForChars(PARTIAL_WARM_CHARS) + 400,
-    expected_prefix_tokens: null,
-    question_token_estimate: PARTIAL_TAIL_TOKENS,
-    vp8l_expected_tokens: vp8lTokensForChars(PARTIAL_WARM_CHARS),
-  });
-
-  for (let index = 1; index <= STAMPEDE_CALLS; index += 1) {
-    const label = String(index).padStart(2, '0');
-    addCell(cells, {
-      cell_id: `stampede-att-${label}`,
-      series: 'stampede',
-      phase: 'other',
-      arm: `att-${label}`,
-      prefix_id: 'stampede',
-      prefix_sha256: sha256Text(prefixes.byId.stampede),
-      question: 'A',
-      heavy: true,
-      long: true,
-      transport: 'raw',
-      estimate_prompt_tokens: Math.ceil(tokensFromChars(MIN_PREFIX_CHARS)),
-      expected_prefix_tokens: null,
-      question_token_estimate: tokensFromChars(QUESTION_A.length),
-    });
-  }
-
-  // * A refresh warm immediately before the tools probe keeps that comparison inside the cache lifetime.
-  // * Invalidation stays in the light set, so it can run in a gap longer than 90s.
-  const toolsWarm = addCell(cells, {
-    cell_id: 'inv-text-tools-warm',
-    series: 'invalidation',
-    phase: 'warm',
-    arm: 'tools-refresh',
-    prefix_id: 'inv-text',
-    prefix_sha256: sha256Text(prefixes.byId['inv-text']),
-    question: 'A',
-    expected_prefix_tokens: null,
-    question_token_estimate: tokensFromChars(QUESTION_A.length),
-  });
-  estimateText(toolsWarm, MIN_PREFIX_CHARS, QUESTION_A.length);
-  const toolsProbe = addCell(cells, {
-    cell_id: 'inv-text-tools',
-    series: 'invalidation',
-    phase: 'probe',
-    arm: 'tools',
-    prefix_id: 'inv-text',
-    prefix_sha256: sha256Text(prefixes.byId['inv-text']),
-    depends_on: 'inv-text-tools-warm',
-    question: 'A',
-    tools: true,
-    transport: 'raw',
-    expected_prefix_tokens: null,
-    question_token_estimate: tokensFromChars(QUESTION_A.length),
-  });
-  estimateText(toolsProbe, MIN_PREFIX_CHARS, QUESTION_A.length);
-
-  assertPlan(cells, prefixes, responseName);
   return cells;
-}
-
-/**
- * @param {object[]} cells
- * @param {object} prefixes
- * @param {object} responseName
- * @returns {void}
- */
-function assertPlan(cells, prefixes, responseName) {
-  if (responseName?.type !== 'json_schema') throw new Error('settle schema was not built');
-  if (cells.length > PLAN_CALL_LIMIT) throw new Error(`plan has ${cells.length} calls, limit is ${PLAN_CALL_LIMIT}`);
-  const ids = new Set();
-  let ping = 0;
-  let diagnostic = 0;
-  for (const cell of cells) {
-    if (ids.has(cell.cell_id)) throw new Error(`duplicate cell ${cell.cell_id}`);
-    ids.add(cell.cell_id);
-    if (cell.max_tokens === 1) {
-      ping += 1;
-      if (cell.cell_id !== 'keep-a-ping') throw new Error('only the keep-warm ping may set max_tokens=1');
-    }
-    if (cell.diagnostic_only) diagnostic += 1;
-    if (cell.due_offset_ms != null && (cell.depends_on == null || !ids.has(cell.depends_on) && !cells.some((item) => item.cell_id === cell.depends_on))) {
-      throw new Error(`timed cell ${cell.cell_id} has no warm`);
-    }
-  }
-  if (ping !== 1 || diagnostic !== 1) throw new Error('plan must contain one ping and one diagnostic call');
-  const count = (predicate) => cells.filter(predicate).length;
-  if (count((cell) => cell.series === 'ttl' && cell.tier === 'flex' && cell.phase === 'warm') !== TTL_DELAYS_MIN.length * TTL_REPS * CARRIERS.length) {
-    throw new Error('flex TTL warm count');
-  }
-  if (count((cell) => cell.series === 'ttl' && cell.tier === 'default') !== TTL_DEFAULT_DELAYS_MIN.length * TTL_REPS * CARRIERS.length * 2) {
-    throw new Error('default TTL count');
-  }
-  if (count((cell) => cell.series === 'ttl' && cell.tier === 'default' && !TTL_DEFAULT_DELAYS_MIN.includes(cell.delay_min)) !== 0) {
-    throw new Error('default tier leaked outside 10 and 30 minutes');
-  }
-  if (count((cell) => cell.series === 'segment' && cell.phase === 'probe') !== CARRIERS.length * SEGMENT_PROBES) {
-    throw new Error('segment probe count');
-  }
-  if (count((cell) => cell.series === 'c2') !== 18) throw new Error('c2 count');
-  if (count((cell) => cell.series === 'partial' && cell.carrier === 'text') !== 5) throw new Error('partial text count');
-  if (count((cell) => cell.series === 'partial' && cell.carrier === 'vp8l') !== 2) throw new Error('partial vp8l count');
-  if (count((cell) => cell.series === 'stampede') !== STAMPEDE_CALLS) throw new Error('stampede count');
-  if (count((cell) => cell.series === 'singleflight') !== 1) throw new Error('singleflight count');
-  if (count((cell) => cell.series === 'keep-warm') !== 5) throw new Error('keep-warm count');
-  if (count((cell) => cell.series === 'invalidation') !== 6) throw new Error('invalidation count');
-  for (const cell of cells) {
-    if (cell.series === 'diagnostic' || cell.series === 'partial') continue;
-    if (typeof prefixes.byId[cell.prefix_id] !== 'string') throw new Error(`missing prefix ${cell.prefix_id}`);
-  }
-  const step = cells.find((cell) => cell.cell_id === 'partial-text-step');
-  if (!step || step.divergence_at !== PARTIAL_WARM_CHARS + CACHE_STEP_CHARS) {
-    throw new Error('step probe is not anchored at warm length plus 16384 tokens of characters');
-  }
-  if (PARTIAL_TAIL_CHARS !== Math.round(PARTIAL_TAIL_TOKENS * CHARS_PER_TOKEN)) {
-    throw new Error('partial tail character conversion drifted');
-  }
-  if (CACHE_STEP_CHARS !== Math.round(CACHE_STEP_TOKENS * CHARS_PER_TOKEN)) {
-    throw new Error('cache step character conversion drifted');
-  }
 }
 
 /**
@@ -1090,7 +566,7 @@ export function estimateCellUsd(cell) {
  * @param {object[]} records
  * @returns {object}
  */
-export function summarize(records) {
+function summarizeLegacy(records) {
   const raw = (Array.isArray(records) ? records : []).filter((row) => plainObject(row) && row.event === 'result' && (row.wave == null || row.wave === WAVE));
   const rows = dedupeByCell(raw);
   const ttl = summarizeTtl(rows);
@@ -1286,36 +762,6 @@ function median(values) {
   const mid = Math.floor(nums.length / 2);
   if (nums.length % 2 === 1) return nums[mid];
   return (nums[mid - 1] + nums[mid]) / 2;
-}
-
-/**
- * @param {object[]} rows
- * @param {string|null} cellId
- * @returns {object|null}
- */
-function baselineById(rows, cellId) {
-  if (typeof cellId !== 'string' || cellId.length === 0) return null;
-  let found = null;
-  for (const row of rows) {
-    if (row.cell_id !== cellId || row.ok !== true) continue;
-    if (!found || row.at >= found.at) found = row;
-  }
-  return found;
-}
-
-/**
- * @param {object[]} rows
- * @param {string} prefixId
- * @param {string} series
- * @returns {object|null}
- */
-function latestWarm(rows, prefixId, series) {
-  let found = null;
-  for (const row of rows) {
-    if (row.phase !== 'warm' || row.prefix_id !== prefixId || row.series !== series || row.ok !== true) continue;
-    if (!found || row.at >= found.at) found = row;
-  }
-  return found;
 }
 
 /**
@@ -1522,18 +968,26 @@ function summarizeSingleflight(rows) {
 function summarizeSegment(rows) {
   return CARRIERS.map((carrier) => {
     const probes = rows.filter((row) => isAcceptedRow(row) && row.series === 'segment' && row.carrier === carrier && row.phase === 'probe');
+    let any = 0;
     let full = 0;
+    const partialRatios = [];
     let metered = 0;
     for (const probe of probes) {
       const judged = classifyRow(probe);
       if (judged.bucket === 'unknown') continue;
       metered += 1;
+      if (judged.cached > 0) any += 1;
       if (judged.bucket === 'full') full += 1;
+      if (judged.bucket === 'partial') partialRatios.push(judged.ratio);
     }
     return {
       carrier,
       n: probes.length,
+      any_hits: any,
+      partial_ratios: partialRatios,
       full_hits: full,
+      any_hit_ratio: metered ? any / metered : null,
+      full_hit_ratio: metered ? full / metered : null,
       hit_ratio: metered > 0 ? full / SEGMENT_PROBES : null,
       verdict: probes.length < SEGMENT_PROBES || metered < probes.length ? 'INCONCLUSIVE' : 'METERED',
     };
@@ -1568,6 +1022,7 @@ function summarizePartial(rows) {
  */
 function formatReport(summary) {
   const lines = [
+    `legacy read-only ${LEGACY_FILENAME}; historical classifications lack the v2 paired controls`,
     `wave ${summary.wave}`,
     `records ${summary.records}`,
     'ttl delay_min | tier | carrier | n | meters | late_excluded | median_cached_ratio | median_api_ms_warm | median_api_ms_probe | median_cached_tokens | verdict',
@@ -1610,7 +1065,7 @@ function formatReport(summary) {
     ].join(' | '));
   }
   for (const row of summary.segment) {
-    lines.push(`segment ${row.carrier} hit_ratio ${formatNum(row.hit_ratio)} full ${row.full_hits}/${SEGMENT_PROBES} ${row.verdict}`);
+    lines.push(`segment ${row.carrier} any_hit_ratio ${formatNum(row.any_hit_ratio)} full_hit_ratio ${formatNum(row.full_hit_ratio)} partial_ratios [${row.partial_ratios.map(formatNum)}] full ${row.full_hits}/${SEGMENT_PROBES} ${row.verdict}`);
   }
   lines.push(`keep_warm ${summary.keep_warm.verdict} ping_cached ${formatNum(summary.keep_warm.ping_cached_tokens)} control_cached ${formatNum(summary.keep_warm.control_cached_tokens)} ping_call_cached ${formatNum(summary.keep_warm.ping_call_cached_tokens)}`);
   lines.push(`stampede n ${summary.stampede.n} cached_positive ${summary.stampede.cached_positive} latency_spread_ms ${formatNum(summary.stampede.latency_ms.spread)} ${summary.stampede.verdict}`);
@@ -1636,97 +1091,22 @@ function formatNum(value) {
   return typeof value === 'number' && Number.isFinite(value) ? String(Math.round(value * 10000) / 10000) : 'n/a';
 }
 
-/**
- * @param {object[]} cells
- * @returns {string}
- */
-function formatDryRun(cells) {
-  /** @type {Record<string, number>} */
-  const counts = {};
-  for (const cell of cells) counts[cell.series] = (counts[cell.series] ?? 0) + 1;
-  const lines = [
-    `wave ${WAVE}`,
-    `planned_api_calls ${cells.length}`,
-    `call_limit ${PLAN_CALL_LIMIT}`,
-    `min_prefix_chars ${MIN_PREFIX_CHARS}`,
-    `partial_warm_chars ${PARTIAL_WARM_CHARS}`,
-    `partial_tail_tokens ${PARTIAL_TAIL_TOKENS}`,
-    `partial_tail_chars ${PARTIAL_TAIL_CHARS}`,
-    `cache_step_tokens ${CACHE_STEP_TOKENS}`,
-    `cache_step_chars ${CACHE_STEP_CHARS}`,
-    `step_divergence_at ${PARTIAL_WARM_CHARS + CACHE_STEP_CHARS}`,
-  ];
-  for (const [series, count] of Object.entries(counts)) lines.push(`count ${series} ${count}`);
-  lines.push('schedule cell | phase | delay_min | due_offset_s | tier | carrier');
-  const timed = cells.filter((cell) => cell.due_offset_ms != null);
-  timed.sort((left, right) => left.due_offset_ms - right.due_offset_ms || left.cell_id.localeCompare(right.cell_id));
-  for (const cell of timed) {
-    lines.push([
-      cell.cell_id,
-      cell.phase,
-      cell.delay_min,
-      Math.round(cell.due_offset_ms / 1000),
-      cell.tier,
-      cell.carrier,
-    ].join(' | '));
-  }
-  lines.push('note: dry-run does not call the API and does not write the journal.');
-  lines.push('note: live warms keep-warm and TTL prefixes first (long delays first), fires due probes before other work, and polls at most every 5s.');
-  lines.push('note: a probe is not written, and therefore not complete, until it is sent. Resume reads warm timestamps from the journal.');
-  lines.push('note: stampede bypasses the serial OpenRouter queue with 12 parallel raw fetches. Singleflight is 12 callers on one promise.');
-  for (const note of summaryNotes()) lines.push(`note: ${note}`);
-  return lines.join('\n');
-}
-
-/**
- * @returns {void}
- */
-function selfCheck() {
-  const full = classifyCache(900, 1000);
-  const edge = classifyCache(0.9, 1);
-  const partial = classifyCache(0.1, 1);
-  const justUnder = classifyCache(0.099, 1);
-  const miss = classifyCache(0, 1000);
-  const unknown = classifyCache(null, 1000);
-  if (full.bucket !== 'full' || edge.bucket !== 'full' || partial.bucket !== 'partial' || justUnder.bucket !== 'miss' || miss.bucket !== 'miss' || unknown.bucket !== 'unknown') {
-    throw new Error('classifyCache thresholds moved');
-  }
-  const cells = buildPlan();
-  if (cells.length > PLAN_CALL_LIMIT) throw new Error('plan exceeds the call limit');
-  const prefixes = buildPrefixes();
-  if (prefixes.partial.stepDivergenceAt !== PARTIAL_WARM_CHARS + CACHE_STEP_CHARS) {
-    throw new Error('step divergence drifted');
-  }
-}
-
-/** @type {Map<string, { bytes: Buffer, mime: string }[]>} */
 const renderCache = new Map();
 
 /**
- * Renders G3T pages once per text, codec, and pixel tweak. Warm and probe reuse the same bytes.
- * A new process may render again. The renderer is deterministic, so the bytes match.
+ * Renders lossless G3T pages once per unique warm prefix.
  * @param {string} text
- * @param {string} codec
- * @param {boolean} tweak
  * @returns {Promise<{ bytes: Buffer, mime: string }[]>}
  */
-async function renderPages(text, codec, tweak) {
-  const key = `${codec}|${tweak ? '1' : '0'}|${sha256Text(text)}`;
+async function renderPages(text) {
+  const key = sha256Text(text);
   const cached = renderCache.get(key);
   if (cached) return cached;
   const geometry = await loadDenseGeometry('G3T');
-  const rasters = rasterizeDenseText(text, geometry).map((page, index) => {
-    const pixels = new Uint8Array(page.pixels);
-    // * One flipped corner pixel. The clean raster is a separate cache entry.
-    if (tweak && index === 0 && pixels.length > 0) pixels[0] ^= 255;
-    return { ...page, pixels };
-  });
-  const encoded = await encodePagesParallel(codec, rasters);
+  const encoded = await encodePagesParallel(DEFAULT_CODEC, rasterizeDenseText(text, geometry));
   const pages = encoded.map((page) => {
     const bytes = Buffer.from(page.bytes);
-    if (codec === DEFAULT_CODEC || codec === 'webplossless') {
-      if (bytes.toString('ascii', 12, 16) !== 'VP8L') throw new Error('G3T page is not VP8L');
-    }
+    if (bytes.toString('ascii', 12, 16) !== 'VP8L') throw new Error('G3T page is not VP8L');
     return { bytes, mime: page.mime };
   });
   if (pages.length === 0) throw new Error('renderer returned no pages');
@@ -1734,574 +1114,582 @@ async function renderPages(text, codec, tweak) {
   return pages;
 }
 
-/**
- * @param {string} text
- * @returns {string[]}
- */
-function c2Chunks(text) {
-  const body = text.slice(0, 3_200);
-  return [0, 1, 2, 3].map((index) => body.slice(index * 800, (index + 1) * 800));
-}
-
-/**
- * @param {string} text
- * @returns {string[]}
- */
-function splitThree(text) {
-  const size = Math.floor(text.length / 3);
-  if (size < 1) throw new Error('segment prefix is empty');
-  return [text.slice(0, size), text.slice(size, size * 2), text.slice(size * 2)];
-}
-
-/**
- * Generation 0 keeps the planned prefix. A later TTL generation shifts the lead by a nonce
- * and keeps the same length, so the warm and its probe still share one prefix.
- * @param {object} cell
- * @param {object} prefixes
- * @returns {string}
- */
-function prefixTextFor(cell, prefixes) {
-  const base = prefixes.byId[cell.prefix_id];
-  const generation = cell.generation || 0;
-  if (!generation || typeof base !== 'string') return base;
-  const nonce = `Повтор прогрева ${generation}. `;
-  if (nonce.length >= base.length) return nonce.slice(0, base.length);
-  return nonce + base.slice(nonce.length);
-}
-
-/**
- * @param {string} questionKey
- * @returns {string}
- */
-function questionText(questionKey) {
-  if (questionKey === 'A' || questionKey === 'diagnostic') return QUESTION_A;
-  if (questionKey === 'B') return QUESTION_B;
-  if (typeof questionKey === 'string' && questionKey.startsWith('tail-')) {
-    const index = Number(questionKey.slice('tail-'.length));
-    if (Number.isInteger(index) && SEGMENT_TAILS[index]) return SEGMENT_TAILS[index];
+/** Builds identical carrier bytes for both routes. Each independent warm generation owns a nonce. */
+async function buildMessages(cell, identity) {
+  const { partial } = buildPrefixes();
+  let text;
+  if (cell.series === 'partial') {
+    const spec = partialProbeSpec(partial, cell.arm === 'tail2050' ? 'tail' : cell.arm);
+    const lead = leadFor(identity);
+    text = lead + spec.text.slice(lead.length);
+  } else {
+    const bodyKey = cell.group_id.replace(/ttl-(?:or|direct)-/u, 'ttl-').replace(/wording-.+$/u, 'wording');
+    text = prefixFromCorpus(identity, partial.document, bodyKey);
   }
-  return QUESTION_A;
-}
-
-/**
- * @param {object} cell
- * @param {object} prefixes
- * @param {Map<string, string>} imageHashes
- * @param {Set<string>} renderedThisProcess
- * @returns {Promise<{ messages: object[], imageSha256: string|null, byteIdentical: boolean|null, imageDiagnosis: string|null }>}
- */
-async function buildMessages(cell, prefixes, imageHashes, renderedThisProcess) {
-  if (cell.diagnostic_only) {
-    return {
-      messages: [
-        { role: 'system', content: 'Диагностический вызов регистра. Верни JSON с полем code.' },
-        { role: 'user', content: `${prefixes.diagnosticText}\nВерни первую метку в поле code.` },
-      ],
-      imageSha256: null,
-      byteIdentical: null,
-      imageDiagnosis: null,
-    };
-  }
+  const pages = cell.carrier === 'vp8l' ? await renderPages(text) : null;
   const system = systemPrompt(cell.system_order);
-  if (cell.series === 'partial' && cell.carrier === 'text') {
-    const spec = partialProbeSpec(prefixes.partial, cell.arm === 'tail2050' ? 'tail' : cell.arm);
-    return {
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: spec.text },
-      ],
-      imageSha256: null,
-      byteIdentical: null,
-      imageDiagnosis: null,
-    };
-  }
-  if (cell.series === 'partial' && cell.carrier === 'vp8l') {
-    const pages = await renderPages(prefixes.partial.warmText, DEFAULT_CODEC, false);
-    const tailPart = { type: 'text', text: prefixes.partial.tailText.slice(PARTIAL_WARM_CHARS) };
-    const imageParts = pages.map((page) => openRouterImagePart(page, { detail: 'high' }));
-    const content = cell.arm === 'tail-before' ? [tailPart, ...imageParts] : [...imageParts, tailPart];
-    const imageSha256 = sha256Buffers(pages.map((page) => page.bytes));
-    const identity = rememberImageHash(cell, imageSha256, imageHashes, renderedThisProcess);
-    return {
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content },
-      ],
-      imageSha256,
-      byteIdentical: identity.byteIdentical,
-      imageDiagnosis: identity.imageDiagnosis,
-    };
-  }
-  if (cell.series === 'c2') {
-    const chunks = c2Chunks(prefixes.byId[cell.prefix_id]);
-    /** @type {{ bytes: Buffer, mime: string }[]} */
-    const pages = [];
-    for (let index = 0; index < chunks.length; index += 1) {
-      const rendered = await renderPages(chunks[index], cell.codec, cell.tweak && index === 0);
-      pages.push(...rendered);
-    }
-    const imageSha256 = sha256Buffers(pages.map((page) => page.bytes));
-    const identity = rememberImageHash(cell, imageSha256, imageHashes, renderedThisProcess);
-    return {
-      messages: [
-        { role: 'system', content: system },
-        {
-          role: 'user',
-          content: pages.map((page) => openRouterImagePart(page, { detail: cell.detail })),
-        },
-        { role: 'user', content: QUESTION_A },
-      ],
-      imageSha256,
-      byteIdentical: identity.byteIdentical,
-      imageDiagnosis: identity.imageDiagnosis,
-    };
-  }
-  if (cell.series === 'segment') {
-    const chunks = splitThree(prefixes.byId[cell.prefix_id]);
-    /** @type {object[]} */
-    const messages = [{ role: 'system', content: system }];
-    /** @type {Buffer[]} */
-    const buffers = [];
-    for (const chunk of chunks) {
-      if (cell.carrier === 'vp8l') {
-        const pages = await renderPages(chunk, DEFAULT_CODEC, false);
-        buffers.push(...pages.map((page) => page.bytes));
-        messages.push({
-          role: 'user',
-          content: pages.map((page) => openRouterImagePart(page, { detail: 'high' })),
-        });
-      } else {
-        messages.push({ role: 'user', content: chunk });
-      }
-      messages.push({ role: 'assistant', content: ACK });
-    }
-    messages.push({ role: 'user', content: questionText(cell.question) });
-    const imageSha256 = buffers.length > 0 ? sha256Buffers(buffers) : null;
-    const identity = imageSha256
-      ? rememberImageHash(cell, imageSha256, imageHashes, renderedThisProcess)
-      : { byteIdentical: null, imageDiagnosis: null };
-    return {
-      messages,
-      imageSha256,
-      byteIdentical: identity.byteIdentical,
-      imageDiagnosis: identity.imageDiagnosis,
-    };
-  }
-  const prefix = prefixTextFor(cell, prefixes);
-  const question = questionText(cell.question);
-  // * The settle question is its own user message. Warm and probe share the prefix message byte for byte.
-  if (cell.carrier === 'vp8l') {
-    const pages = await renderPages(prefix, DEFAULT_CODEC, false);
-    const imageSha256 = sha256Buffers(pages.map((page) => page.bytes));
-    const identity = rememberImageHash(cell, imageSha256, imageHashes, renderedThisProcess);
-    return {
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: pages.map((page) => openRouterImagePart(page, { detail: cell.detail ?? 'high' })) },
-        { role: 'user', content: question },
-      ],
-      imageSha256,
-      byteIdentical: identity.byteIdentical,
-      imageDiagnosis: identity.imageDiagnosis,
-    };
-  }
   return {
+    prefix_sha256: sha256Text(text), image_sha256: pages ? sha256Buffers(pages.map((p) => p.bytes)) : null,
     messages: [
       { role: 'system', content: system },
-      { role: 'user', content: prefix },
-      { role: 'user', content: question },
+      { role: 'user', content: pages ? pages.map((page) => openRouterImagePart(page, { detail: 'high' })) : text },
+      { role: 'assistant', content: ACK }, { role: 'user', content: cell.question },
     ],
-    imageSha256: null,
-    byteIdentical: null,
-    imageDiagnosis: null,
+    ...(cell.route === 'direct-google' ? {
+      systemInstruction: system,
+      contents: [
+        { role: 'user', parts: pages ? pages.map((p) => googleImagePart(p.bytes, p.mime, 'MEDIA_RESOLUTION_HIGH')) : [{ text }] },
+        { role: 'model', parts: [{ text: ACK }] }, { role: 'user', parts: [{ text: cell.question }] },
+      ],
+    } : {}),
   };
 }
 
+/** Bound drift to 20% of the requested delay and at most 90 seconds. */
+function windowMs(cell) {
+  return cell.delay_min ? Math.min(PROBE_GRACE_S * 1000, cell.delay_min * MINUTE / 5) : PROBE_GRACE_S * 1000;
+}
+
+function successfulMeasurement(row) {
+  return isAcceptedRow(row) || (row.arm === 'ping' && row.ping_truncated === true && row.http_status >= 200 && row.http_status < 300);
+}
+
+function positive(pair) {
+  return pair?.usable === true && pair.cached_ratio >= 0.5;
+}
+
+function measurePair(cell, row, warm) {
+  const p = row ? metersOf(row) : {};
+  const w = warm ? metersOf(warm) : {};
+  const elapsed = Number.isFinite(row?.dispatch_at) && Number.isFinite(warm?.response_at)
+    ? row.dispatch_at - warm.response_at : null;
+  const target = (cell.delay_min ?? 0) * MINUTE;
+  const delta = p.prompt != null && w.prompt != null ? p.prompt - w.prompt : null;
+  const sameShape = cell.series !== 'partial' && !['schema', 'tools'].includes(cell.arm);
+  const reasons = [];
+  if (!row || !successfulMeasurement(row)) reasons.push('probe_unavailable');
+  if (!warm || !isAcceptedRow(warm)) reasons.push('warm_unavailable');
+  if (!warm || !row || warm.cell_id !== row.warm_id || !row.prefix_id || row.prefix_id !== warm.prefix_id
+    || [row, warm].some((r) => r.group_id !== cell.group_id || r.stage !== cell.stage || r.carrier !== cell.carrier
+      || r.route !== cell.route || r.requested_tier !== cell.tier || r.model !== MODELS.hydrogen)
+    || row.generation !== warm.generation || warm.phase !== 'warm' || !row.prefix_sha256
+    || (cell.series !== 'partial' && row.prefix_sha256 !== warm.prefix_sha256)
+    || (cell.carrier === 'vp8l' && (!row.image_sha256 || row.image_sha256 !== warm.image_sha256))) reasons.push('prefix_or_route_mismatch');
+  if (w.prompt == null || w.prompt < CACHE_FLOOR) reasons.push('warm_below_floor_or_unmetered');
+  if (!p.prompt || p.cached == null || p.cached > p.prompt) reasons.push('missing_or_invalid_probe_meter');
+  if (delta == null || (sameShape && Math.abs(delta) > MAX_TOKEN_DELTA)) reasons.push('prompt_token_sentinel');
+  if (!row?.schema_sha256 || !warm?.schema_sha256
+    || (cell.arm !== 'schema' && row.schema_sha256 !== warm.schema_sha256)) reasons.push('schema_unverified');
+  if (cell.arm === 'identical' && (!row?.request_sha256 || row.request_sha256 !== warm?.request_sha256)) {
+    reasons.push('identical_request_mismatch');
+  }
+  if (elapsed == null || elapsed < target || elapsed > target + windowMs(cell)) reasons.push('outside_dispatch_window');
+  if (row?.http_attempts?.slice(0, -1).some((attempt) => attempt.http_status !== 429 || attempt.reported_usage)) {
+    reasons.push('prior_attempt_may_have_warmed_prefix');
+  }
+  return {
+    cell_id: row?.cell_id ?? cell.cell_id, warm_id: row?.warm_id ?? null,
+    warm_prompt_tokens: w.prompt ?? null, prompt_tokens: p.prompt ?? null, cached_tokens: p.cached ?? null,
+    delta_prompt_tokens: delta, same_shape: sameShape, actual_elapsed_s: elapsed == null ? null : elapsed / 1000,
+    target_s: target / 1000, latest_s: (target + windowMs(cell)) / 1000,
+    cached_ratio: p.prompt && p.cached != null ? p.cached / p.prompt : null,
+    usable: reasons.length === 0, reasons,
+  };
+}
+
+function resultsFor(rows, stage) {
+  return rows.filter((r) => r.protocol === PROTOCOL && r.wave === WAVE && r.stage === stage && r.event === 'result');
+}
+
+function measurementComplete(cell, row, warm, pair) {
+  if (cell.series !== 'wording') return pair.usable;
+  // * Both wordings need attributable request meters. The signed prompt delta is the observation.
+  return warm?.ok === true && row.ok === true && pair.delta_prompt_tokens != null
+    && Number.isFinite(warm.usage?.completion_tokens) && Number.isFinite(row.usage?.completion_tokens)
+    && !pair.reasons.includes('prefix_or_route_mismatch') && !pair.reasons.includes('previous_unusable_probe');
+}
+
+/** Replay each physical prefix in journal order, keeping the latest eligible evidence per planned probe. */
+function groupMeasurements(group, rows) {
+  const selected = new Map();
+  const generations = new Map();
+  const gate = group.probes.length > 1 ? group.probes[0] : null;
+  let latest = null;
+  for (const row of rows) {
+    if (row.group_id !== group.warm.group_id) continue;
+    if (row.phase === 'warm' && row.logical_id === group.warm.cell_id) {
+      latest = { warm: row, contaminated: false, control: null };
+      generations.set(row.cell_id, latest);
+      continue;
+    }
+    const cell = group.probes.find((p) => p.cell_id === row.logical_id);
+    if (!cell) continue;
+    const generation = generations.get(row.warm_id);
+    const warm = generation?.warm;
+    const pair = measurePair(cell, row, warm);
+    if (generation?.contaminated) pair.reasons.push('previous_unusable_probe');
+    const control = generation?.control;
+    if (gate && cell !== gate) {
+      if (!control || !Number.isFinite(control.row.response_at) || control.row.response_at > row.dispatch_at
+        || (gate.arm === 'identical' && !positive(control.pair))) pair.reasons.push('unvalidated_control');
+      pair.control_id = control?.row.cell_id ?? null;
+    }
+    pair.usable = pair.reasons.length === 0;
+    const complete = measurementComplete(cell, row, warm, pair);
+    const observation = { cell, row, warm, pair, complete, control };
+    if (complete || !selected.get(cell.cell_id)?.complete) selected.set(cell.cell_id, observation);
+    if (complete && cell === gate) generation.control = observation;
+    if (generation && !complete && (Number.isFinite(row.dispatch_at) || row.http_attempts?.length || Number.isInteger(row.http_status))) {
+      generation.contaminated = true;
+    }
+  }
+  for (const cell of group.probes) {
+    if (!selected.has(cell.cell_id)) {
+      selected.set(cell.cell_id, { cell, warm: latest?.warm, pair: measurePair(cell, null, latest?.warm), complete: false });
+    }
+  }
+  return { selected, latest };
+}
+
+function stageMeasurements(stage, rows) {
+  return groupPlan(buildPlan(stage)).flatMap((group) => {
+    const { selected } = groupMeasurements(group, rows);
+    return group.probes.map((cell) => selected.get(cell.cell_id));
+  });
+}
+
+function requestMeters(row) {
+  return row ? {
+    cell_id: row.cell_id, route: row.route, http_status: row.http_status, ok: row.ok,
+    prompt_tokens: row.usage?.prompt_tokens ?? null, completion_tokens: row.usage?.completion_tokens ?? null,
+    candidate_tokens: row.route === 'direct-google' ? row.usage?.completion_tokens ?? null
+      : (Number.isFinite(row.usage?.completion_tokens) && Number.isFinite(row.usage?.reasoning_tokens)
+        ? row.usage.completion_tokens - row.usage.reasoning_tokens : null),
+    reasoning_tokens: row.usage?.reasoning_tokens ?? null, cached_tokens: row.usage?.cached_tokens ?? null,
+    cache_write_tokens: row.usage?.cache_write_tokens ?? null, finish_reason: row.finish_reason ?? null,
+    invalid_format: row.invalid_format, ping_truncated: row.ping_truncated === true,
+    dispatch_at: row.dispatch_at, response_at: row.response_at,
+    attempts: row.attempts, retry_history: row.retry_history,
+  } : null;
+}
+
 /**
- * @param {object} cell
- * @param {string} imageSha256
- * @param {Map<string, string>} imageHashes
- * @param {Set<string>} renderedThisProcess
- * @returns {{ byteIdentical: boolean|null, imageDiagnosis: string|null }}
+ * Direct evidence paired with one usable OpenRouter zero.
+ * `invalid` is absent or not a usable pair. `positive` clears the same 0.50 bar as OpenRouter.
+ * `measured` is a usable pair that does not clear that bar.
+ * @param {object[]} ttl
+ * @param {string} carrier
+ * @returns {'invalid'|'positive'|'measured'}
  */
-function rememberImageHash(cell, imageSha256, imageHashes, renderedThisProcess) {
-  let byteIdentical = null;
-  let imageDiagnosis = null;
-  if (cell.byte_identical_to) {
-    const previous = imageHashes.get(cell.byte_identical_to);
-    if (typeof previous === 'string') {
-      byteIdentical = previous === imageSha256;
-      if (!byteIdentical) {
-        const inProcess = renderedThisProcess.has(cell.byte_identical_to);
-        imageDiagnosis = inProcess ? 'vp8l_byte_mismatch_in_process' : 'vp8l_byte_mismatch';
-        // * The mismatch is journaled. It is not dropped.
-        console.error(`image byte mismatch cell=${cell.cell_id} warm=${cell.byte_identical_to} diagnosis=${imageDiagnosis}`);
+function directCarrierState(ttl, carrier) {
+  const probe = ttl.find((row) => row.route === 'direct-google' && row.carrier === carrier);
+  if (!probe || probe.usable !== true) return 'invalid';
+  return positive(probe) ? 'positive' : 'measured';
+}
+
+/** Recompute the gate from persisted measurements; a verdict alone cannot authorize stage two. */
+function pilotOutcome(records) {
+  const rows = resultsFor(records, 'pilot');
+  const probes = stageMeasurements('pilot', rows);
+  const ttl = probes.filter(({ cell }) => cell.series === 'ttl').map(({ cell, row, pair }) => ({
+    carrier: cell.carrier,
+    route: cell.route,
+    ...pair,
+    conditional: cell.conditional === true,
+    measured: row != null,
+    transport_error: row?.transport_error === true,
+  }));
+  const or = ttl.filter((p) => p.route === 'openrouter');
+  const zeros = or.filter((p) => p.usable && p.cached_tokens === 0).map((p) => p.carrier);
+  const routeLimitations = zeros.filter((carrier) => directCarrierState(ttl, carrier) === 'positive');
+  const control = probes.find(({ cell }) => cell.series === 'invalidation').pair;
+  const pingProbe = probes.find(({ cell }) => cell.series === 'keep-warm');
+  const ping = { ...pingProbe.pair, request: requestMeters(pingProbe.row) };
+  const wording = probes.filter(({ cell }) => cell.series === 'wording').map(({ cell, row, warm, pair, complete }) => {
+    const neutral = requestMeters(warm);
+    const legacy = requestMeters(row);
+    const delta = (key) => Number.isFinite(neutral?.[key]) && Number.isFinite(legacy?.[key]) ? legacy[key] - neutral[key] : null;
+    return { route: cell.route, neutral, legacy, pair, complete,
+      delta_completion_tokens: delta('completion_tokens'), delta_candidate_tokens: delta('candidate_tokens'),
+      delta_cached_tokens: delta('cached_tokens'), attribution: 'unestablished' };
+  });
+  // * PASS needs both comparable OpenRouter timed arms, a positive identical control, a cached ping, and both wording rows.
+  const wordingPresent = wording.length > 0 && wording.every((w) => w.complete);
+  const pingKept = ping.usable === true && ping.cached_tokens > 0;
+  let verdict = 'INCONCLUSIVE';
+  if (or.length === 2 && or.every(positive) && positive(control) && pingKept && wordingPresent) verdict = 'PASS';
+  else if (zeros.length > 0) {
+    const states = zeros.map((carrier) => directCarrierState(ttl, carrier));
+    // * A usable OpenRouter zero is NO_GO only after every required Direct pair is usable and none is positive.
+    if (states.every((state) => state !== 'invalid')) {
+      if (states.some((state) => state === 'positive')) verdict = 'OPENROUTER_LIMITATION';
+      else if (or.every((p) => p.usable)) verdict = 'NO_GO';
+    }
+  }
+  return { verdict, ttl, direct_required: zeros, route_limitations: routeLimitations,
+    identical: { ...control, positive: positive(control) }, ping, wording };
+}
+
+/** All attempts contribute spend. Only measured, comparable pairs contribute to the scientific result. */
+function summarizeV2(records) {
+  const rows = resultsFor(records, 'stage-2');
+  const probes = stageMeasurements('stage-2', rows);
+  const keepProbe = probes.find(({ cell }) => cell.group_id === 'keep-a' && cell.arm === 'probe');
+  const pairs = probes.map((observation) => {
+    // * The keep verdict uses the ping that preceded the selected nine-minute probe.
+    const { cell, row, pair } = observation.cell.arm === 'ping' && keepProbe.complete ? keepProbe.control : observation;
+    return { ...pair, logical_id: cell.cell_id, series: cell.series, arm: cell.arm, tier: cell.tier, carrier: cell.carrier,
+      delay_min: cell.delay_min ?? null, request: requestMeters(row),
+      expected_prefix_tokens: row?.expected_prefix_tokens ?? null, shared_chars: row?.shared_chars ?? null,
+      divergence_at: row?.divergence_at ?? null, step_canon_tokens: row?.step_canon_tokens ?? null,
+      prefix_cached_ratio: pair.usable ? classifyCache(pair.cached_tokens, row?.expected_prefix_tokens).ratio : null,
+      bucket: pair.usable ? classifyCache(pair.cached_tokens, row?.expected_prefix_tokens).bucket : 'unknown',
+      measured: row != null,
+      transport_error: row?.transport_error === true };
+  });
+  const ttl = [];
+  for (const tier of ['flex', 'default']) {
+    for (const carrier of CARRIERS) {
+      for (const delay of tier === 'flex' ? TTL_DELAYS_MIN : TTL_DEFAULT_DELAYS_MIN) {
+        const arm = pairs.filter((p) => p.series === 'ttl' && p.tier === tier && p.carrier === carrier && p.delay_min === delay);
+        const valid = arm.filter((p) => p.usable);
+        ttl.push({ tier, carrier, delay_min: delay, planned: arm.length, meters: valid.length,
+          median_cached_ratio: median(valid.map((p) => p.cached_ratio)), median_cached_tokens: median(valid.map((p) => p.cached_tokens)) });
       }
     }
   }
-  imageHashes.set(cell.cell_id, imageSha256);
-  renderedThisProcess.add(cell.cell_id);
-  return { byteIdentical, imageDiagnosis };
-}
-
-/**
- * @param {object} cell
- * @param {object[]} messages
- * @returns {object}
- */
-function pinnedChatBody(cell, messages) {
-  const tier = cell.tier === 'default' ? 'default' : 'flex';
-  /** @type {Record<string, unknown>} */
-  const body = {
-    model: MODELS.hydrogen,
-    messages,
-    temperature: 0,
-    reasoning: { effort: cell.effort, exclude: false },
-    max_tokens: cell.max_tokens,
-    provider: {
-      only: [tier === 'flex' ? 'google-ai-studio/flex' : 'google-ai-studio'],
-      allow_fallbacks: false,
-    },
-    stream: false,
-    seed: DISPATCH_SEED,
-    response_format: cell.schema === 'alt' ? codeResponseFormat(CODE_SCHEMA_ALT_DESCRIPTION) : codeResponseFormat(),
+  const all = [...resultsFor(records, 'pilot'), ...rows];
+  const keep = pairs.filter((p) => p.series === 'keep-warm');
+  const [ping, left, right] = keep;
+  const missing = pairs.filter((p) => !p.usable);
+  const stageStatus = missing.length ? 'INCOMPLETE' : 'COMPLETE';
+  let keepVerdict = 'INCONCLUSIVE';
+  if (keep.every((p) => p.usable)) {
+    if (left.bucket === 'full' && right.bucket === 'miss' && ping.cached_tokens > 0) keepVerdict = 'PING_PRESERVED';
+    else if (left.bucket === 'full' && right.bucket === 'full') keepVerdict = 'BOTH_ALIVE';
+    else if (left.bucket === 'miss' && right.bucket === 'miss') keepVerdict = 'BOTH_MISSED';
+    else keepVerdict = 'MIXED';
+  }
+  return {
+    protocol: PROTOCOL, stage_2_status: stageStatus, missing_probes: missing.map((p) => p.logical_id),
+    records: all.length, itt_usd: all.reduce((s, r) => s + (r.observed_usd ?? r.estimated_usd ?? r.held_usd ?? 0), 0),
+    held_usd: all.reduce((s, r) => s + (r.held_usd ?? 0), 0),
+    unpriced_rows: all.filter((r) => r.observed_usd == null && r.estimated_usd == null).length,
+    pilot: pilotOutcome(records), ttl, stale_chain_gap: CARRIERS.map((carrier) => staleGap(ttl, 'flex', carrier)),
+    invalidation_map: pairs.filter((p) => p.series === 'invalidation'), partial: pairs.filter((p) => p.series === 'partial'),
+    keep_warm: { measurements: keep, verdict: keepVerdict },
+    unusable_ttl: pairs.filter((p) => p.series === 'ttl' && p.request && !p.usable),
+    missed_windows: records.filter((r) => r.protocol === PROTOCOL && r.event === 'window_missed')
+      .map(({ logical_id, warm_id, at, deadline }) => ({ logical_id, warm_id, at, deadline })),
   };
-  if (tier === 'flex') body.service_tier = 'flex';
-  if (cell.tools === true) body.tools = CACHE_TOOLS;
-  return body;
+}
+
+function summarize(records) {
+  return !records.length || records.some((r) => r?.protocol === PROTOCOL) ? summarizeV2(records) : summarizeLegacy(records);
+}
+
+function wirePayload(text) {
+  try { return JSON.parse(text); } catch { return null; }
 }
 
 /**
- * @param {unknown} payload
- * @returns {string}
+ * A 429 reports usage when the parsed envelope carries OpenRouter `usage` or Google `usageMetadata`.
+ * An error object beside that meter does not erase it.
+ * @param {unknown} envelope
+ * @returns {boolean}
  */
-function assistantText(payload) {
-  const message = plainObject(payload) ? payload.choices?.[0]?.message : null;
-  const content = message?.content;
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content.filter((part) => part?.type === 'text' && typeof part.text === 'string').map((part) => part.text).join('');
+function envelopeReportedUsage(envelope) {
+  if (!envelope || typeof envelope !== 'object') return false;
+  const body = /** @type {{ usage?: unknown, usageMetadata?: unknown }} */ (envelope);
+  return body.usage != null || body.usageMetadata != null;
 }
 
 /**
- * @param {unknown} payload
+ * Archives one provider body. A top-level `user_id` is redacted here only.
+ * Long string ids use `extraSecrets`; other stable ids are replaced on the parsed object.
+ * Usage, error code, message, metadata, and other fields stay in the archive.
+ * @param {string} responseText
+ * @param {unknown} envelope
+ * @param {string[]} secrets
  * @returns {string|null}
  */
-function assistantReasoning(payload) {
-  const message = plainObject(payload) ? payload.choices?.[0]?.message : null;
-  if (!plainObject(message)) return null;
-  if (typeof message.reasoning === 'string' && message.reasoning.length > 0) return message.reasoning;
-  if (typeof message.reasoning_content === 'string' && message.reasoning_content.length > 0) return message.reasoning_content;
-  return null;
+function archiveProviderBody(responseText, envelope, secrets) {
+  const list = Array.isArray(secrets) ? secrets : [];
+  if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) || !Object.hasOwn(envelope, 'user_id')) {
+    return redactSecrets(responseText, list);
+  }
+  const userId = /** @type {{ user_id?: unknown }} */ (envelope).user_id;
+  if (typeof userId === 'string' && userId.length >= 6) return redactSecrets(responseText, [...list, userId]);
+  if (userId == null || userId === '') return redactSecrets(responseText, list);
+  const archived = { .../** @type {object} */ (envelope), user_id: '[REDACTED_SECRET]' };
+  return redactSecrets(JSON.stringify(archived), list);
 }
 
-/**
- * @param {unknown} payload
- * @returns {object}
- */
-function usageFromPayload(payload) {
-  const usage = plainObject(payload) && plainObject(payload.usage) ? payload.usage : {};
-  const details = plainObject(usage.prompt_tokens_details)
-    ? usage.prompt_tokens_details
-    : plainObject(usage.input_tokens_details) ? usage.input_tokens_details : {};
-  const num = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null);
-  return {
-    prompt_tokens: num(usage.prompt_tokens ?? usage.input_tokens),
-    completion_tokens: num(usage.completion_tokens ?? usage.output_tokens),
-    reasoning_tokens: num(usage.reasoning_tokens ?? usage.completion_tokens_details?.reasoning_tokens),
-    cached_tokens: num(usage.cached_tokens ?? details.cached_tokens),
-    cache_write_tokens: num(usage.cache_write_tokens ?? details.cache_write_tokens),
-    image_tokens: null,
-    video_tokens: null,
-    text_tokens: null,
-  };
-}
-
-/**
- * Reads OpenRouter generation billing when the chat completion omits `usage.cost`.
- * The lookup is GET `/api/v1/generation?id=` with the research bearer token. `total_cost` is USD.
- * A failed lookup leaves the caller on the estimate path.
- * @param {string|null} generationId
- * @param {string} apiKey
- * @param {string[]} secrets
- * @returns {Promise<number|null>}
- */
-async function recoverGenerationCost(generationId, apiKey, secrets) {
-  if (typeof generationId !== 'string' || generationId.length === 0) return null;
-  try {
-    const response = await fetch(`https://openrouter.ai/api/v1/generation?id=${encodeURIComponent(generationId)}`, {
-      method: 'GET',
-      headers: {
-        accept: 'application/json',
-        authorization: `Bearer ${apiKey}`,
-      },
-      signal: AbortSignal.timeout(20_000),
-    });
-    const parsed = parseEnvelope(await response.text());
-    if (!response.ok || parsed.payload == null) return null;
-    const data = plainObject(parsed.payload.data) ? parsed.payload.data : parsed.payload;
-    const raw = data.total_cost;
-    if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) return raw;
-    if (typeof raw === 'string' && /^(?:0|[1-9]\d*)(?:\.\d+)?$/u.test(raw)) return Number(raw);
-    return null;
-  } catch (error) {
-    const message = redactSecrets(error instanceof Error ? error.message : String(error), secrets);
-    console.error(`generation cost lookup failed: ${message}`);
-    return null;
-  }
-}
-
-/**
- * @param {string} text
- * @returns {{ payload: object|null, invalidJson: boolean }}
- */
-function parseEnvelope(text) {
-  // * HTTP envelope only. Model text goes through parseModelJson.
-  if (text.length === 0) return { payload: null, invalidJson: false };
-  try {
-    const payload = JSON.parse(text);
-    return { payload: plainObject(payload) ? payload : null, invalidJson: false };
-  } catch {
-    return { payload: null, invalidJson: true };
-  }
-}
-
-/**
- * @param {object} cell
- * @param {object[]} messages
- * @param {string[]} secrets
- * @param {string} apiKey
- * @returns {Promise<object>}
- */
-async function rawChat(cell, messages, secrets, apiKey) {
-  const body = pinnedChatBody(cell, messages);
-  const started = performance.now();
-  /** @type {Response|null} */
-  let response = null;
-  /** @type {object|null} */
-  let payload = null;
-  let invalidJson = false;
-  /** @type {unknown} */
-  let transportError = null;
-  try {
-    response = await fetch(CHAT_COMPLETIONS_URL, {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/json',
-        authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(RESEARCH_TIMEOUT_MS),
-    });
-    const text = await response.text();
-    const parsed = parseEnvelope(text);
-    payload = parsed.payload;
-    invalidJson = parsed.invalidJson;
-  } catch (error) {
-    transportError = error;
-  }
-  const transportMessage = transportError == null ? null : redactSecrets(
-    transportError instanceof Error ? transportError.message : String(transportError),
-    secrets,
-  );
-  const content = assistantText(payload);
-  const diagnostics = extractErrorDiagnostics(
-    response ? { status: response.status, headers: response.headers } : null,
-    payload ?? (invalidJson
-      ? { error: { message: 'upstream returned invalid JSON' } }
-      : transportMessage
-        ? { error: { message: transportMessage } }
-        : null),
-    { extraSecrets: secrets },
-  );
-  const finish = plainObject(payload) && typeof payload.choices?.[0]?.finish_reason === 'string'
-    ? payload.choices[0].finish_reason
-    : '';
-  const badFinish = finish === 'length' || finish === 'max_tokens' || finish === 'content_filter';
-  const httpStatus = Number.isInteger(response?.status) ? response.status : null;
-  const ok = Boolean(response?.ok) && !invalidJson && content.length > 0 && !badFinish;
-  const usage = usageFromPayload(payload);
-  const usageCost = plainObject(payload) && typeof payload.usage?.cost === 'number' && Number.isFinite(payload.usage.cost) && payload.usage.cost >= 0
-    ? payload.usage.cost
-    : null;
-  let observed = usageCost;
-  let observedSource = usageCost == null ? null : 'usage.cost';
-  if (observed == null) {
-    const generationId = plainObject(payload) && typeof payload.id === 'string' ? payload.id : null;
-    const recovered = await recoverGenerationCost(generationId, apiKey, secrets);
-    if (recovered != null) {
-      observed = recovered;
-      observedSource = 'generation.total_cost';
-    }
-  }
-  let estimated = null;
-  if (observed == null && usage.prompt_tokens != null && usage.completion_tokens != null) {
+/** Capture only synthetic POST responses. GET cost lookups never move the winning POST timestamps. */
+async function dispatchCell(cell, identity, warm, generation, { fetchImpl, envPath, secrets }) {
+  const preparing = Date.now();
+  const built = await buildMessages(cell, identity);
+  const preparationMs = Date.now() - preparing;
+  const attempts = [];
+  async function recordedFetch(url, init) {
+    if (init?.method !== 'POST') return fetchImpl(url, init);
+    const body = JSON.parse(init.body);
+    const schema = body.response_format ?? body.generationConfig?.responseSchema;
+    const requestHash = sha256Text(init.body);
+    const schemaHash = schema ? sha256Text(JSON.stringify(schema)) : null;
+    const attempt = { request_sha256: requestHash, schema_sha256: schemaHash,
+      dispatch_at: Date.now(), response_at: null, http_status: null, response: null, error: null };
+    attempts.push(attempt);
     try {
-      estimated = estimateOpenRouterCostUsd({
-        model: MODELS.hydrogen,
-        serviceTier: cell.tier === 'default' ? 'default' : 'flex',
-        usage: {
-          prompt_tokens: usage.prompt_tokens,
-          completion_tokens: usage.completion_tokens,
-          cached_tokens: usage.cached_tokens ?? 0,
-        },
-      });
-    } catch {
-      estimated = null;
+      const response = await fetchImpl(url, init);
+      attempt.http_status = response.status;
+      const responseText = await response.clone().text();
+      attempt.response_at = Date.now();
+      // * Usage is read from the provider envelope before archive redaction. The client still receives `response`.
+      const envelope = wirePayload(responseText);
+      if (response.status === 429) attempt.reported_usage = envelopeReportedUsage(envelope);
+      attempt.response = archiveProviderBody(responseText, envelope, secrets);
+      return response;
+    } catch (error) {
+      attempt.response_at = Date.now();
+      attempt.error = redactSecrets(error.message, secrets);
+      throw error;
     }
   }
-  const audit = buildSyntheticAuditRecord({
-    rawAnswer: content,
-    reasoningSummary: assistantReasoning(payload),
-    syntheticConfirmed: true,
-    extraSecrets: secrets,
+  const common = { model: MODELS.hydrogen, syntheticConfirmed: true, fetchImpl: recordedFetch, envPath,
+    promptCharsEstimate: cell.estimate_prompt_tokens * PACING_CHARS_PER_TOKEN };
+  let dispatch;
+  try {
+    dispatch = cell.route === 'direct-google'
+      ? await dispatchDirectGoogle({ ...common, systemInstruction: built.systemInstruction, contents: built.contents,
+        responseSchema: GOOGLE_CODE_SCHEMA, thinkingLevel: 'LOW', maxOutputTokens: cell.max_tokens })
+      : await dispatchOpenRouter({ ...common, effort: cell.effort, serviceTier: cell.tier, messages: built.messages,
+        maxTokens: cell.max_tokens, responseFormat: codeResponseFormat(cell.schema === 'alt' ? CODE_SCHEMA_ALT_DESCRIPTION : CODE_SCHEMA),
+        ...(cell.tools ? { tools: CACHE_TOOLS } : {}) });
+  } catch (error) {
+    const message = redactSecrets(error.message, secrets);
+    dispatch = { ...common, route: cell.route, service_tier: cell.tier, effort: cell.effort, ok: false,
+      parsed: parseModelJson(''), error_message: message, should_stop_batch: true,
+      audit: buildSyntheticAuditRecord({ syntheticConfirmed: true, rawAnswer: null }) };
+  }
+  const last = attempts.at(-1);
+  const payload = wirePayload(last?.response);
+  const part = cell.series === 'partial' ? partialProbeSpec(buildPrefixes().partial, cell.arm === 'tail2050' ? 'tail' : cell.arm) : null;
+  const estimated = estimateCellUsd(cell);
+  const questionTokens = tokensFromChars(QUESTION_A.length);
+  const reference = measuredExpected({ ...cell, shared_chars: part?.sharedChars, question_token_estimate: questionTokens }, warm?.prompt_tokens);
+  const byteIdentical = warm && built.image_sha256 ? warm.image_sha256 === built.image_sha256 : null;
+  const id = generation === 0 ? cell.cell_id : `${cell.cell_id}#${generation}`;
+  const row = {
+    ...makeResultRecord({ ...dispatch, wave: WAVE, cell_id: id, arm: cell.arm,
+      estimatedHoldUsd: attempts.length ? estimated : 0 }),
+    protocol: PROTOCOL, stage: cell.stage, series: cell.series, group_id: cell.group_id, logical_id: cell.cell_id,
+    generation, phase: cell.phase, carrier: cell.carrier, requested_tier: cell.tier, delay_min: cell.delay_min ?? null,
+    rep: cell.rep ?? null, prefix_id: identity, prefix_sha256: built.prefix_sha256, image_sha256: built.image_sha256,
+    byte_identical: byteIdentical, image_diagnosis: byteIdentical === false ? 'vp8l_byte_mismatch' : null,
+    scheduled_delay_min: cell.delay_min ?? null, diagnostic_only: cell.series === 'wording' || cell.conditional === true,
+    vp8l_expected_tokens: cell.carrier === 'vp8l' ? vp8lTokensForChars(MIN_PREFIX_CHARS) : null,
+    planning_token_estimate: cell.estimate_prompt_tokens, question_token_estimate: questionTokens,
+    api_calls: attempts.length, callers: 1, all_same_result: null, observed_source: dispatch.observed_source ?? null,
+    warm_id: warm?.cell_id ?? null, warm_prompt_tokens: warm?.prompt_tokens ?? null,
+    prompt_tokens: dispatch.usage?.prompt_tokens ?? null, cached_tokens: dispatch.usage?.cached_tokens ?? null,
+    cache_write_tokens: dispatch.usage?.cache_write_tokens ?? null, max_tokens: cell.max_tokens,
+    schema: cell.schema, shared_chars: part?.sharedChars ?? null, divergence_at: part?.divergenceAt ?? null,
+    step_canon_tokens: cell.arm === 'step' ? tokensFromChars(PARTIAL_WARM_CHARS) + CACHE_STEP_TOKENS : null,
+    expected_prefix_tokens: reference, cache_reference_tokens: reference,
+    cached_ratio: null, cache_bucket: 'unknown', actual_elapsed_s: null, within_grace: null,
+    requested_effort: cell.effort, thinking_level: dispatch.thinking_level ?? null,
+    dispatch_at: last?.dispatch_at ?? null, response_at: last?.response_at ?? null,
+    preparation_ms: preparationMs,
+    request_sha256: last?.request_sha256 ?? null, schema_sha256: last?.schema_sha256 ?? null,
+    probe_dispatch_at: cell.phase === 'probe' ? last?.dispatch_at ?? null : null,
+    finish_reason: payload?.choices?.[0]?.finish_reason ?? payload?.candidates?.[0]?.finishReason ?? null,
+    ping_truncated: cell.arm === 'ping' && dispatch.outcome_code === 'truncated',
+    error_diagnostics: dispatch.diagnostics ?? null, http_attempts: attempts,
+  };
+  if (cell.phase === 'probe') {
+    const pair = measurePair(cell, row, warm);
+    Object.assign(row, { pair, actual_elapsed_s: pair.actual_elapsed_s,
+      within_grace: !pair.reasons.includes('outside_dispatch_window'), cached_ratio: pair.cached_ratio,
+      cache_bucket: pair.usable ? classifyCache(row.cached_tokens, row.expected_prefix_tokens).bucket : 'unknown' });
+  }
+  return row;
+}
+
+function journalPath(directory = HERE, legacy = false) {
+  return join(directory, legacy ? LEGACY_FILENAME : JOURNAL_FILENAME);
+}
+
+function groupPlan(cells) {
+  const groups = new Map();
+  for (const cell of cells) {
+    if (cell.phase === 'warm') groups.set(cell.group_id, { warm: cell, probes: [] });
+    else groups.get(cell.group_id).probes.push(cell);
+  }
+  return [...groups.values()];
+}
+
+/** Resume the unfinished comparison. A dependent control must belong to the same physical generation. */
+function restoreGroup(group, rows, now) {
+  const { selected, latest } = groupMeasurements(group, rows);
+  const remaining = group.probes.filter((p) => !selected.get(p.cell_id).complete);
+  if (!remaining.length) return null;
+  const previous = latest?.warm;
+  const gate = group.probes.length > 1 ? group.probes[0] : null;
+  // * A comparable negative identical control closes the mutation series for this prefix.
+  if (gate?.arm === 'identical' && latest?.control && !positive(latest.control.pair)) return null;
+  let warm = previous && isAcceptedRow(previous) && !latest.contaminated ? previous : null;
+  if (warm) {
+    const next = gate && !latest.control ? gate : remaining[0];
+    const deadline = warm.response_at + (next.delay_min ?? 0) * MINUTE + windowMs(next);
+    if (!Number.isFinite(warm.response_at) || now > deadline) warm = null;
+  }
+  const needsGate = gate && (!warm || !latest.control) && !remaining.includes(gate);
+  const probes = needsGate ? [gate, ...remaining] : remaining;
+  if (previous && !warm) console.log(`rewarm ${group.warm.group_id} previous=${previous.cell_id} remaining=${probes.length}`);
+  return { ...group, probes, anchor: warm, identity: warm?.prefix_id ?? randomUUID(),
+    generation: warm?.generation ?? ((previous?.generation ?? -1) + 1) };
+}
+
+function nextWindow(group) {
+  const cell = group.probes[0];
+  const due = group.anchor.response_at + (cell.delay_min ?? 0) * MINUTE;
+  return { group, cell, due, deadline: due + windowMs(cell) };
+}
+
+/** Admit a warm only if the paced serial client can still meet outstanding probe windows. */
+function chooseWork(groups, now, duration, forecast = forecastPacedStarts) {
+  const pending = groups.filter((g) => g.anchor).map(nextWindow).sort((a, b) => a.deadline - b.deadline);
+  const ready = pending.find((p) => p.due <= now);
+  if (ready) return ready;
+  const planned = (cell, earliest) => ({ earliest, tokens: cell.estimate_prompt_tokens, duration: duration(cell) });
+  const open = groups.filter((g) => !g.anchor);
+  for (const group of open) {
+    const warm = planned(group.warm, now);
+    const [start] = forecast([warm], now);
+    const anchor = start + warm.duration;
+    const windows = pending.flatMap((p) => p.group.probes.map((cell) => {
+      const due = p.group.anchor.response_at + (cell.delay_min ?? 0) * MINUTE;
+      return { cell, due, deadline: due + windowMs(cell) };
+    }));
+    const existingCount = windows.length;
+    for (const probe of group.probes) {
+      const due = anchor + (probe.delay_min ?? 0) * MINUTE;
+      windows.push({ cell: probe, due, deadline: due + windowMs(probe) });
+    }
+    // * Cap simultaneous arrivals to a two-carrier cohort while allowing distant windows to overlap.
+    const first = windows[existingCount];
+    if (pending.filter((p) => Math.abs(p.due - first.due) < 20_000).length >= 2) continue;
+    windows.sort((a, b) => a.due - b.due || a.deadline - b.deadline);
+    const starts = forecast([warm, ...windows.map((p) => planned(p.cell, p.due))], now);
+    if (windows.every((p, i) => starts[i + 1] + 3000 <= p.deadline)) return { group, cell: group.warm };
+  }
+  // * If no existing pair can be harmed, measure the next group even under unusually slow pacing.
+  if (!pending.length && open.length) return { group: open[0], cell: open[0].warm };
+  return { wait: Math.max(1, Math.min(5000, ...pending.map((p) => p.due - now))) };
+}
+
+async function runLive(stage = 'pilot', { directory = HERE, envPath, fetchImpl = globalThis.fetch } = {}) {
+  const plan = buildPlan(stage);
+  const path = journalPath(directory);
+  return withJournalLock(path, async () => {
+    const journal = createJournal(path);
+    const records = journal.readAll();
+    if (records.some((r) => r.protocol !== PROTOCOL || r.wave !== WAVE)) throw new Error('v2 journal contains foreign rows');
+    if (stage === 'stage-2' && (pilotOutcome(records).verdict !== 'PASS'
+      || records.findLast((r) => r.event === 'pilot_gate')?.verdict !== 'PASS')) {
+      throw new Error('stage-2 requires a persisted passing pilot in raw-w1-3-v2.jsonl; run --live --stage pilot');
+    }
+    const guard = new DailyBudgetGuard();
+    const ledgers = readdirSync(directory).filter((name) => name.startsWith('raw-') && name.endsWith('.jsonl'));
+    loadBudgetFromJournals(guard, ledgers.map((name) => join(directory, name)));
+    let boundary;
+    const completed = resultsFor(records, stage);
+    let invalid = completed.filter((r) => r.arm !== 'ping' && r.invalid_format).length;
+    let formatted = completed.filter((r) => r.arm !== 'ping' && r.http_status >= 200 && r.http_status < 300).length;
+    const durations = new Map();
+    const duration = (cell) => durations.get(`${cell.carrier}/${cell.phase}`) ?? (cell.carrier === 'vp8l' ? 12_000 : 8_000);
+    let lastLog = 0;
+    let missed = false;
+    async function runGroups(cells) {
+      const groups = groupPlan(cells).map((g) => restoreGroup(g, completed, Date.now())).filter(Boolean);
+      while (groups.length) {
+        const now = Date.now();
+        const job = chooseWork(groups, now, duration);
+        if (job.wait) {
+          if (now - lastLog >= MINUTE) {
+            const next = groups.filter((g) => g.anchor).map(nextWindow).sort((a, b) => a.due - b.due)[0];
+            console.log(`${stage} waiting groups=${groups.length} next=${next.cell.cell_id} due=${new Date(next.due).toISOString()}`);
+            lastLog = now;
+          }
+          await new Promise((resolve) => setTimeout(resolve, job.wait));
+          continue;
+        }
+        const { group, cell } = job;
+        const finish = () => groups.splice(groups.indexOf(group), 1);
+        const [earliestPost] = forecastPacedStarts([{ earliest: now, tokens: cell.estimate_prompt_tokens, duration: 0 }], now);
+        if (job.deadline != null && earliestPost > job.deadline) {
+          journal.append({ wave: WAVE, protocol: PROTOCOL, stage, event: 'window_missed', logical_id: cell.cell_id,
+            warm_id: group.anchor.cell_id, deadline: job.deadline, earliest_post: earliestPost });
+          console.warn(`${stage} ${cell.cell_id} window expired before POST; resume with a fresh warm`);
+          missed = true;
+          finish();
+          continue;
+        }
+        if (!boundary) {
+          const env = loadResearchEnv(envPath);
+          if (!env.OPENROUTER_KEY || (stage === 'pilot' && !env.GEMINI_API_KEY)) throw new Error('missing research key for the planned route');
+          boundary = { envPath, fetchImpl, secrets: Object.values(env).filter(Boolean) };
+        }
+        assertBudget(guard, estimateCellUsd(cell));
+        console.log(`${stage} dispatch ${cell.cell_id} generation=${group.generation} remaining_groups=${groups.length}`);
+        const before = Date.now();
+        const row = journal.append(await dispatchCell(cell, group.identity, group.anchor, group.generation, boundary));
+        bookSpend(guard, row);
+        records.push(row);
+        completed.push(row);
+        const measured = row.preparation_ms + (row.response_at ?? before) - (row.dispatch_at ?? before);
+        durations.set(`${cell.carrier}/${cell.phase}`, Math.max(1000, Math.round((duration(cell) + measured) / 2)));
+        console.log(`${stage} ${row.cell_id} http=${row.http_status} prompt=${row.prompt_tokens} cached=${row.cached_tokens} elapsed_s=${row.actual_elapsed_s ?? '-'} attempts=${row.attempts} reasons=${row.pair?.reasons.join(',') || '-'} day_usd=${guard.summary().total_spent_usd}`);
+        if (cell.arm !== 'ping' && row.http_status >= 200 && row.http_status < 300) {
+          formatted += 1;
+          if (row.invalid_format) invalid += 1;
+        }
+        const wordingRejection = cell.series === 'wording' && [400, 403].includes(row.http_status);
+        if (row.should_stop_batch && !wordingRejection) throw new Error(`provider stop ${row.cell_id} http=${row.http_status}`);
+        if (formatted >= 20 && invalid / formatted > 0.05) throw new Error(`format stop ${invalid}/${formatted}`);
+        if (!successfulMeasurement(row)) {
+          finish();
+        } else if (cell.phase === 'warm') {
+          group.anchor = row;
+        } else if (!measurementComplete(cell, row, group.anchor, row.pair)) {
+          console.warn(`${stage} ${row.cell_id} incomparable; resume this group with a fresh warm`);
+          finish();
+        } else {
+          group.probes.shift();
+          if (group.probes.length && cell.arm === 'identical' && !positive(row.pair)) {
+            console.warn(`${stage} skipped ${group.probes.length} mutations: ${row.cell_id} is not a validated positive control`);
+            finish();
+          } else if (!group.probes.length) finish();
+        }
+      }
+    }
+    await runGroups(plan.filter((c) => !c.conditional));
+    if (stage === 'pilot') {
+      const required = pilotOutcome(records).direct_required;
+      await runGroups(plan.filter((c) => c.conditional && required.includes(c.carrier)));
+      const pilot = pilotOutcome(records);
+      if (records.findLast((r) => r.event === 'pilot_gate')?.verdict !== pilot.verdict) {
+        journal.append({ protocol: PROTOCOL, wave: WAVE, stage, event: 'pilot_gate', verdict: pilot.verdict });
+      }
+      console.log(JSON.stringify(pilot));
+      return pilot;
+    }
+    const report = summarizeV2(records);
+    console.log(`${stage} status=${report.stage_2_status} missing=${report.missing_probes.join(',') || '-'} rows=${report.records} itt_usd=${report.itt_usd} keep=${report.keep_warm.verdict}`);
+    if (missed) throw new Error('missed unsent windows; repeat the same stage to resume unfinished pairs');
+    return report;
   });
-  return {
-    route: 'openrouter',
-    model: MODELS.hydrogen,
-    service_tier: cell.tier === 'default' ? 'default' : 'flex',
-    effort: cell.effort,
-    ok,
-    http_status: httpStatus,
-    api_ms: Math.round(performance.now() - started),
-    content,
-    parsed: parseModelJson(content),
-    usage,
-    observed_usd: observed,
-    observed_source: observedSource,
-    estimated_usd: estimated,
-    queue_wait_ms: 0,
-    attempts: 1,
-    retry_history: [],
-    attempts_spend_usd: observed ?? estimated ?? 0,
-    attempts_count_billed: observed != null || estimated != null ? 1 : 0,
-    audit,
-    diagnostics,
-    error_message: ok ? null : diagnostics.error_message ?? (content.length === 0 ? 'empty completion content' : null),
-    raw_provider_error: diagnostics.raw_provider_error,
-    prompt_block_reason: diagnostics.prompt_block_reason,
-    should_stop_batch: diagnostics.should_stop_batch,
-  };
-}
-
-/**
- * @param {object} cell
- * @param {object} dispatch
- * @param {object} extras
- * @returns {object}
- */
-/**
- * Places the winning attempt at journal time minus its own duration and the queue wait before it.
- * `api_ms` is the winning attempt. `queue_wait_ms` is pacing, lane wait, and retry backoff.
- * @param {object} dispatch
- * @returns {{ probe_dispatch_at: number }}
- */
-function winningAttemptStamp(dispatch) {
-  const apiMs = typeof dispatch.api_ms === 'number' && Number.isFinite(dispatch.api_ms) && dispatch.api_ms >= 0
-    ? dispatch.api_ms
-    : 0;
-  const queueWait = typeof dispatch.queue_wait_ms === 'number' && Number.isFinite(dispatch.queue_wait_ms) && dispatch.queue_wait_ms >= 0
-    ? dispatch.queue_wait_ms
-    : 0;
-  return { probe_dispatch_at: Date.now() - apiMs - queueWait };
-}
-
-/**
- * HTTP 200 completes a keep-warm ping, including a length truncation from max_tokens=1.
- * `completedIds` then keeps the cell because `ok` is true.
- * @param {object} dispatch
- * @returns {object}
- */
-function acceptPing(dispatch) {
-  const status = dispatch.http_status;
-  const httpOk = Number.isInteger(status) && status >= 200 && status < 300;
-  if (!httpOk) return dispatch;
-  return {
-    ...dispatch,
-    ok: true,
-    ping_truncated: dispatch.ok !== true,
-    should_stop_batch: false,
-  };
-}
-
-/**
- * @param {object} cell
- * @param {object} dispatch
- * @param {object} extras
- * @returns {object}
- */
-function journalResult(cell, dispatch, extras) {
-  const usage = dispatch.usage ?? null;
-  const record = {
-    ...makeResultRecord({
-      wave: WAVE,
-      cell_id: cell.cell_id,
-      arm: cell.arm,
-      route: dispatch.route,
-      model: dispatch.model,
-      service_tier: dispatch.service_tier,
-      effort: dispatch.effort,
-      ok: dispatch.ok,
-      http_status: dispatch.http_status,
-      api_ms: dispatch.api_ms,
-      usage,
-      observed_usd: dispatch.observed_usd,
-      estimated_usd: dispatch.estimated_usd,
-      parsed: dispatch.parsed,
-      audit: dispatch.audit,
-      diagnostics: dispatch.diagnostics,
-      error_message: dispatch.error_message,
-      raw_provider_error: dispatch.raw_provider_error,
-      prompt_block_reason: dispatch.prompt_block_reason,
-      should_stop_batch: dispatch.should_stop_batch,
-      queue_wait_ms: dispatch.queue_wait_ms,
-      attempts: dispatch.attempts,
-      retry_history: dispatch.retry_history,
-      attempts_spend_usd: dispatch.attempts_spend_usd,
-      attempts_count_billed: dispatch.attempts_count_billed,
-    }),
-    series: cell.series,
-    phase: cell.phase,
-    requested_tier: cell.tier,
-    carrier: cell.carrier,
-    prefix_id: cell.prefix_id,
-    prefix_sha256: cell.prefix_sha256 ?? null,
-    delay_min: cell.delay_min,
-    scheduled_delay_min: cell.delay_min,
-    rep: cell.rep,
-    diagnostic_only: cell.diagnostic_only === true,
-    cached_tokens: usage?.cached_tokens ?? null,
-    cache_write_tokens: usage?.cache_write_tokens ?? null,
-    prompt_tokens: usage?.prompt_tokens ?? null,
-    shared_chars: cell.shared_chars,
-    divergence_at: cell.divergence_at,
-    expected_prefix_tokens: measuredExpected(cell, extras.warm_prompt_tokens ?? null),
-    planning_token_estimate: cell.estimate_prompt_tokens ?? null,
-    question_token_estimate: cell.question_token_estimate ?? 0,
-    probe_dispatch_at: extras.probe_dispatch_at ?? null,
-    step_canon_tokens: cell.step_canon_tokens,
-    image_sha256: extras.image_sha256 ?? null,
-    byte_identical: extras.byte_identical ?? null,
-    image_diagnosis: extras.image_diagnosis ?? null,
-    actual_elapsed_s: extras.actual_elapsed_s ?? null,
-    within_grace: extras.within_grace ?? null,
-    api_calls: extras.api_calls ?? 1,
-    callers: extras.callers ?? 1,
-    all_same_result: extras.all_same_result ?? null,
-    observed_source: dispatch.observed_source ?? null,
-    warm_prompt_tokens: extras.warm_prompt_tokens ?? null,
-    vp8l_expected_tokens: cell.vp8l_expected_tokens ?? null,
-    error_diagnostics: dispatch.diagnostics ?? null,
-    ping_truncated: extras.ping_truncated === true,
-  };
-  // * The bucket uses the measured warm anchor. Page-count and chars/2.86 figures stay planning fields.
-  const reference = record.expected_prefix_tokens;
-  const judged = classifyCache(record.cached_tokens, reference);
-  record.cached_ratio = judged.ratio;
-  record.cache_bucket = judged.bucket;
-  record.cache_reference_tokens = reference;
-  return record;
 }
 
 /**
@@ -2321,584 +1709,90 @@ function bookSpend(guard, record) {
   guard.recordSpend({ at: record.at, heldUsd: typeof record.held_usd === 'number' ? record.held_usd : 0 });
 }
 
-/**
- * @param {object} cell
- * @param {unknown} error
- * @param {string[]} secrets
- * @returns {object}
- */
-function thrownRecord(cell, error, secrets) {
-  const message = redactSecrets(error instanceof Error ? error.message : String(error), secrets);
-  const dispatch = {
-    route: 'openrouter',
-    model: MODELS.hydrogen,
-    service_tier: cell.tier,
-    effort: cell.effort,
-    ok: false,
-    http_status: null,
-    api_ms: null,
-    usage: null,
-    observed_usd: null,
-    estimated_usd: 0,
-    parsed: parseModelJson(''),
-    audit: buildSyntheticAuditRecord({ rawAnswer: '', syntheticConfirmed: true, extraSecrets: secrets }),
-    diagnostics: extractErrorDiagnostics(null, { error: { message } }, { extraSecrets: secrets }),
-    error_message: message,
-    raw_provider_error: null,
-    prompt_block_reason: null,
-    should_stop_batch: false,
-  };
-  return journalResult(cell, dispatch, {});
+/** Dry-run uses the live admission rule and a private pacing timeline. No files, credentials or timers. */
+async function formatDryRun(stage) {
+  const cells = buildPlan(stage);
+  const required = cells.filter((c) => !c.conditional);
+  const sample = cells.find((c) => c.carrier === 'text' && c.phase === 'warm');
+  const wire = await buildMessages(sample, 'offline-sample');
+  const directCell = cells.find((c) => c.route === 'direct-google' && c.carrier === 'text');
+  const direct = directCell && await buildMessages(directCell, 'offline-sample');
+  const counts = {};
+  for (const cell of required) counts[cell.series] = (counts[cell.series] ?? 0) + 1;
+  const groups = groupPlan(required).map((g) => ({ ...g, anchor: null }));
+  const history = [];
+  const origin = MINUTE;
+  let now = origin;
+  const forecast = (requests, at) => forecastPacedStarts(requests, at, history, history.at(-1)?.at ?? 0);
+  const duration = (cell) => cell.carrier === 'vp8l' ? 12_000 : 8000;
+  const trace = [];
+  let late = 0;
+  while (groups.length) {
+    const job = chooseWork(groups, now, duration, forecast);
+    if (job.wait) { now += job.wait; continue; }
+    const { group, cell } = job;
+    const tokens = cell.estimate_prompt_tokens;
+    const [start] = forecast([{ earliest: now, tokens, duration: duration(cell) }], now);
+    history.push({ at: start, tokens });
+    now = start + duration(cell);
+    if (job.deadline != null && start > job.deadline) late += 1;
+    trace.push(`+${((start - origin) / 1000).toFixed(0)}s ${cell.cell_id} ${cell.route}/${cell.tier} ${cell.carrier} max_tokens=${cell.max_tokens} window_s=${job.deadline == null ? '-' : `${(job.due - origin) / 1000}..${(job.deadline - origin) / 1000}`}`);
+    if (cell.phase === 'warm') group.anchor = { response_at: now };
+    else {
+      group.probes.shift();
+      if (!group.probes.length) groups.splice(groups.indexOf(group), 1);
+    }
+  }
+  const commands = cells.filter((c) => c.conditional).map((c) => `conditional ${c.cell_id} on metered OR zero for ${c.carrier}`);
+  return [
+    `${PROTOCOL} stage=${stage} journal=${JOURNAL_FILENAME} no_network=true no_writes=true`,
+    `calls=${required.length} conditional=${cells.length - required.length} counts=${JSON.stringify(counts)}`,
+    `estimated_minutes=${((now - origin) / MINUTE).toFixed(1)} predicted_late=${late} assumed_post_ms=text:8000,vp8l:12000 no_retries`,
+    `daily_soft_stop_usd=${DAILY_SOFT_STOP_USD} normal_max_tokens=${DEFAULT_MAX_TOKENS} ping_max_tokens=1`,
+    `text_roles=${wire.messages.map((m) => m.role).join(',')} prefix_chars=${wire.messages[1].content.length} ack=${wire.messages[2].content}`,
+    ...(direct ? [`direct_system_instruction=true direct_contents=${direct.contents.map((turn) => turn.role).join(',')}`] : []),
+    ...trace, ...commands,
+  ].join('\n');
 }
 
-/**
- * @param {string} message
- * @returns {boolean}
- */
-function isBudgetStop(message) {
-  return message === 'daily_soft_stop_reached';
-}
-
-/**
- * @param {unknown} error
- * @returns {boolean}
- */
-function isRequestTooLarge(error) {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.includes('request_too_large');
-}
-
-/**
- * @returns {string}
- */
-function journalPath() {
-  return join(dirname(fileURLToPath(import.meta.url)), JOURNAL_FILENAME);
-}
-
-/**
- * @returns {string[]}
- */
-function v5JournalPaths() {
-  const dir = dirname(fileURLToPath(import.meta.url));
-  return readdirSync(dir)
-    .filter((name) => name.startsWith('raw-') && name.endsWith('.jsonl'))
-    .map((name) => join(dir, name))
-    .sort();
-}
-
-/**
- * @param {object[]} rows
- * @returns {Map<string, number>}
- */
-function warmStamps(rows) {
-  /** @type {Map<string, number>} */
-  const stamps = new Map();
-  for (const row of rows) {
-    if (row.event !== 'result' || row.phase !== 'warm' || row.ok !== true) continue;
-    if (typeof row.cell_id !== 'string' || typeof row.at !== 'number') continue;
-    const previous = stamps.get(row.cell_id);
-    if (previous == null || row.at > previous) stamps.set(row.cell_id, row.at);
-  }
-  return stamps;
-}
-
-/**
- * Live orchestration. Due probes run before other cells. The warm sweep finishes before ordinary work.
- * The loop polls at most every 5 seconds while a probe is not yet due.
- * @returns {Promise<void>}
- */
-async function runLive() {
-  selfCheck();
-  const cells = buildPlan();
-  const prefixes = buildPrefixes();
-  const env = loadResearchEnv();
-  if (env.OPENROUTER_KEY.length === 0) throw new Error('OPENROUTER_KEY is required for live cache calls');
-  const secrets = [env.OPENROUTER_KEY, env.GEMINI_API_KEY].filter((secret) => secret.length >= 6);
-  const journal = createJournal(journalPath());
-  const guard = new DailyBudgetGuard();
-  loadBudgetFromJournals(guard, v5JournalPaths());
-  const rows = journal.readAll();
-  const done = journal.completedIds();
-  const warmedAt = warmStamps(rows);
-  /** @type {Set<string>} */
-  const attempted = new Set();
-  /** @type {Map<string, string>} */
-  const imageHashes = new Map();
-  /** @type {Set<string>} Hashes produced by a render in this process, as opposed to a resumed journal row. */
-  const renderedThisProcess = new Set();
-  for (const row of rows) {
-    if (row.event !== 'result' || typeof row.cell_id !== 'string') continue;
-    if (typeof row.image_sha256 === 'string' && /^[a-f0-9]{64}$/u.test(row.image_sha256)) {
-      imageHashes.set(row.cell_id, row.image_sha256);
-    }
-  }
-  let formatCounted = 0;
-  let formatInvalid = 0;
-  let formatStop = false;
-
-  /**
-   * @param {object} record
-   * @param {object} cell
-   * @returns {boolean}
-   */
-  function commit(record, cell) {
-    const stamped = journal.append(record);
-    bookSpend(guard, stamped);
-    rows.push(stamped);
-    const httpOk = stamped.ok === true && Number.isInteger(stamped.http_status) && stamped.http_status >= 200 && stamped.http_status < 300;
-    if (httpOk) done.add(stamped.cell_id);
-    if (stamped.phase === 'warm' && httpOk) warmedAt.set(stamped.cell_id, stamped.at);
-    const status2xx = Number.isInteger(stamped.http_status) && stamped.http_status >= 200 && stamped.http_status < 300;
-    if (!cell.diagnostic_only && cell.arm !== 'ping' && status2xx) {
-      formatCounted += 1;
-      if (stamped.invalid_format === true) formatInvalid += 1;
-      if (formatCounted >= 20 && (formatInvalid / formatCounted) > 0.05) formatStop = true;
-    }
-    console.log(`${stamped.cell_id} http=${stamped.http_status} ok=${stamped.ok} cached=${stamped.cached_tokens} prompt=${stamped.prompt_tokens} bucket=${stamped.cache_bucket}`);
-    if (cell.diagnostic_only) {
-      console.log(`diagnostic_only http=${stamped.http_status} should_stop_batch=${stamped.should_stop_batch} continue`);
-      console.log(JSON.stringify(stamped.error_diagnostics ?? {
-        http_status: stamped.http_status,
-        error_message: stamped.error_message,
-        raw_provider_error: stamped.raw_provider_error,
-      }));
-      return false;
-    }
-    if (stamped.should_stop_batch === true) {
-      // * A keep-warm ping can fail without cancelling the later probe or the rest of the series.
-      if (cell.arm === 'ping') {
-        console.error(`keep-warm ping should_stop_batch http=${stamped.http_status} cell=${stamped.cell_id} continue`);
-        return false;
-      }
-      console.error(`STOP should_stop_batch http=${stamped.http_status} cell=${stamped.cell_id}`);
-      return true;
-    }
-    if (formatStop) {
-      console.error(`STOP invalid_format rate=${formatInvalid}/${formatCounted} cell=${stamped.cell_id}`);
-      return true;
-    }
-    return false;
-  }
-
-  /**
-   * @param {object} cell
-   * @returns {Promise<boolean>}
-   */
-  async function runOne(cell) {
-    attempted.add(cell.cell_id);
-    const built = await buildMessages(cell, prefixes, imageHashes, renderedThisProcess);
-    const warmAt = cell.depends_on ? warmedAt.get(cell.depends_on) ?? null : null;
-    let dispatch;
-    try {
-      assertBudget(guard, estimateCellUsd(cell));
-      if (cell.ablation === true) {
-        dispatch = await dispatchOpenRouter({
-          model: MODELS.hydrogen,
-          effort: cell.effort,
-          serviceTier: cell.tier,
-          maxTokens: cell.max_tokens,
-          messages: built.messages,
-          ablation: true,
-          syntheticConfirmed: true,
-        });
-      } else if (cell.transport === 'raw') {
-        dispatch = await rawChat(cell, built.messages, secrets, env.OPENROUTER_KEY);
-      } else {
-        dispatch = await dispatchOpenRouter({
-          model: MODELS.hydrogen,
-          effort: cell.effort,
-          serviceTier: cell.tier,
-          maxTokens: cell.max_tokens,
-          messages: built.messages,
-          responseFormat: cell.schema === 'alt' ? codeResponseFormat(CODE_SCHEMA_ALT_DESCRIPTION) : codeResponseFormat(),
-          syntheticConfirmed: true,
-        });
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (isBudgetStop(message)) {
-        console.error('STOP daily_soft_stop_reached');
-        return true;
-      }
-      const record = thrownRecord(cell, error, secrets);
-      const stop = commit(record, cell);
-      if (isRequestTooLarge(error)) {
-        console.error(`request_too_large cell=${cell.cell_id} continue`);
-        return false;
-      }
-      if (cell.diagnostic_only || cell.arm === 'ping') return false;
-      if (stop) return true;
-      throw error;
-    }
-    if (cell.arm === 'ping') dispatch = acceptPing(dispatch);
-    const timing = winningAttemptStamp(dispatch);
-    const actualElapsedS = warmAt == null ? null : Math.round((timing.probe_dispatch_at - warmAt) / 1000);
-    const withinGrace = actualElapsedS == null || cell.delay_min == null
-      ? null
-      : actualElapsedS <= (cell.delay_min * 60) + PROBE_GRACE_S;
-    const warmRow = cell.series === 'c2'
-      ? latestWarm(rows, cell.prefix_id, cell.series)
-      : baselineById(rows, cell.depends_on);
-    const warmPrompt = warmRow ? metersOf(warmRow).prompt : null;
-    const record = journalResult(cell, dispatch, {
-      warm_prompt_tokens: warmPrompt,
-      image_sha256: built.imageSha256,
-      byte_identical: built.byteIdentical,
-      image_diagnosis: built.imageDiagnosis,
-      probe_dispatch_at: timing.probe_dispatch_at,
-      actual_elapsed_s: actualElapsedS,
-      within_grace: withinGrace,
-      ping_truncated: dispatch.ping_truncated === true,
-      api_calls: 1,
-      callers: 1,
-    });
-    return commit(record, cell);
-  }
-
-  /**
-   * Twelve identical bodies in one parallel burst.
-   * The v5 client queues OpenRouter calls because they share global fetch. A queue would serialize this burst.
-   * @returns {Promise<boolean>}
-   */
-  async function runStampede() {
-    // * Each attempt has its own cell id. A resume sends only the attempts that are not already complete.
-    // * The posts stay parallel. The client queue would serialize them and hide a stampede.
-    // * A generation-cost GET, when usage.cost is missing, runs after that attempt's response.
-    const group = cells.filter((cell) => cell.series === 'stampede' && open(cell));
-    if (group.length === 0) return false;
-    for (const cell of group) attempted.add(cell.cell_id);
-    const sample = group[0];
-    assertBudget(guard, estimateCellUsd(sample) * group.length);
-    const built = await buildMessages(sample, prefixes, imageHashes, renderedThisProcess);
-    const results = await Promise.all(group.map(async (cell) => {
-      try {
-        const dispatch = await rawChat(cell, built.messages, secrets, env.OPENROUTER_KEY);
-        return { cell, dispatch, error: null };
-      } catch (error) {
-        return { cell, dispatch: null, error };
-      }
-    }));
-    let stop = false;
-    for (const result of results) {
-      const record = result.dispatch
-        ? journalResult(result.cell, result.dispatch, {
-          image_sha256: built.imageSha256,
-          byte_identical: built.byteIdentical,
-          image_diagnosis: built.imageDiagnosis,
-          api_calls: 1,
-          callers: 1,
-        })
-        : thrownRecord(result.cell, result.error, secrets);
-      if (commit(record, result.cell)) stop = true;
-    }
-    return stop;
-  }
-
-  /**
-   * @returns {Promise<boolean>}
-   */
-  async function runSingleflight(cell) {
-    attempted.add(cell.cell_id);
-    const built = await buildMessages(cell, prefixes, imageHashes, renderedThisProcess);
-    assertBudget(guard, estimateCellUsd(cell));
-    const spec = {
-      model: MODELS.hydrogen,
-      effort: cell.effort,
-      serviceTier: cell.tier,
-      maxTokens: cell.max_tokens,
-      messages: built.messages,
-      responseFormat: codeResponseFormat(),
-      syntheticConfirmed: true,
-    };
-    const registry = {
-      /** @type {Promise<object>|null} */
-      inflight: null,
-      apiCalls: 0,
-    };
-    // * The first caller stores the dispatch promise before awaiting it. A racy registry would count api_calls > 1.
-    const requestShared = () => {
-      if (registry.inflight == null) {
-        registry.apiCalls += 1;
-        registry.inflight = dispatchOpenRouter(spec);
-      }
-      return registry.inflight;
-    };
-    const callers = [];
-    for (let index = 0; index < SINGLEFLIGHT_CALLERS; index += 1) {
-      const delayMs = index;
-      callers.push((async () => {
-        await new Promise((resolve) => {
-          setTimeout(resolve, delayMs);
-        });
-        return requestShared();
-      })());
-    }
-    const results = await Promise.all(callers);
-    const allSame = results.length === SINGLEFLIGHT_CALLERS && results.every((item) => item === results[0]);
-    const record = journalResult(cell, results[0], {
-      image_sha256: built.imageSha256,
-      byte_identical: built.byteIdentical,
-      image_diagnosis: built.imageDiagnosis,
-      api_calls: registry.apiCalls,
-      callers: SINGLEFLIGHT_CALLERS,
-      all_same_result: allSame,
-    });
-    return commit(record, cell);
-  }
-
-  const diagnostic = cells.find((cell) => cell.diagnostic_only);
-  // * 429 and transport failures (no HTTP status) are retried. Any other recorded HTTP status closes the diagnostic.
-  const diagnosticSettled = rows.some((row) => row.event === 'result'
-    && row.cell_id === DIAGNOSTIC_CELL
-    && Number.isInteger(row.http_status)
-    && row.http_status !== 429);
-  if (diagnostic && !diagnosticSettled) {
-    const stop = await runOne(diagnostic);
-    if (stop) return;
-  }
-
-  /**
-   * @param {object} cell
-   * @returns {number|null}
-   */
-  function dueAt(cell) {
-    if (cell.due_offset_ms == null || cell.depends_on == null) return null;
-    const stamp = warmedAt.get(cell.depends_on);
-    if (stamp == null) return null;
-    return stamp + cell.due_offset_ms;
-  }
-
-  /**
-   * @param {object} cell
-   * @returns {boolean}
-   */
-  function open(cell) {
-    return !done.has(cell.cell_id) && !attempted.has(cell.cell_id);
-  }
-
-  /**
-   * @param {string} cellId
-   * @returns {string}
-   */
-  function baseCellId(cellId) {
-    const mark = cellId.lastIndexOf('#');
-    return mark < 0 ? cellId : cellId.slice(0, mark);
-  }
-
-  /**
-   * @param {string} baseProbeId
-   * @returns {boolean}
-   */
-  function probeCovered(baseProbeId) {
-    if (done.has(baseProbeId)) return true;
-    for (const id of done) {
-      if (typeof id === 'string' && id.startsWith(`${baseProbeId}#`)) return true;
-    }
-    return false;
-  }
-
-  /**
-   * @param {string} baseWarmId
-   * @returns {number}
-   */
-  function maxGeneration(baseWarmId) {
-    let max = 0;
-    const take = (id) => {
-      if (typeof id !== 'string' || !id.startsWith(`${baseWarmId}#`)) return;
-      const generation = Number(id.slice(baseWarmId.length + 1));
-      if (Number.isInteger(generation)) max = Math.max(max, generation);
-    };
-    for (const cell of cells) take(cell.cell_id);
-    for (const row of rows) take(row.cell_id);
-    return max;
-  }
-
-  /**
-   * @param {object} probe
-   * @returns {void}
-   */
-  function rewarmLateProbe(probe) {
-    const baseProbeId = baseCellId(probe.cell_id);
-    const baseWarmId = baseCellId(probe.depends_on);
-    const warmTemplate = cells.find((cell) => cell.cell_id === baseWarmId);
-    const probeTemplate = cells.find((cell) => cell.cell_id === baseProbeId) ?? probe;
-    if (!warmTemplate) {
-      attempted.add(probe.cell_id);
-      return;
-    }
-    const generation = maxGeneration(baseWarmId) + 1;
-    const warmId = `${baseWarmId}#${generation}`;
-    const probeId = `${baseProbeId}#${generation}`;
-    if (!cells.some((cell) => cell.cell_id === warmId)) {
-      cells.push({
-        ...warmTemplate,
-        cell_id: warmId,
-        generation,
-        warm_sweep: true,
-        depends_on: null,
-      });
-    }
-    if (!cells.some((cell) => cell.cell_id === probeId)) {
-      cells.push({
-        ...probeTemplate,
-        cell_id: probeId,
-        depends_on: warmId,
-        generation,
-        byte_identical_to: probeTemplate.byte_identical_to ? warmId : null,
-      });
-    }
-    attempted.add(probe.cell_id);
-    console.log(`rewarm ${baseProbeId} generation ${generation}`);
-  }
-
-  // * A resumed generation whose warm is still inside the grace window is probed. A late one is left for re-warm.
-  for (const row of rows) {
-    if (row.phase !== 'warm' || row.ok !== true || typeof row.cell_id !== 'string' || !row.cell_id.includes('#')) continue;
-    const generation = Number(row.cell_id.slice(row.cell_id.lastIndexOf('#') + 1));
-    if (!Number.isInteger(generation) || typeof row.at !== 'number') continue;
-    const baseWarmId = baseCellId(row.cell_id);
-    const baseProbeId = baseWarmId.endsWith('-warm') ? `${baseWarmId.slice(0, -'-warm'.length)}-probe` : null;
-    if (baseProbeId == null || probeCovered(baseProbeId)) continue;
-    const probeId = `${baseProbeId}#${generation}`;
-    if (cells.some((cell) => cell.cell_id === probeId)) continue;
-    const template = cells.find((cell) => cell.cell_id === baseProbeId);
-    if (!template || template.due_offset_ms == null) continue;
-    if (Date.now() > row.at + template.due_offset_ms + (PROBE_GRACE_S * 1000)) continue;
-    cells.push({
-      ...template,
-      cell_id: probeId,
-      depends_on: row.cell_id,
-      generation,
-      byte_identical_to: template.byte_identical_to ? row.cell_id : null,
-    });
-    warmedAt.set(row.cell_id, row.at);
-  }
-
-  while (formatStop === false) {
-    const due = cells
-      .filter((cell) => cell.due_offset_ms != null && open(cell))
-      .map((cell) => ({ cell, at: dueAt(cell) }))
-      .filter((item) => item.at != null && Date.now() >= item.at)
-      .sort((left, right) => left.at - right.at);
-    if (due.length > 0) {
-      const next = due[0].cell;
-      if (next.series === 'ttl' && next.phase === 'probe' && probeCovered(baseCellId(next.cell_id))) {
-        attempted.add(next.cell_id);
-        continue;
-      }
-      // * A probe already past delay+90s is not sent. A new warm generation starts the clock again.
-      if (next.series === 'ttl' && next.phase === 'probe' && Date.now() > due[0].at + (PROBE_GRACE_S * 1000)) {
-        rewarmLateProbe(next);
-        continue;
-      }
-      if (await runOne(next)) return;
-      continue;
-    }
-    const warm = cells.find((cell) => cell.warm_sweep && open(cell));
-    const nextDue = cells
-      .map((cell) => dueAt(cell))
-      .filter((stamp) => stamp != null && stamp > Date.now());
-    const gap = nextDue.length === 0 ? null : Math.min(...nextDue) - Date.now();
-    // * Do not start a warm when a probe is already inside the 90s grace window.
-    if (warm && gap != null && gap <= SHORT_CLEARANCE_MS) {
-      await new Promise((resolve) => {
-        setTimeout(resolve, Math.min(SCHEDULER_TICK_MS, Math.max(1, gap)));
-      });
-      continue;
-    }
-    if (warm) {
-      if (await runOne(warm)) return;
-      continue;
-    }
-    const heavyBlocked = cells.some((cell) => {
-      if ((cell.series !== 'ttl' && cell.series !== 'keep-warm') || cell.due_offset_ms == null || !open(cell)) return false;
-      const warmId = cell.depends_on;
-      if (typeof warmId !== 'string') return false;
-      if (done.has(warmId) || warmedAt.has(warmId)) return true;
-      return !attempted.has(warmId);
-    });
-    const other = cells.find((cell) => {
-      if (!open(cell) || cell.prelude || cell.warm_sweep || cell.due_offset_ms != null) return false;
-      if (cell.series === 'stampede') {
-        const first = cells.find((item) => item.series === 'stampede' && open(item));
-        if (!first || cell.cell_id !== first.cell_id) return false;
-      }
-      // * Partial pages and the stampede wait until every TTL and keep-warm probe has been sent or abandoned.
-      if (cell.heavy && heavyBlocked) return false;
-      if (cell.depends_on && !done.has(cell.depends_on)) return false;
-      // * Light segment and invalidation cells can run while a later probe is still more than 90s away.
-      return gap == null || gap > SHORT_CLEARANCE_MS;
-    });
-    if (other) {
-      let stop = false;
-      try {
-        if (other.series === 'stampede') stop = await runStampede();
-        else if (other.series === 'singleflight') stop = await runSingleflight(other);
-        else stop = await runOne(other);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        if (!isBudgetStop(message)) throw error;
-        console.error('STOP daily_soft_stop_reached');
-        return;
-      }
-      if (stop) return;
-      continue;
-    }
-    if (gap == null) break;
-    await new Promise((resolve) => {
-      setTimeout(resolve, Math.min(SCHEDULER_TICK_MS, Math.max(1, gap)));
-    });
-  }
-}
-
-/**
- * @param {string[]} argv
- * @returns {'dry-run'|'live'|'report'|'help'}
- */
-function parseMode(argv) {
-  if (argv.length === 0 || argv.includes('--help')) return 'help';
-  const known = new Set(['--dry-run', '--live', '--report', '--help']);
-  const unknown = argv.filter((arg) => !known.has(arg));
-  if (unknown.length > 0) throw new Error(`unknown argument ${unknown.join(', ')}`);
-  const modes = ['dry-run', 'live', 'report'].filter((mode) => argv.includes(`--${mode}`));
-  if (modes.length !== 1) throw new Error('pass exactly one of --dry-run, --live, or --report');
-  return /** @type {'dry-run'|'live'|'report'} */ (modes[0]);
-}
-
-/**
- * @returns {void}
- */
 function printHelp() {
   console.log([
-    'Usage: node w1-cache.mjs --dry-run|--live|--report',
-    '--dry-run  Print plan counts and the timed schedule. No API call and no journal write.',
-    '--live     Run the cache series. Warm TTL prefixes first, then probe on the delay schedule.',
-    '--report   Read raw-w1-3.jsonl and print the TTL table, invalidation map, and gate.',
+    'node eval/cyrillic-gemini4/v5/w1-cache.mjs --dry-run [--stage pilot|stage-2]',
+    'node eval/cyrillic-gemini4/v5/w1-cache.mjs --live --stage pilot',
+    'node eval/cyrillic-gemini4/v5/w1-cache.mjs --live --stage stage-2',
+    'node eval/cyrillic-gemini4/v5/w1-cache.mjs --report [--legacy]',
+    'Bare --live runs only the pilot. Stage 2 requires measured PASS and the pilot decision in the v2 journal.',
+    'A valid OpenRouter zero triggers a same-carrier Direct TTL control. Wording differences alone do not establish causation.',
   ].join('\n'));
 }
 
-/**
- * @returns {Promise<void>}
- */
-async function main() {
-  const mode = parseMode(process.argv.slice(2));
-  if (mode === 'help') {
-    printHelp();
-    return;
+async function main(argv = process.argv.slice(2)) {
+  if (!argv.length || (argv.length === 1 && argv[0] === '--help')) return printHelp();
+  const args = [...argv];
+  const pos = args.indexOf('--stage');
+  let stage;
+  if (pos >= 0) {
+    [, stage] = args.splice(pos, 2);
+    if (!['pilot', 'stage-2'].includes(stage)) throw new Error('--stage needs pilot or stage-2');
   }
-  if (mode === 'dry-run') {
-    selfCheck();
-    console.log(formatDryRun(buildPlan()));
-    return;
+  const legacy = args.includes('--legacy');
+  if (legacy) args.splice(args.indexOf('--legacy'), 1);
+  const [mode] = args;
+  if (args.length !== 1 || !['--dry-run', '--live', '--report'].includes(mode)
+    || (legacy && mode !== '--report') || (stage && mode === '--report')) throw new Error('invalid arguments; see --help');
+  if (mode === '--dry-run') {
+    for (const s of stage ? [stage] : ['pilot', 'stage-2']) console.log(await formatDryRun(s));
+  } else if (mode === '--report') {
+    const rows = createJournal(journalPath(HERE, legacy)).readAll();
+    console.log(legacy ? formatReport(summarizeLegacy(rows)) : JSON.stringify(summarizeV2(rows), null, 2));
+  } else {
+    const result = await runLive(stage);
+    if ((stage ?? 'pilot') === 'pilot' && result.verdict !== 'PASS') process.exitCode = 2;
+    if (stage === 'stage-2' && result.stage_2_status !== 'COMPLETE') process.exitCode = 2;
   }
-  if (mode === 'report') {
-    const filePath = journalPath();
-    const records = existsSync(filePath) ? createJournal(filePath).readAll() : [];
-    console.log(formatReport(summarize(records)));
-    return;
-  }
-  await runLive();
 }
+
+export { buildMessages, pilotOutcome, runLive, summarize, summarizeV2 };
 
 /**
  * @returns {boolean}

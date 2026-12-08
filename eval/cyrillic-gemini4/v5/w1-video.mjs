@@ -4,6 +4,7 @@
  * OpenRouter video uses a local Responses API fetch. Chat Completions has no `input_video` part.
  * Direct video uses `dispatchDirectGoogle` and `googleVideoPart`.
  * Dry-run lists cells and does not call the network, ffmpeg, or the journal.
+ * `--b1-v2` is the Direct-only V5-W1.1-D follow-up. It appends `raw-w1-2-b1-v2.jsonl` and does not dispatch stage A or B2.
  */
 
 import { spawn } from 'node:child_process';
@@ -35,7 +36,7 @@ import {
   pacedRetry,
 } from './client-v5.mjs';
 import { buildSyntheticAuditRecord, extractErrorDiagnostics, redactSecrets } from './diagnostics.mjs';
-import { assertBudget, createJournal, loadBudgetFromJournals, makeResultRecord } from './journal-v5.mjs';
+import { assertBudget, createJournal, loadBudgetFromJournals, makeResultRecord, withJournalLock } from './journal-v5.mjs';
 import { parseModelJson } from './json-parse.mjs';
 import { buildChats, gradeAnswer, normalizeGrade } from './w1-photos.mjs';
 
@@ -44,6 +45,12 @@ export const WAVE = 'V5-W1.2';
 
 /** @type {string} Journal file beside this module. */
 export const JOURNAL_FILENAME = 'raw-w1-2.jsonl';
+
+/** @type {string} Direct B1 follow-up journal. Archived `raw-w1-2.jsonl` stays append-free for this run. */
+export const B1_V2_JOURNAL_FILENAME = 'raw-w1-2-b1-v2.jsonl';
+
+/** @type {string} */
+export const B1_V2_PROTOCOL = 'V5-W1.1-D-B1';
 
 /**
  * OpenRouter stage A and stage B video do not use `dispatchOpenRouter`.
@@ -145,6 +152,109 @@ const B1_ARMS = Object.freeze([
   Object.freeze({ arm: 'mp4_1fps', detail: null, carrier: 'video' }),
   Object.freeze({ arm: 'contact_sheet', detail: 'high', carrier: 'image' }),
   Object.freeze({ arm: 'detail_low', detail: 'low', carrier: 'images' }),
+]);
+
+/** @type {number} Archive card body type. Dense B1 v2 price digits are smaller than this. */
+const ARCHIVE_BODY_GLYPH_PX = 34;
+
+/** @type {number} Archive card header type. Dense B1 v2 price digits are smaller than this. */
+const ARCHIVE_HEADER_GLYPH_PX = 40;
+
+/**
+ * Price digits on a dense receipt, drawn on the original 640×480 card.
+ * 18px stays readable on that raster and is below the archive 34px body and 40px header.
+ * @type {number}
+ */
+const B1_V2_PRICE_GLYPH_PX = 18;
+
+/** @type {readonly number[]} Each independent set is scored at both lengths. */
+const B1_V2_SIZES = Object.freeze([10, 26]);
+
+/** @type {number} Frames generated for one set. The size-10 cell uses the prefix. */
+const B1_V2_POOL = 26;
+
+/**
+ * Archived Direct modality-token totals from W1.2 B1.
+ * The per-source-frame estimate divides by the photo count, including the contact sheet (1080/26 = 41.538…, reported as 41.54).
+ * @type {Readonly<Record<string, Readonly<Record<number, number>>>>}
+ */
+const B1_V2_ESTIMATE_MODALITY_TOKENS = Object.freeze({
+  mp4_1fps: Object.freeze({ 10: 680, 26: 1768 }),
+  contact_sheet: Object.freeze({ 10: 1102, 26: 1080 }),
+  detail_low: Object.freeze({ 10: 2700, 26: 7020 }),
+});
+
+/**
+ * Four photo sets. Seeds, payers, places, and goods are disjoint from each other and from the W1.1 word banks.
+ * `targets` vary by set and size. They are not the archive pair `[0, mid, last]`.
+ * Receipt indexes are dense SBP cards inside the set; at least one is also a scored target.
+ * @type {readonly object[]}
+ */
+const B1_V2_SET_SPECS = Object.freeze([
+  Object.freeze({
+    set_id: 'b1v2-s1',
+    seed: 0xB1125E01,
+    subject: 'пекарня',
+    payer: 'Иволга',
+    goods: Object.freeze(['холст', 'нитки', 'пуговицы', 'тесьма', 'катушка', 'пяльцы']),
+    receipt_indexes: Object.freeze([1, 5, 8, 14, 18, 22]),
+    targets: Object.freeze({ 10: Object.freeze([1, 5, 8]), 26: Object.freeze([3, 14, 22]) }),
+    words: Object.freeze({
+      chat: Object.freeze(['крыльцо', 'булочная', 'лавка', 'сени']),
+      route: Object.freeze(['мука', 'противень', 'выпечка', 'подоконник']),
+      meme: Object.freeze(['теста', 'корочки', 'начинки', 'глазури']),
+    }),
+  }),
+  Object.freeze({
+    set_id: 'b1v2-s2',
+    seed: 0xB1125E02,
+    subject: 'оранжерея',
+    payer: 'Незабудка',
+    goods: Object.freeze(['грунт', 'семена', 'кашпо', 'шпалер', 'перлит', 'вермикулит']),
+    receipt_indexes: Object.freeze([2, 4, 7, 9, 15, 18]),
+    targets: Object.freeze({ 10: Object.freeze([2, 4, 7]), 26: Object.freeze([1, 9, 18]) }),
+    words: Object.freeze({
+      chat: Object.freeze(['горшок', 'лейка', 'рассада', 'парник']),
+      route: Object.freeze(['торф', 'черенок', 'опыление', 'поддон']),
+      meme: Object.freeze(['бутона', 'листвы', 'пыльцы', 'ростка']),
+    }),
+  }),
+  Object.freeze({
+    set_id: 'b1v2-s3',
+    seed: 0xB1125E03,
+    subject: 'мастерская',
+    payer: 'Стружка',
+    goods: Object.freeze(['шкант', 'наждак', 'штанген', 'киянка', 'рубанок', 'фуганок']),
+    receipt_indexes: Object.freeze([0, 3, 6, 11, 16, 24]),
+    targets: Object.freeze({ 10: Object.freeze([0, 3, 6]), 26: Object.freeze([5, 16, 24]) }),
+    words: Object.freeze({
+      chat: Object.freeze(['верстак', 'антресоль', 'чулан', 'навес']),
+      route: Object.freeze(['стамеска', 'струбцина', 'заготовка', 'шлифовка']),
+      meme: Object.freeze(['лака', 'клея', 'шпона', 'опилок']),
+    }),
+  }),
+  Object.freeze({
+    set_id: 'b1v2-s4',
+    seed: 0xB1125E04,
+    subject: 'пасека',
+    payer: 'Улей',
+    goods: Object.freeze(['сушь', 'нуклеус', 'роевня', 'решетка', 'кормушка', 'пыльцесбор']),
+    receipt_indexes: Object.freeze([1, 6, 9, 11, 17, 20]),
+    targets: Object.freeze({ 10: Object.freeze([1, 6, 9]), 26: Object.freeze([2, 11, 20]) }),
+    words: Object.freeze({
+      chat: Object.freeze(['омшаник', 'леток', 'палисад', 'чердак']),
+      route: Object.freeze(['дымарь', 'вощина', 'медогонка', 'пасечник']),
+      meme: Object.freeze(['мёда', 'перги', 'воска', 'прополиса']),
+    }),
+  }),
+]);
+
+const B1_V2_OTHER_KINDS = Object.freeze([
+  'yandex_shift',
+  'push_notice',
+  'chat_screenshot',
+  'route_card',
+  'meme',
 ]);
 const B2_ARMS = Object.freeze([
   Object.freeze({ arm: 'mp4_low', detail: 'low', carrier: 'video', mediaLevel: 'MEDIA_RESOLUTION_LOW' }),
@@ -299,6 +409,16 @@ let photoPoolCache = null;
 
 /** @type {Map<string, import('@napi-rs/canvas').Canvas>} */
 const photoBaseCache = new Map();
+
+/**
+ * B1 v2 canvases. Keys include the set id, and this map is not `photoBaseCache`.
+ * A stale archive or set-1 key therefore cannot redraw another set.
+ * @type {Map<string, import('@napi-rs/canvas').Canvas>}
+ */
+const b1V2FrameCache = new Map();
+
+/** @type {{ spec: object, items: object[] }[]|null} */
+let b1V2CorpusCache = null;
 
 /** @type {Map<number, { rasters: object[], webp: { bytes: Buffer, mime: string }[]|null, mp4: Buffer|null }>} */
 const densePageCache = new Map();
@@ -1055,6 +1175,697 @@ function assertMemeQuestions(stageB) {
 }
 
 /**
+ * @param {Set<string>} used
+ * @param {unknown} value
+ * @returns {void}
+ */
+function forbidGold(used, value) {
+  used.add(normalizeGrade(value));
+}
+
+/**
+ * @param {Set<string>} used
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function goldTaken(used, value) {
+  return used.has(normalizeGrade(value));
+}
+
+/**
+ * @param {() => number} rng
+ * @param {Set<string>} used
+ * @returns {string}
+ */
+function takeB1V2Amount(rng, used) {
+  for (let attempt = 0; attempt < 4000; attempt += 1) {
+    const text = String(1000 + Math.floor(rng() * 9000));
+    if (goldTaken(used, text)) continue;
+    forbidGold(used, text);
+    return text;
+  }
+  throw new Error('B1 v2 amount space exhausted');
+}
+
+/**
+ * @param {() => number} rng
+ * @param {Set<string>} used
+ * @returns {string}
+ */
+function takeB1V2Time(rng, used) {
+  for (let attempt = 0; attempt < 4000; attempt += 1) {
+    const hour = Math.floor(rng() * 24);
+    const minute = Math.floor(rng() * 60);
+    const text = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    if (goldTaken(used, text)) continue;
+    forbidGold(used, text);
+    return text;
+  }
+  throw new Error('B1 v2 time space exhausted');
+}
+
+/**
+ * @param {readonly string[]} bank
+ * @param {number} slot
+ * @param {Set<string>} used
+ * @param {string} setId
+ * @returns {string}
+ */
+function takeB1V2Word(bank, slot, used, setId) {
+  const word = bank[slot];
+  if (typeof word !== 'string' || word.length === 0) {
+    throw new Error(`B1 v2 ${setId} word bank has no slot ${slot}`);
+  }
+  if (goldTaken(used, word) || word.toLowerCase().includes('заката')) {
+    throw new Error(`B1 v2 ${setId} reuses subject ${word}`);
+  }
+  forbidGold(used, word);
+  return word;
+}
+
+/**
+ * Builds 26 synthetic frames for one set. Dense receipts keep the price digits out of the 15px lines.
+ * @param {object} spec
+ * @param {Set<string>} used
+ * @returns {object[]}
+ */
+function buildB1V2Items(spec, used) {
+  const rng = mulberry32(spec.seed);
+  const receiptIndexes = new Set(spec.receipt_indexes);
+  /** @type {Record<string, number>} */
+  const counters = {
+    yandex_shift: 0,
+    push_notice: 0,
+    chat_screenshot: 0,
+    route_card: 0,
+    meme: 0,
+  };
+  /** @type {object[]} */
+  const items = [];
+  let others = 0;
+  for (let index = 0; index < B1_V2_POOL; index += 1) {
+    const cachePrefix = `b1v2:${spec.set_id}:${index}`;
+    if (receiptIndexes.has(index)) {
+      const gold = takeB1V2Amount(rng, used);
+      items.push({
+        kind: 'sbp_receipt',
+        dense: true,
+        price_glyph_px: B1_V2_PRICE_GLYPH_PX,
+        gold,
+        cache_key: `${cachePrefix}:sbp_receipt:${gold}`,
+        subject: spec.subject,
+        payer: spec.payer,
+        lines: [
+          spec.subject,
+          `Плательщик ${spec.payer}`,
+          'Чек учебного перевода',
+          ...spec.goods.map((good) => `Позиция ${good}`),
+          'Комиссия отсутствует',
+          'Статус исполнен',
+        ],
+      });
+      continue;
+    }
+    const kind = B1_V2_OTHER_KINDS[others % B1_V2_OTHER_KINDS.length];
+    const slot = counters[kind];
+    counters[kind] += 1;
+    others += 1;
+    const style = CARD_STYLE[kind];
+    if (kind === 'yandex_shift') {
+      const orders = takeB1V2Amount(rng, used);
+      const gold = takeB1V2Amount(rng, used);
+      items.push({
+        kind,
+        dense: false,
+        price_glyph_px: null,
+        gold,
+        cache_key: `${cachePrefix}:yandex_shift:${gold}`,
+        header: style.header,
+        meme: style.meme,
+        lines: ['Яндекс Про', spec.subject, `Заказы ${orders} руб.`, `Итого ${gold} руб.`],
+      });
+      continue;
+    }
+    if (kind === 'push_notice') {
+      const gold = takeB1V2Time(rng, used);
+      const prior = takeB1V2Time(rng, used);
+      items.push({
+        kind,
+        dense: false,
+        price_glyph_px: null,
+        gold,
+        cache_key: `${cachePrefix}:push_notice:${gold}`,
+        header: style.header,
+        meme: style.meme,
+        lines: ['Пуш', spec.subject, `Новый час ${gold}`, `Было ${prior}`],
+      });
+      continue;
+    }
+    if (kind === 'chat_screenshot') {
+      const gold = takeB1V2Word(spec.words.chat, slot, used, spec.set_id);
+      items.push({
+        kind,
+        dense: false,
+        price_glyph_px: null,
+        gold,
+        cache_key: `${cachePrefix}:chat_screenshot:${gold}`,
+        header: style.header,
+        meme: style.meme,
+        lines: ['Чат', spec.subject, `Идите через ${gold}`, 'Конец записи'],
+      });
+      continue;
+    }
+    if (kind === 'route_card') {
+      const gold = takeB1V2Word(spec.words.route, slot, used, spec.set_id);
+      items.push({
+        kind,
+        dense: false,
+        price_glyph_px: null,
+        gold,
+        cache_key: `${cachePrefix}:route_card:${gold}`,
+        header: style.header,
+        meme: style.meme,
+        lines: ['Маршрут', spec.subject, 'Вины нет', `Причина: ${gold}`],
+      });
+      continue;
+    }
+    const gold = takeB1V2Word(spec.words.meme, slot, used, spec.set_id);
+    items.push({
+      kind: 'meme',
+      dense: false,
+      price_glyph_px: null,
+      gold,
+      cache_key: `${cachePrefix}:meme:${gold}`,
+      header: style.header,
+      meme: true,
+      lines: ['ОЖИДАНИЕ', 'Ждали долго', 'РЕАЛЬНОСТЬ', `До ${gold}`],
+    });
+  }
+  if (items.length !== B1_V2_POOL) throw new Error(`B1 v2 ${spec.set_id} built ${items.length} frames`);
+  return items;
+}
+
+/**
+ * @returns {{ gold: Set<string>, cacheKeys: Set<string> }}
+ */
+function archivePhotoIdentity() {
+  /** @type {Set<string>} */
+  const gold = new Set();
+  /** @type {Set<string>} */
+  const cacheKeys = new Set();
+  for (const item of photoPool()) {
+    if (item.gold != null) gold.add(normalizeGrade(item.gold));
+    if (typeof item.cache_key === 'string') cacheKeys.add(item.cache_key);
+  }
+  return { gold, cacheKeys };
+}
+
+/**
+ * @param {{ spec: object, items: object[] }[]} corpora
+ * @param {Set<string>} archiveKeys
+ * @returns {void}
+ */
+function assertB1V2Corpora(corpora, archiveKeys) {
+  if (corpora.length !== B1_V2_SET_SPECS.length) throw new Error('B1 v2 set count drifted');
+  /** @type {Set<number>} */
+  const seeds = new Set();
+  /** @type {Set<string>} */
+  const subjects = new Set();
+  /** @type {Set<string>} */
+  const keys = new Set();
+  for (const corpus of corpora) {
+    const spec = corpus.spec;
+    if (seeds.has(spec.seed) || spec.seed === B2_TARIFF_SEED) {
+      throw new Error(`B1 v2 seed reused: ${spec.set_id}`);
+    }
+    seeds.add(spec.seed);
+    if (subjects.has(spec.subject)) throw new Error(`B1 v2 subject reused: ${spec.subject}`);
+    subjects.add(spec.subject);
+    if (corpus.items.length !== B1_V2_POOL) throw new Error(`B1 v2 ${spec.set_id} length`);
+    /** @type {number[]} */
+    const dense = [];
+    for (let index = 0; index < corpus.items.length; index += 1) {
+      const item = corpus.items[index];
+      if (keys.has(item.cache_key) || archiveKeys.has(item.cache_key)) {
+        throw new Error(`B1 v2 cache key collides: ${item.cache_key}`);
+      }
+      if (!item.cache_key.startsWith(`b1v2:${spec.set_id}:${index}:`)) {
+        throw new Error(`B1 v2 cache key is not bound to ${spec.set_id} frame ${index}`);
+      }
+      keys.add(item.cache_key);
+      if (item.dense !== true) continue;
+      if (item.kind !== 'sbp_receipt' || item.price_glyph_px !== B1_V2_PRICE_GLYPH_PX) {
+        throw new Error(`B1 v2 dense receipt glyph drifted at ${spec.set_id}:${index}`);
+      }
+      if (item.price_glyph_px >= ARCHIVE_BODY_GLYPH_PX || item.price_glyph_px >= ARCHIVE_HEADER_GLYPH_PX) {
+        throw new Error('B1 v2 price glyph is not smaller than the archive type');
+      }
+      if (item.lines.some((line) => /\d/u.test(String(line)) || String(line).includes(item.gold))) {
+        throw new Error(`B1 v2 dense receipt paints the price outside the ${B1_V2_PRICE_GLYPH_PX}px glyphs`);
+      }
+      dense.push(index);
+    }
+    const expected = [...spec.receipt_indexes].sort((left, right) => left - right);
+    if (expected.join(',') !== dense.join(',')) throw new Error(`B1 v2 ${spec.set_id} dense indexes drifted`);
+    if (dense.length === 0 || dense.length >= B1_V2_POOL) {
+      throw new Error(`B1 v2 ${spec.set_id} replaced the photo set with one modality`);
+    }
+  }
+}
+
+/**
+ * @returns {{ spec: object, items: object[] }[]}
+ */
+function b1V2Corpora() {
+  if (b1V2CorpusCache) return b1V2CorpusCache;
+  const archive = archivePhotoIdentity();
+  const used = new Set(archive.gold);
+  const corpora = B1_V2_SET_SPECS.map((spec) => ({
+    spec,
+    items: buildB1V2Items(spec, used),
+  }));
+  assertB1V2Corpora(corpora, archive.cacheKeys);
+  b1V2CorpusCache = corpora;
+  return corpora;
+}
+
+/**
+ * @param {object[]} cells
+ * @returns {void}
+ */
+function assertB1V2Plan(cells) {
+  const expected = B1_V2_SET_SPECS.length * B1_V2_SIZES.length * B1_ARMS.length;
+  if (cells.length !== expected) throw new Error(`B1 v2 planned ${cells.length} cells`);
+  /** @type {Map<string, object[]>} */
+  const pairs = new Map();
+  /** @type {Set<string>} */
+  const ids = new Set();
+  for (const cell of cells) {
+    if (cell.route !== 'direct' || cell.follow_up !== 'b1-v2' || cell.stage !== 'B1') {
+      throw new Error(`B1 v2 cell left Direct B1: ${cell.cell_id}`);
+    }
+    if (ids.has(cell.cell_id) || cell.cell_id.startsWith('B1:') || !cell.cell_id.startsWith('B1v2:')) {
+      throw new Error(`B1 v2 cell id collides with the archive: ${cell.cell_id}`);
+    }
+    ids.add(cell.cell_id);
+    if (cell.billing_denominator !== cell.source_frames || cell.source_frames !== cell.set_size) {
+      throw new Error(`B1 v2 billing denominator is not the source-frame count: ${cell.cell_id}`);
+    }
+    if (cell.arm === 'contact_sheet' && (cell.carrier_images !== 1 || cell.billing_denominator === 1)) {
+      throw new Error(`B1 v2 contact sheet cost is normalized by the sheet: ${cell.cell_id}`);
+    }
+    if (cell.schema_name !== 'photo_answers') throw new Error(`B1 v2 schema drifted: ${cell.cell_id}`);
+    const archiveTriple = [0, Math.floor((cell.set_size - 1) / 2), cell.set_size - 1].join(',');
+    if ([...cell.target_indexes].join(',') === archiveTriple) {
+      throw new Error(`B1 v2 targets repeat the archive positions: ${cell.cell_id}`);
+    }
+    const bucket = pairs.get(cell.pair_id) ?? [];
+    bucket.push(cell);
+    pairs.set(cell.pair_id, bucket);
+  }
+  if (pairs.size !== B1_V2_SET_SPECS.length * B1_V2_SIZES.length) throw new Error('B1 v2 pair count drifted');
+  /** @type {Map<number, Set<string>>} */
+  const triplesBySize = new Map();
+  for (const [pairId, bucket] of pairs) {
+    if (bucket.length !== B1_ARMS.length) throw new Error(`B1 v2 pair ${pairId} is missing an arm`);
+    const first = bucket[0];
+    const scoredDense = first.targets.filter((target) => target.dense === true);
+    if (scoredDense.length < 1) throw new Error(`B1 v2 pair ${pairId} does not score a dense receipt`);
+    for (const target of scoredDense) {
+      if (target.price_glyph_px !== B1_V2_PRICE_GLYPH_PX || target.kind !== 'sbp_receipt') {
+        throw new Error(`B1 v2 scored receipt is not the dense glyph: ${pairId}`);
+      }
+    }
+    const triple = [...first.target_indexes].join(',');
+    const seen = triplesBySize.get(first.set_size) ?? new Set();
+    if (seen.has(triple)) throw new Error(`B1 v2 size ${first.set_size} reuses target indexes ${triple}`);
+    seen.add(triple);
+    triplesBySize.set(first.set_size, seen);
+    for (const cell of bucket) {
+      if (cell.prompt !== first.prompt || cell.targets !== first.targets || cell.schema_name !== first.schema_name) {
+        throw new Error(`B1 v2 pair ${pairId} does not share inputs`);
+      }
+      if ([...cell.target_indexes].join(',') !== triple) {
+        throw new Error(`B1 v2 pair ${pairId} target indexes diverged`);
+      }
+    }
+  }
+  for (const size of B1_V2_SIZES) {
+    if ((triplesBySize.get(size)?.size ?? 0) !== B1_V2_SET_SPECS.length) {
+      throw new Error(`B1 v2 size ${size} target positions are not independent`);
+    }
+  }
+}
+
+/**
+ * Direct B1 follow-up: 4 sets × sizes 10 and 26 × mp4_1fps / contact_sheet / detail_low.
+ * Carriers in one pair share the frames, target indexes, prompt, and `photo_answers` schema.
+ * @returns {{ protocol: string, route: 'direct', cells: object[] }}
+ */
+export function buildB1V2Plan() {
+  const corpora = b1V2Corpora();
+  /** @type {object[]} */
+  const cells = [];
+  for (const corpus of corpora) {
+    for (const size of B1_V2_SIZES) {
+      const frames = corpus.items.slice(0, size);
+      const indexes = corpus.spec.targets[size];
+      if (!Array.isArray(indexes) || indexes.length !== 3) {
+        throw new Error(`B1 v2 ${corpus.spec.set_id} n${size} targets are not a triple`);
+      }
+      for (const index of indexes) {
+        const item = frames[index];
+        if (!item) throw new Error(`B1 v2 target ${index} is outside ${corpus.spec.set_id} n${size}`);
+      }
+      const targets = Object.freeze(indexes.map((index) => {
+        const item = frames[index];
+        return Object.freeze({
+          target_id: `b1v2-${corpus.spec.set_id}-n${size}-f${index}`,
+          frame_index: index,
+          kind: item.kind,
+          dense: item.dense === true,
+          price_glyph_px: item.dense === true ? B1_V2_PRICE_GLYPH_PX : null,
+          gold: item.gold,
+          question: frameQuestion(item.kind, index),
+        });
+      }));
+      const prompt = photoPrompt(targets);
+      const promptLower = prompt.toLowerCase();
+      for (const item of frames) {
+        const gold = normalizeGrade(item.gold);
+        if (gold.length > 0 && promptLower.includes(gold.toLowerCase())) {
+          throw new Error(`B1 v2 prompt reveals a frame value in ${corpus.spec.set_id} n${size}`);
+        }
+      }
+      const pairId = `${corpus.spec.set_id}:n${size}`;
+      for (const arm of B1_ARMS) {
+        const estimateTotal = B1_V2_ESTIMATE_MODALITY_TOKENS[arm.arm][size];
+        cells.push({
+          cell_id: `B1v2:direct:${corpus.spec.set_id}:${arm.arm}:n${size}`,
+          stage: 'B1',
+          follow_up: 'b1-v2',
+          protocol: B1_V2_PROTOCOL,
+          route: 'direct',
+          arm: arm.arm,
+          carrier: arm.carrier,
+          detail: arm.detail,
+          set_id: corpus.spec.set_id,
+          set_seed: corpus.spec.seed,
+          subject: corpus.spec.subject,
+          pair_id: pairId,
+          set_size: size,
+          source_frames: size,
+          carrier_images: arm.arm === 'contact_sheet' ? 1 : size,
+          billing_denominator: size,
+          targets,
+          target_indexes: indexes,
+          prompt,
+          schema_name: 'photo_answers',
+          price_glyph_px: B1_V2_PRICE_GLYPH_PX,
+          estimate_modality_tokens: estimateTotal,
+          estimate_tokens_per_source_frame: estimateTotal / size,
+        });
+      }
+    }
+  }
+  assertB1V2Plan(cells);
+  return { protocol: B1_V2_PROTOCOL, route: 'direct', cells };
+}
+
+/**
+ * @param {object[]|undefined} records
+ * @returns {Map<string, object>}
+ */
+function preferredB1V2Rows(records) {
+  /** @type {Map<string, object>} */
+  const chosen = new Map();
+  for (const row of records ?? []) {
+    if (!row || row.event !== 'result' || row.wave !== WAVE) continue;
+    const id = String(row.cell_id ?? '');
+    if (!id.startsWith('B1v2:')) continue;
+    chosen.set(id, preferMeasurement(chosen.get(id), row));
+  }
+  return chosen;
+}
+
+/**
+ * @param {object|undefined} row
+ * @returns {number|null}
+ */
+function rowUsd(row) {
+  if (!row) return null;
+  if (typeof row.observed_usd === 'number' && Number.isFinite(row.observed_usd)) return row.observed_usd;
+  if (typeof row.estimated_usd === 'number' && Number.isFinite(row.estimated_usd)) return row.estimated_usd;
+  if (typeof row.held_usd === 'number' && Number.isFinite(row.held_usd)) return row.held_usd;
+  return null;
+}
+
+/**
+ * Raw returned modality tokens. Contact-sheet counts stay on the one image and are divided later by source frames.
+ * @param {object|undefined} row
+ * @param {string} arm
+ * @returns {number|null}
+ */
+function rowModalityTokens(row, arm) {
+  if (!row) return null;
+  const usage = plainObject(row.usage) ? row.usage : {};
+  if (arm === 'mp4_1fps') return finiteCount(usage.video_tokens) ?? finiteCount(row.video_tokens);
+  return finiteCount(usage.image_tokens) ?? finiteCount(row.image_tokens);
+}
+
+/**
+ * @param {object|undefined} row
+ * @returns {boolean}
+ */
+function acceptedB1V2Sample(row) {
+  return row != null && row.ok === true && http2xx(row) && row.invalid_format !== true;
+}
+
+/**
+ * @param {object|undefined} row
+ * @param {object} usage
+ * @returns {void}
+ */
+function addB1V2Usage(row, usage) {
+  const source = plainObject(row?.usage) ? row.usage : {};
+  for (const key of ['prompt_tokens', 'completion_tokens', 'image_tokens', 'video_tokens']) {
+    const value = finiteCount(source[key]);
+    if (value == null) continue;
+    usage[key] = (usage[key] ?? 0) + value;
+  }
+}
+
+/**
+ * One stored billing field. Observed wins, then estimated, then an explicit hold.
+ * A `billing_unknown` zero hold is a replay placeholder and is not a price.
+ * `attempts_spend_usd` is not added: internal retries already sit in that one field when they were billed.
+ * @param {object|undefined} row
+ * @returns {number|null}
+ */
+function storedAttemptUsd(row) {
+  if (!row) return null;
+  const observed = typeof row.observed_usd === 'number' && Number.isFinite(row.observed_usd) ? row.observed_usd : null;
+  const estimated = typeof row.estimated_usd === 'number' && Number.isFinite(row.estimated_usd) ? row.estimated_usd : null;
+  if (observed == null && estimated == null && row.billing_unknown === true) return null;
+  return rowUsd(row);
+}
+
+/**
+ * A protocol result that belongs to this planned cell. Foreign arms, sets, and protocols stay out.
+ * @param {object} row
+ * @param {object} cell
+ * @param {string} protocol
+ * @returns {boolean}
+ */
+function isB1ProtocolAttempt(row, cell, protocol) {
+  if (!row || row.event !== 'result' || row.wave !== WAVE) return false;
+  if (row.protocol !== protocol) return false;
+  if (String(row.cell_id ?? '') !== String(cell.cell_id)) return false;
+  if (row.arm !== cell.arm) return false;
+  if (row.pair_id != null && row.pair_id !== cell.pair_id) return false;
+  if (row.set_id != null && row.set_id !== cell.set_id) return false;
+  if (typeof row.set_size === 'number' && row.set_size !== cell.set_size) return false;
+  return true;
+}
+
+/**
+ * Stable B1 v2 summary. Without a journal the measurement fields stay empty and no model is read.
+ * Group USD sums every priced protocol result for the cell, including a failed or replayed row.
+ * Modality, ITT, and the source-frame denominator stay on one chosen row per cell.
+ * @param {{ protocol: string, route: string, cells: object[] }} plan
+ * @param {{ mode?: 'dry-run'|'report', records?: object[], journalPresent?: boolean }} [options]
+ * @returns {object}
+ */
+export function summarizeB1V2(plan, options = {}) {
+  const mode = options.mode === 'report' ? 'report' : 'dry-run';
+  const journalPresent = options.journalPresent === true;
+  const measure = mode === 'report' && journalPresent;
+  const chosen = measure ? preferredB1V2Rows(options.records) : new Map();
+  /** @type {Record<string, number>} */
+  const nPerArm = {};
+  for (const arm of B1_ARMS) nPerArm[arm.arm] = 0;
+  for (const cell of plan.cells) nPerArm[cell.arm] += 1;
+  /** @type {Map<string, object[]>} */
+  const grouped = new Map();
+  for (const cell of plan.cells) {
+    const key = `${cell.set_size}|${cell.arm}`;
+    const bucket = grouped.get(key) ?? [];
+    bucket.push(cell);
+    grouped.set(key, bucket);
+  }
+  const groups = [...grouped.values()].map((bucket) => {
+    const first = bucket[0];
+    let samples = 0;
+    let ittExact = 0;
+    let ittTotal = 0;
+    let modalityTokens = 0;
+    let meteredFrames = 0;
+    let modalitySamples = 0;
+    let usd = 0;
+    let usdFrames = 0;
+    let usdSamples = 0;
+    const usage = {
+      prompt_tokens: null,
+      completion_tokens: null,
+      image_tokens: null,
+      video_tokens: null,
+    };
+    /** @type {object[]} */
+    const errors = [];
+    for (const cell of bucket) {
+      ittTotal += cell.targets.length;
+      if (!measure) continue;
+      const row = chosen.get(cell.cell_id);
+      if (row) addB1V2Usage(row, usage);
+      // * Spend counts each stored result once. Source frames stay one per cell, not one per attempt.
+      let attemptUsd = 0;
+      let pricedAttempts = false;
+      for (const attempt of options.records ?? []) {
+        if (!isB1ProtocolAttempt(attempt, cell, plan.protocol)) continue;
+        const spend = storedAttemptUsd(attempt);
+        if (spend == null) continue;
+        attemptUsd += spend;
+        pricedAttempts = true;
+      }
+      if (pricedAttempts) {
+        usd += attemptUsd;
+        usdFrames += cell.source_frames;
+        usdSamples += 1;
+      }
+      const modality = rowModalityTokens(row, cell.arm);
+      if (modality != null) {
+        modalityTokens += modality;
+        meteredFrames += cell.source_frames;
+        modalitySamples += 1;
+      }
+      if (acceptedB1V2Sample(row)) {
+        samples += 1;
+        ittExact += typeof row.targets_exact === 'number' ? row.targets_exact : 0;
+      } else {
+        errors.push({
+          cell_id: cell.cell_id,
+          http_status: row && Number.isInteger(row.http_status) ? row.http_status : null,
+          message: row?.error_message ?? (row ? 'not_accepted' : 'missing'),
+        });
+      }
+    }
+    const estimateTotal = B1_V2_ESTIMATE_MODALITY_TOKENS[first.arm][first.set_size];
+    return {
+      set_size: first.set_size,
+      arm: first.arm,
+      n: bucket.length,
+      samples: measure ? samples : 0,
+      itt_exact: measure ? ittExact : null,
+      itt_total: ittTotal,
+      itt_accuracy: measure && ittTotal > 0 ? ittExact / ittTotal : null,
+      usage,
+      modality_tokens: measure && modalitySamples > 0 ? modalityTokens : null,
+      source_frames_metered: measure && modalitySamples > 0 ? meteredFrames : null,
+      modality_tokens_per_source_frame: measure && meteredFrames > 0 ? modalityTokens / meteredFrames : null,
+      estimate_modality_tokens: estimateTotal,
+      estimate_tokens_per_source_frame: estimateTotal / first.set_size,
+      usd: measure && usdSamples > 0 ? usd : null,
+      usd_per_source_frame: measure && usdFrames > 0 ? usd / usdFrames : null,
+      billing_denominator: 'source_frames',
+      errors: measure ? errors : [],
+    };
+  });
+  /** @type {Map<string, object[]>} */
+  const paired = new Map();
+  for (const cell of plan.cells) {
+    const bucket = paired.get(cell.pair_id) ?? [];
+    bucket.push(cell);
+    paired.set(cell.pair_id, bucket);
+  }
+  const pairs = [...paired.values()].map((bucket) => {
+    const first = bucket[0];
+    /** @type {Record<string, object>} */
+    const arms = {};
+    for (const cell of bucket) {
+      const row = chosen.get(cell.cell_id);
+      const modality = measure ? rowModalityTokens(row, cell.arm) : null;
+      const spend = measure ? rowUsd(row) : null;
+      const sampled = measure && acceptedB1V2Sample(row);
+      arms[cell.arm] = {
+        cell_id: cell.cell_id,
+        carrier: cell.carrier,
+        carrier_images: cell.carrier_images,
+        source_frames: cell.source_frames,
+        billing_denominator: cell.billing_denominator,
+        estimate_tokens_per_source_frame: cell.estimate_tokens_per_source_frame,
+        sample: Boolean(sampled),
+        itt_exact: measure ? (sampled && typeof row.targets_exact === 'number' ? row.targets_exact : 0) : null,
+        itt_total: cell.targets.length,
+        modality_tokens: modality,
+        modality_tokens_per_source_frame: modality != null && cell.source_frames > 0 ? modality / cell.source_frames : null,
+        usd: spend,
+        usd_per_source_frame: spend != null && cell.source_frames > 0 ? spend / cell.source_frames : null,
+        error: measure && !sampled ? (row?.error_message ?? (row ? 'not_accepted' : 'missing')) : null,
+      };
+    }
+    return {
+      pair_id: first.pair_id,
+      set_id: first.set_id,
+      seed: first.set_seed,
+      subject: first.subject,
+      set_size: first.set_size,
+      source_frames: first.source_frames,
+      target_indexes: [...first.target_indexes],
+      scored_dense_indexes: first.targets.filter((target) => target.dense === true).map((target) => target.frame_index),
+      schema_name: first.schema_name,
+      prompt_shared: bucket.every((cell) => cell.prompt === first.prompt && cell.targets === first.targets),
+      arms,
+    };
+  });
+  return {
+    protocol: plan.protocol,
+    follow_up: 'b1-v2',
+    route: 'direct',
+    mode,
+    api: false,
+    encoding: false,
+    journal: B1_V2_JOURNAL_FILENAME,
+    archive_journal: JOURNAL_FILENAME,
+    journal_present: journalPresent,
+    max_output_tokens: MAX_OUTPUT_TOKENS,
+    cells: plan.cells.length,
+    sets: B1_V2_SET_SPECS.length,
+    sizes: [...B1_V2_SIZES],
+    arms: B1_ARMS.map((item) => item.arm),
+    n_per_arm: nPerArm,
+    samples: groups.reduce((sum, group) => sum + group.samples, 0),
+    price_glyph_px: B1_V2_PRICE_GLYPH_PX,
+    archive_body_glyph_px: ARCHIVE_BODY_GLYPH_PX,
+    archive_header_glyph_px: ARCHIVE_HEADER_GLYPH_PX,
+    billing_denominator: 'source_frames',
+    live_requires_archive_direct_gate: 'GO',
+    does_not_dispatch: ['A', 'B2'],
+    groups,
+    pairs,
+  };
+}
+
+/**
  * @param {unknown} value
  * @returns {number|null}
  */
@@ -1454,6 +2265,63 @@ function drawCard(lines, style) {
 }
 
 /**
+ * Dense SBP receipt on the original 640×480 card.
+ * The amount is drawn only at `B1_V2_PRICE_GLYPH_PX`, below the archive 34px body and 40px header.
+ * @param {object} item
+ * @returns {import('@napi-rs/canvas').Canvas}
+ */
+function drawDenseReceipt(item) {
+  if (item.price_glyph_px !== B1_V2_PRICE_GLYPH_PX) throw new Error('dense receipt glyph size drifted');
+  if (item.lines.some((line) => /\d/u.test(String(line)) || String(line).includes(item.gold))) {
+    throw new Error('dense receipt repeats the price outside the glyph line');
+  }
+  const canvas = createCanvas(CARD_W, CARD_H);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fbf7f0';
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  ctx.fillStyle = '#1f4b99';
+  ctx.fillRect(0, 0, CARD_W, 28);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 14px Arial';
+  ctx.fillText('СБП', 12, 19);
+  ctx.fillStyle = '#243038';
+  ctx.font = '15px Arial';
+  let y = 52;
+  for (const line of item.lines) {
+    ctx.fillText(String(line), 16, y, CARD_W - 32);
+    y += 20;
+  }
+  // * Price digits stay on the original raster and are not replaced by another image type.
+  ctx.font = `bold ${B1_V2_PRICE_GLYPH_PX}px Arial`;
+  ctx.fillStyle = '#1b242c';
+  const price = String(item.gold);
+  ctx.fillText(price, 16, y + 4);
+  const digitWidth = ctx.measureText(price).width;
+  ctx.font = '14px Arial';
+  ctx.fillText('руб.', 16 + digitWidth + 8, y + 4);
+  return canvas;
+}
+
+/**
+ * Draws one B1 v2 frame. The cache key must already name `setId`, and `photoBaseCache` is not consulted.
+ * @param {object} item
+ * @param {string} setId
+ * @returns {import('@napi-rs/canvas').Canvas}
+ */
+function b1V2Canvas(item, setId) {
+  if (typeof item.cache_key !== 'string' || !item.cache_key.startsWith(`b1v2:${setId}:`)) {
+    throw new Error(`B1 v2 refused an unbound cache key for ${setId}`);
+  }
+  const cached = b1V2FrameCache.get(item.cache_key);
+  if (cached) return cached;
+  const canvas = item.dense === true
+    ? drawDenseReceipt(item)
+    : drawCard(item.lines, { header: item.header, meme: item.meme === true });
+  b1V2FrameCache.set(item.cache_key, canvas);
+  return canvas;
+}
+
+/**
  * @param {string} name
  * @returns {Buffer}
  */
@@ -1500,16 +2368,18 @@ async function basePhoto(item) {
  * Burns a frame index into a bar so a slideshow can be asked about «кадр N».
  * @param {import('@napi-rs/canvas').Canvas} source
  * @param {number} frameNumber 1-based frame label.
+ * @param {string} [mark] Set id burned into the bar so two sets cannot share identical bytes.
  * @returns {import('@napi-rs/canvas').Canvas}
  */
-function withFrameLabel(source, frameNumber) {
+function withFrameLabel(source, frameNumber, mark = '') {
   const canvas = createCanvas(source.width, source.height + LABEL_BAR);
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#111111';
   ctx.fillRect(0, 0, canvas.width, LABEL_BAR);
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 22px Arial';
-  ctx.fillText(`[кадр ${frameNumber}]`, 12, 26);
+  const label = mark ? `[кадр ${frameNumber}] ${mark}` : `[кадр ${frameNumber}]`;
+  ctx.fillText(label, 12, 26);
   ctx.drawImage(source, 0, LABEL_BAR);
   if (canvas.width % 2 !== 0 || canvas.height % 2 !== 0) {
     throw new Error(`labeled frame ${canvas.width}x${canvas.height} is not even`);
@@ -1591,6 +2461,47 @@ async function densePageSet(pageCount) {
 }
 
 /**
+ * Materializes one Direct B1 v2 cell from its own set. The archive photo pool is not read.
+ * @param {object} cell
+ * @returns {Promise<object>}
+ */
+async function materializeB1V2(cell) {
+  const corpus = b1V2Corpora().find((entry) => entry.spec.set_id === cell.set_id);
+  if (!corpus) throw new Error(`missing B1 v2 set ${cell.set_id}`);
+  const items = corpus.items.slice(0, cell.source_frames);
+  if (items.length !== cell.source_frames) throw new Error(`B1 v2 set ${cell.set_id} is short`);
+  /** @type {import('@napi-rs/canvas').Canvas[]} */
+  const frames = [];
+  for (let index = 0; index < items.length; index += 1) {
+    frames.push(withFrameLabel(b1V2Canvas(items[index], cell.set_id), index + 1, cell.set_id));
+  }
+  const prepared = {
+    prompt: cell.prompt,
+    schemaName: 'photo_answers',
+    schema: PHOTO_JSON_SCHEMA,
+    googleSchema: PHOTO_GOOGLE_SCHEMA,
+  };
+  if (cell.carrier === 'video') {
+    const pngs = frames.map((frame) => frame.toBuffer('image/png'));
+    return { kind: 'video', buffer: await encodeSilentMp4(pngs), ...prepared };
+  }
+  if (cell.carrier === 'image') {
+    return {
+      kind: 'images',
+      images: [{ bytes: contactSheet(frames), mime: 'image/png' }],
+      detail: cell.detail,
+      ...prepared,
+    };
+  }
+  return {
+    kind: 'images',
+    images: frames.map((frame) => ({ bytes: frame.toBuffer('image/png'), mime: 'image/png' })),
+    detail: cell.detail,
+    ...prepared,
+  };
+}
+
+/**
  * @param {object} cell
  * @returns {Promise<{ kind: 'video', buffer: Buffer, prompt: string, schemaName: string, schema: object, googleSchema: object }|{ kind: 'images', images: { bytes: Buffer, mime: string }[], prompt: string, schemaName: string, schema: object, googleSchema: object, detail: string }>}
  */
@@ -1607,6 +2518,7 @@ async function materialize(cell) {
       googleSchema: CARDS_GOOGLE_SCHEMA,
     };
   }
+  if (cell.stage === 'B1' && cell.follow_up === 'b1-v2') return materializeB1V2(cell);
   if (cell.stage === 'B1') {
     const set = photoPool().slice(0, cell.set_size);
     /** @type {import('@napi-rs/canvas').Canvas[]} */
@@ -1891,14 +2803,34 @@ function finishCell(dispatch, cell) {
     };
   }
   const graded = gradeTargets(dispatch.parsed, cell.targets, cell.stage === 'B1' ? 'photo' : 'facts');
-  return {
+  const billing = stageBilling(cell, dispatch.usage);
+  const base = {
     transport: dispatch.transport ?? null,
     carrier: cell.carrier,
     detail: cell.detail,
     set_size: cell.set_size ?? null,
     page_count: cell.page_count ?? null,
-    ...stageBilling(cell, dispatch.usage),
+    ...billing,
     ...graded,
+  };
+  if (cell.follow_up !== 'b1-v2') return base;
+  const modality = cell.carrier === 'video' ? billing.video_tokens : billing.image_tokens;
+  const sourceFrames = cell.source_frames;
+  return {
+    ...base,
+    follow_up: 'b1-v2',
+    protocol: B1_V2_PROTOCOL,
+    set_id: cell.set_id,
+    pair_id: cell.pair_id,
+    source_frames: sourceFrames,
+    carrier_images: cell.carrier_images,
+    billing_denominator: sourceFrames,
+    price_glyph_px: cell.price_glyph_px,
+    estimate_modality_tokens: cell.estimate_modality_tokens,
+    estimate_tokens_per_source_frame: cell.estimate_tokens_per_source_frame,
+    modality_tokens: modality,
+    modality_tokens_per_source_frame: modality != null && sourceFrames > 0 ? modality / sourceFrames : null,
+    target_indexes: [...cell.target_indexes],
   };
 }
 
@@ -1944,6 +2876,13 @@ function journalResult(dispatch, cell, extras) {
  */
 function journalPath() {
   return join(dirname(fileURLToPath(import.meta.url)), JOURNAL_FILENAME);
+}
+
+/**
+ * @returns {string}
+ */
+function b1V2JournalPath() {
+  return join(dirname(fileURLToPath(import.meta.url)), B1_V2_JOURNAL_FILENAME);
 }
 
 /**
@@ -2352,21 +3291,24 @@ function assertLocalOracles() {
 
 /**
  * @param {string[]} argv
- * @returns {{ mode: 'help'|'dry-run'|'live'|'report', route: 'openrouter'|'direct'|'both', stageA: boolean, stageB: boolean }}
+ * @returns {{ mode: 'help'|'dry-run'|'live'|'report', route: 'openrouter'|'direct'|'both', stageA: boolean, stageB: boolean, b1v2: boolean }}
  */
 function parseArgs(argv) {
   /** @type {string[]} */
   const flags = [];
   let route = 'both';
+  let routeExplicit = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--route') {
       route = argv[index + 1] ?? '';
+      routeExplicit = true;
       index += 1;
       continue;
     }
     if (arg.startsWith('--route=')) {
       route = arg.slice('--route='.length);
+      routeExplicit = true;
       continue;
     }
     flags.push(arg);
@@ -2374,20 +3316,48 @@ function parseArgs(argv) {
   if (!['openrouter', 'direct', 'both'].includes(route)) {
     throw new Error('--route must be openrouter, direct, or both');
   }
-  const known = new Set(['--dry-run', '--live', '--report', '--help', '--stage-b']);
+  const known = new Set(['--dry-run', '--live', '--report', '--help', '--stage-b', '--b1-v2']);
   const unknown = flags.filter((flag) => !known.has(flag));
   if (unknown.length > 0) throw new Error(`unknown argument ${unknown.join(', ')}`);
   const stageB = flags.includes('--stage-b');
+  const b1v2 = flags.includes('--b1-v2');
+  if (b1v2) {
+    if (!routeExplicit) route = 'direct';
+    if (route !== 'direct') throw new Error('--b1-v2 is restricted to Direct');
+    if (stageB) throw new Error('--b1-v2 does not run legacy stage B');
+  }
   if (flags.includes('--help') || argv.length === 0) {
-    return { mode: 'help', route: /** @type {'both'} */ (route), stageA: false, stageB };
+    return {
+      mode: 'help',
+      route: /** @type {'openrouter'|'direct'|'both'} */ (route),
+      stageA: false,
+      stageB: b1v2 ? false : stageB,
+      b1v2,
+    };
   }
   const modes = ['dry-run', 'live', 'report'].filter((mode) => flags.includes(`--${mode}`));
+  if (b1v2) {
+    if (modes.length !== 1) throw new Error('--b1-v2 requires one of --dry-run, --live, or --report');
+    return {
+      mode: /** @type {'dry-run'|'live'|'report'} */ (modes[0]),
+      route: 'direct',
+      stageA: false,
+      stageB: false,
+      b1v2: true,
+    };
+  }
   if (stageB && (flags.includes('--dry-run') || flags.includes('--report'))) {
     throw new Error('--stage-b is a live run and requires a passed stage A gate in the journal');
   }
   if (modes.length > 1) throw new Error('pass one of --dry-run, --live, or --report');
   if (modes.length === 0 && stageB) {
-    return { mode: 'live', route: /** @type {'openrouter'|'direct'|'both'} */ (route), stageA: false, stageB: true };
+    return {
+      mode: 'live',
+      route: /** @type {'openrouter'|'direct'|'both'} */ (route),
+      stageA: false,
+      stageB: true,
+      b1v2: false,
+    };
   }
   if (modes.length !== 1) throw new Error('pass one of --dry-run, --live, --report, or --stage-b');
   return {
@@ -2395,6 +3365,7 @@ function parseArgs(argv) {
     route: /** @type {'openrouter'|'direct'|'both'} */ (route),
     stageA: modes[0] === 'live',
     stageB,
+    b1v2: false,
   };
 }
 
@@ -2404,10 +3375,13 @@ function parseArgs(argv) {
 function printHelp() {
   console.log([
     'Usage: node w1-video.mjs --dry-run|--live|--report [--route openrouter|direct|both] [--stage-b]',
+    'Usage: node w1-video.mjs --b1-v2 --dry-run|--live|--report [--route direct]',
     '--dry-run   Print 28 stage A cells and stage B counts. No API call, journal write, or ffmpeg encode.',
     '--live      Run stage A serially. Stops on should_stop_batch and on the daily soft stop.',
     '--stage-b   Live stage B. Refuses unless the selected route has stage A verdict GO in the journal.',
     '--report    Print the per-route gate table and GO, INCONCLUSIVE, or NO-GO.',
+    '--b1-v2     Direct B1 follow-up. 4 sets × n10/n26 × 3 arms. Appends raw-w1-2-b1-v2.jsonl.',
+    '             Requires archived Direct stage A GO. Does not dispatch stage A or B2.',
     ROUTE_DIFFERENCE,
   ].join('\n'));
 }
@@ -2417,6 +3391,15 @@ function printHelp() {
  * @returns {Promise<void>}
  */
 async function runLive(options) {
+  // * Exclusive writer for the archived journal. Dry-run and report do not take the lock.
+  return withJournalLock(journalPath(), () => runLiveUnlocked(options));
+}
+
+/**
+ * @param {{ mode: 'live', route: 'openrouter'|'direct'|'both', stageA: boolean, stageB: boolean }} options
+ * @returns {Promise<void>}
+ */
+async function runLiveUnlocked(options) {
   const plan = buildPlan();
   const selected = options.route === 'both' ? [...ROUTES] : [options.route];
   const filePath = journalPath();
@@ -2445,10 +3428,57 @@ async function runLive(options) {
 }
 
 /**
+ * Reads archived Direct stage A. Appends only the v2 journal and never dispatches stage A or B2.
+ * @param {{ protocol: string, route: 'direct', cells: object[] }} plan
+ * @returns {Promise<void>}
+ */
+async function runB1V2Live(plan) {
+  const archiveRecords = existsSync(journalPath()) ? createJournal(journalPath()).readAll() : [];
+  const gate = gateStageA(archiveRecords);
+  if (gate.routes.direct.verdict !== 'GO') {
+    console.error(formatRefusal(gate, ['direct']));
+    process.exitCode = 2;
+    return;
+  }
+  if (plan.cells.some((cell) => cell.stage !== 'B1' || cell.route !== 'direct' || cell.follow_up !== 'b1-v2')) {
+    throw new Error('B1 v2 plan is not Direct-only');
+  }
+  const filePath = b1V2JournalPath();
+  return withJournalLock(filePath, async () => {
+    const journal = createJournal(filePath);
+    const guard = new DailyBudgetGuard();
+    loadBudgetFromJournals(guard, v5JournalPaths());
+    const done = journal.completedIds();
+    if (plan.cells.some((cell) => cell.carrier === 'video')) await assertFfmpeg();
+    await runCells(plan.cells, journal, guard, done);
+  });
+}
+
+/**
  * @returns {Promise<void>}
  */
 async function main() {
   const options = parseArgs(process.argv.slice(2));
+  if (options.b1v2) {
+    if (options.mode === 'help') {
+      printHelp();
+      return;
+    }
+    const plan = buildB1V2Plan();
+    if (options.mode === 'dry-run') {
+      console.log(JSON.stringify(summarizeB1V2(plan, { mode: 'dry-run', journalPresent: false }), null, 2));
+      return;
+    }
+    if (options.mode === 'report') {
+      const filePath = b1V2JournalPath();
+      const journalPresent = existsSync(filePath);
+      const records = journalPresent ? createJournal(filePath).readAll() : [];
+      console.log(JSON.stringify(summarizeB1V2(plan, { mode: 'report', records, journalPresent }), null, 2));
+      return;
+    }
+    await runB1V2Live(plan);
+    return;
+  }
   if (options.mode === 'help') {
     printHelp();
     return;

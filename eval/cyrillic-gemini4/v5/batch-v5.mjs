@@ -7,17 +7,20 @@
  * A bare `{requests:[]}` body is not the shape v4 sent.
  * Inner `generationConfig` stays camelCase, matching the v4 request that reached SUCCEEDED.
  * Poll is GET `v1beta/{name}` for `batches/{id}`. File output is recorded and not downloaded.
- * Cost is `estimateDirectCostUsd` with `batchDiscount: true` and tier omitted (Standard x0.5).
+ * Cost is `estimateDirectCostUsd` with `batchDiscount: true` and tier `default` (Standard x0.5).
+ * The probe output cap is `DEFAULT_MAX_TOKENS`. `DailyBudgetGuard` checks the per-task cap before submit and does not record that ceiling.
+ * Result rows use `makeResultRecord` and book the usage estimate once. The summary total is not a second spend field.
  * Thoughts are billed as output, the same way `dispatchDirectGoogle` prices a direct call.
  */
 
 import { randomBytes } from 'node:crypto';
-import { writeSync } from 'node:fs';
+import { readdirSync, writeSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { estimateDirectCostUsd } from './budget-v5.mjs';
+import { DEFAULT_MAX_TOKENS, DailyBudgetGuard, estimateDirectCostUsd } from './budget-v5.mjs';
 import { googleImagePart, loadResearchEnv } from './client-v5.mjs';
-import { extractErrorDiagnostics, redactSecrets } from './diagnostics.mjs';
-import { createJournal } from './journal-v5.mjs';
+import { buildSyntheticAuditRecord, extractErrorDiagnostics, redactSecrets } from './diagnostics.mjs';
+import { assertBudget, createJournal, loadBudgetFromJournals, makeResultRecord } from './journal-v5.mjs';
 import { parseModelJson } from './json-parse.mjs';
 
 /** @type {string} Gemini Batch REST origin. No API key is placed in the URL. */
@@ -38,8 +41,21 @@ const DEFAULT_POLL_INTERVAL_MS = 20 * 1000;
 /** @type {number} One HTTP attempt. Matches the v5 direct-call ceiling. */
 const REQUEST_TIMEOUT_MS = 180_000;
 
-/** @type {number} Short JSON answers do not need the 10_000 research cap. */
-const PROBE_MAX_OUTPUT_TOKENS = 2048;
+/** @type {number} Probe output cap, including reasoning. Same ceiling as {@link DEFAULT_MAX_TOKENS}. */
+const PROBE_MAX_OUTPUT_TOKENS = DEFAULT_MAX_TOKENS;
+
+/** @type {'V5-BATCH'} Wave id stored on probe result rows. */
+const BATCH_WAVE = 'V5-BATCH';
+
+/** @type {string} One arm for every probe task. The carrier stays on the row. */
+const BATCH_ARM = 'probe';
+
+/**
+ * Russian characters per billed token in the pre-dispatch estimate.
+ * This is the v5 research preflight factor, not a second price card and not a micro-budget.
+ * @type {number}
+ */
+const CHARS_PER_TOKEN = 2.86;
 
 const TERMINAL_STATES = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED', 'EXPIRED']);
 
@@ -497,6 +513,9 @@ function sanitizeRecord(record, secrets) {
     key: typeof record.key === 'string' ? record.key : null,
     error_message: 'journal record redacted because it contained a secret',
     at: typeof record.at === 'number' ? record.at : Date.now(),
+    observed_usd: typeof record.observed_usd === 'number' ? record.observed_usd : null,
+    estimated_usd: typeof record.estimated_usd === 'number' ? record.estimated_usd : null,
+    held_usd: typeof record.held_usd === 'number' ? record.held_usd : null,
   };
 }
 
@@ -537,7 +556,7 @@ function normalizeRequests(requests) {
     const generationConfig = item.generationConfig == null
       ? {
         temperature: 0,
-        maxOutputTokens: 10_000,
+        maxOutputTokens: DEFAULT_MAX_TOKENS,
         thinkingConfig: { thinkingLevel: 'LOW' },
       }
       : item.generationConfig;
@@ -1125,6 +1144,8 @@ function printDryRun(tasks, displayName, keyPresent) {
       text: tasks.filter((task) => task.carrier === 'text').length,
       image: tasks.filter((task) => task.carrier === 'image').length,
     },
+    max_output_tokens: PROBE_MAX_OUTPUT_TOKENS,
+    preflight_usd_total: sumUsd(tasks.map((task) => estimateProbeTaskUsd(task))),
     body: redactInlineData(body),
   };
   logLine(JSON.stringify(preview, null, 2));
@@ -1138,6 +1159,132 @@ function printDryRun(tasks, displayName, keyPresent) {
  */
 function writeJournal(journal, record, secrets) {
   return journal.append(sanitizeRecord(record, secrets));
+}
+
+/**
+ * @returns {string[]}
+ */
+function v5JournalPaths() {
+  const dir = dirname(fileURLToPath(import.meta.url));
+  return readdirSync(dir)
+    .filter((name) => name.startsWith('raw-') && name.endsWith('.jsonl'))
+    .map((name) => join(dir, name))
+    .sort();
+}
+
+/**
+ * Upper bound for one probe task before the paid batch POST.
+ * Prompt tokens follow the measured prompt text. Output is the full research cap.
+ * Image tokens are not invented here; the result row prices provider usage after the batch.
+ * @param {object} task
+ * @returns {number}
+ */
+function estimateProbeTaskUsd(task) {
+  let chars = 0;
+  const contents = Array.isArray(task?.contents) ? task.contents : [];
+  for (const turn of contents) {
+    const parts = Array.isArray(turn?.parts) ? turn.parts : [];
+    for (const part of parts) {
+      if (typeof part?.text === 'string') chars += part.text.length;
+    }
+  }
+  const promptTokens = Math.ceil(chars / CHARS_PER_TOKEN);
+  // * tier default is Standard. batchDiscount halves that card and does not stack on flex.
+  return estimateDirectCostUsd({
+    model: rateCardModel(DEFAULT_MODEL),
+    tier: 'default',
+    promptTokens,
+    cachedTokens: 0,
+    outputTokens: PROBE_MAX_OUTPUT_TOKENS,
+    batchDiscount: true,
+  });
+}
+
+/**
+ * @param {DailyBudgetGuard} guard
+ * @param {object} record
+ * @returns {void}
+ */
+function bookSpend(guard, record) {
+  if (typeof record.observed_usd === 'number') {
+    guard.recordSpend({ at: record.at, observedUsd: record.observed_usd });
+    return;
+  }
+  if (typeof record.estimated_usd === 'number') {
+    guard.recordSpend({ at: record.at, estimatedUsd: record.estimated_usd });
+    return;
+  }
+  guard.recordSpend({ at: record.at, heldUsd: typeof record.held_usd === 'number' ? record.held_usd : 0 });
+}
+
+/**
+ * One probe task in the common result row. Legacy batch fields stay beside it.
+ * The booked amount is the usage estimate. A missing price becomes the common unknown hold, not a made-up charge.
+ * @param {object|undefined} task
+ * @param {NormalizedBatchResult} result
+ * @param {{ name: string|null, state: string|null, turnaround_ms: number, http_status: number|null, model: string }} batch
+ * @param {string[]} secrets
+ * @param {boolean} exact
+ * @returns {object}
+ */
+function journalProbeResult(task, result, batch, secrets, exact) {
+  const errorMessage = result.error_message == null ? null : redactSecrets(result.error_message, secrets);
+  const audit = buildSyntheticAuditRecord({
+    rawAnswer: result.content,
+    syntheticConfirmed: true,
+    extraSecrets: secrets,
+  });
+  const diagnostics = errorMessage == null && result.prompt_block_reason == null
+    ? null
+    : {
+      error_message: errorMessage,
+      raw_provider_error: errorMessage,
+      prompt_block_reason: result.prompt_block_reason,
+      should_stop_batch: false,
+    };
+  const record = makeResultRecord({
+    wave: BATCH_WAVE,
+    cell_id: result.key,
+    arm: BATCH_ARM,
+    route: 'direct-batch',
+    model: rateCardModel(batch.model),
+    service_tier: result.service_tier,
+    effort: 'low',
+    ok: result.ok,
+    http_status: batch.http_status,
+    api_ms: null,
+    usage: result.usage,
+    observed_usd: null,
+    estimated_usd: result.estimated_usd,
+    parsed: result.parsed,
+    audit,
+    diagnostics,
+    error_message: errorMessage,
+    prompt_block_reason: result.prompt_block_reason,
+    should_stop_batch: false,
+  });
+  return {
+    ...record,
+    key: result.key,
+    batch_name: batch.name,
+    batch_state: batch.state,
+    turnaround_ms: batch.turnaround_ms,
+    carrier: task?.carrier ?? null,
+    gold: task?.gold ?? null,
+    exact,
+    content: audit.raw_answer,
+    parsed: result.parsed,
+    usage_present: result.usage.prompt_tokens != null,
+    model_version: result.model_version,
+    finish_reason: result.finish_reason,
+    binding: result.binding,
+    inline_source: result.inline_source,
+    cost_error: result.cost_error,
+    thoughts_assumed_zero: result.thoughts_assumed_zero,
+    image_bytes: task?.image_bytes ?? null,
+    geometry_id: task?.geometry_id ?? null,
+    terminal_http_status: batch.http_status,
+  };
 }
 
 /**
@@ -1156,6 +1303,21 @@ async function runProbe() {
   const imageTask = tasks.find((task) => task.carrier === 'image');
   logLine(`image_bytes=${imageTask?.image_bytes ?? 0} geometry=${imageTask?.geometry_id ?? 'none'}`);
   const journal = createJournal(fileURLToPath(JOURNAL_PATH));
+  const guard = new DailyBudgetGuard();
+  loadBudgetFromJournals(guard, v5JournalPaths());
+  const preflightUsd = sumUsd(tasks.map((task) => estimateProbeTaskUsd(task)));
+  logLine(`preflight tasks=${tasks.length} max_output_tokens=${PROBE_MAX_OUTPUT_TOKENS} estimated_usd=${preflightUsd}`);
+  try {
+    // * The ceiling is a gate only. It is not journaled, so the later usage estimate is the only charge.
+    assertBudget(guard, preflightUsd);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'daily_soft_stop_reached') {
+      logError('STOP daily_soft_stop_reached');
+      logError('STATUS: blocked: daily_soft_stop_reached');
+      return 2;
+    }
+    throw error;
+  }
   const submitStarted = Date.now();
   const submitted = await submitBatch({
     apiKey,
@@ -1223,38 +1385,17 @@ async function runProbe() {
     const usagePresent = result.usage.prompt_tokens != null;
     if (usagePresent) usageCount += 1;
     if (typeof result.estimated_usd === 'number') priced.push(result.estimated_usd);
-    const content = redactSecrets(result.content, secrets);
-    writeJournal(journal, {
-      event: 'result',
-      route: 'direct-batch',
-      key: result.key,
-      batch_name: submitted.name,
-      batch_state: waited.state,
+    const record = journalProbeResult(task, result, {
+      name: submitted.name,
+      state: waited.state,
       turnaround_ms: waited.turnaround_ms,
-      at: Date.now(),
-      carrier: task?.carrier ?? null,
-      gold: task?.gold ?? null,
-      exact,
-      ok: result.ok,
-      content,
-      parsed: result.parsed,
-      usage: result.usage,
-      usage_present: usagePresent,
-      estimated_usd: result.estimated_usd,
-      observed_usd: null,
-      error_message: result.error_message == null ? null : redactSecrets(result.error_message, secrets),
-      service_tier: result.service_tier,
-      model_version: result.model_version,
-      finish_reason: result.finish_reason,
-      binding: result.binding,
-      inline_source: result.inline_source,
-      prompt_block_reason: result.prompt_block_reason,
-      cost_error: result.cost_error,
-      thoughts_assumed_zero: result.thoughts_assumed_zero,
-      image_bytes: task?.image_bytes ?? null,
-      geometry_id: task?.geometry_id ?? null,
-      terminal_http_status: waited.http_status,
-    }, secrets);
+      http_status: waited.http_status,
+      model: DEFAULT_MODEL,
+    }, secrets, exact);
+    const written = writeJournal(journal, record, secrets);
+    // * One charge per task. Poll rows and the summary total are not spend records.
+    bookSpend(guard, written);
+    const content = typeof written.content === 'string' ? written.content : '';
     logLine([
       result.key,
       `carrier=${task?.carrier ?? 'none'}`,
@@ -1273,6 +1414,7 @@ async function runProbe() {
     ].join(' '));
   }
   const totalUsd = sumUsd(priced);
+  // * total_estimated_usd is the printed sum. The name is not estimated_usd, so replay does not add it again.
   writeJournal(journal, {
     event: 'summary',
     route: 'direct-batch',
@@ -1345,7 +1487,7 @@ function printHelp() {
   logLine([
     'Usage: node batch-v5.mjs --dry-run|--probe|--help',
     '--dry-run  Print the v4 batch JSON. Inline image bytes are replaced with a length marker. No network call.',
-    '--probe    Submit 10 synthetic tasks as one batch, wait up to 25 minutes, and append raw-batch-probe.jsonl.',
+    '--probe    Submit 10 synthetic tasks as one batch, wait up to 25 minutes, and append raw-batch-probe.jsonl. Output cap is 10000. The daily guard is checked before submit.',
   ].join('\n'));
 }
 

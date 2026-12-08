@@ -61,7 +61,7 @@ const PHOTO_SAVING_BAR = 0.5;
 /** @type {number} Aged cached/prompt median below this fraction of the control share is a broken prefix. */
 const CACHE_SHARE_FLOOR = 0.5;
 
-/** @type {number} Prompt tokens below this floor stay graded and stay out of the cache ratio. */
+/** @type {number} Control prompt tokens below this floor stay out of the cache ratio unless that control has a positive cached count. */
 const CACHE_PROMPT_FLOOR = 4096;
 
 /** @type {number} Each photo policy is complete only when every chat has an accepted answer. */
@@ -153,7 +153,7 @@ export const REPORT_NOTES = Object.freeze([
   'low_reload_high reloads only targets whose value is ?, missing, or whose payload failed to parse. A confident wrong answer is not reloaded.',
   'Interference distractors mix frozen object photos and coloured scene cards. Their labels avoid 4-digit amounts and receipt codes. The target receipt stays a 640x480 card at detail high. Distractors are detail low.',
   'Interference cells are last, after the policy matrix and the tiny arms, so a provider rejection on a large image call does not discard rows already journaled.',
-  'age_high_low is a 2-turn cache probe: warm, control, and aged. The policy table uses aged exactness. cost_per_solved and photo_token_saving_vs_all_high use aged-stage rows only. probe_spend_usd and probe_tokens keep the warm, control, and aged totals. The cache ratio is the median aged cached/prompt over the control share on the same chats. A chat whose prompt is under 4096 tokens stays in the grade and is flagged below_floor instead of entering that ratio. The arm is not a winner when the ratio falls below one half.',
+  'age_high_low is a 2-turn cache probe: warm, control, and aged. The policy table uses aged exactness. cost_per_solved and photo_token_saving_vs_all_high use aged-stage rows only. probe_spend_usd and probe_tokens keep the warm, control, and aged totals. The cache ratio is the median aged cached/prompt over the control share on the same chats. A chat enters that ratio when the control prompt is at least 4096 tokens or the control cached count is positive. An aged prompt near 2450 tokens stays in the ratio; it is the cold-prefix signal, not a floor failure. Paired hit counts and the control-versus-aged spend delta use those same chats. The arm is not a winner when the ratio falls below one half.',
 ]);
 
 const FROZEN_SHA256 = Object.freeze({
@@ -545,7 +545,12 @@ export function summarize(records) {
     arms.age_high_low.cache_paired_chats = cache.paired;
     arms.age_high_low.cache_below_floor = cache.below_floor;
     arms.age_high_low.cache_prefix_broken = cache.broken;
-    if (cache.broken) arms.age_high_low.diagnosis_required = true;
+    arms.age_high_low.cache_control_hits = cache.control_hits;
+    arms.age_high_low.cache_aged_hits = cache.aged_hits;
+    arms.age_high_low.cache_control_spend_usd = cache.control_spend_usd;
+    arms.age_high_low.cache_aged_spend_usd = cache.aged_spend_usd;
+    arms.age_high_low.cache_spend_delta_ratio = cache.spend_delta_ratio;
+    // * A broken prefix disqualifies this arm in policyPasses. It does not open a wave-level diagnosis.
   }
   for (const arm of Object.values(arms)) {
     // * Known-text pages are not a photo-token baseline and are not scored against all_high.
@@ -2597,6 +2602,11 @@ function summarizeArm(arm, rows) {
     cache_paired_chats: 0,
     cache_below_floor: 0,
     cache_prefix_broken: false,
+    cache_control_hits: 0,
+    cache_aged_hits: 0,
+    cache_control_spend_usd: 0,
+    cache_aged_spend_usd: 0,
+    cache_spend_delta_ratio: null,
   };
 }
 
@@ -2610,6 +2620,15 @@ function rowSpendUsd(row) {
   if (typeof row.estimated_usd === 'number') return row.estimated_usd;
   if (typeof row.held_usd === 'number') return row.held_usd;
   return 0;
+}
+
+/**
+ * Nearest nano-USD, matching the daily guard's addition quantum.
+ * @param {number} value
+ * @returns {number}
+ */
+function roundUsd(value) {
+  return Math.round(value * 1e9) / 1e9;
 }
 
 /**
@@ -2655,9 +2674,11 @@ function rowAccepted(row) {
 
 /**
  * Median cached/prompt of the aged call over the control call on the same chat.
- * A prompt under 4096 tokens is graded elsewhere and flagged below_floor here.
+ * The aged prompt often falls below 4096 when the prefix is cold. That drop stays in the ratio.
+ * A pair is below the floor only when the control prompt is under 4096 and the control cache count is not positive.
+ * Hit counts and paired spend use the same chats as the ratio. Warm calls stay in probe_spend_usd only.
  * @param {object[]} ageRows
- * @returns {{ ratio: number|null, aged_median: number|null, control_median: number|null, paired: number, below_floor: number, broken: boolean }}
+ * @returns {{ ratio: number|null, aged_median: number|null, control_median: number|null, paired: number, below_floor: number, broken: boolean, control_hits: number, aged_hits: number, control_spend_usd: number, aged_spend_usd: number, spend_delta_ratio: number|null }}
  */
 function compareCachePrefix(ageRows) {
   const scored = dedupeRows(ageRows).filter(rowAccepted);
@@ -2668,12 +2689,20 @@ function compareCachePrefix(ageRows) {
   /** @type {number[]} */
   const controlShares = [];
   let belowFloor = 0;
+  let controlHits = 0;
+  let agedHits = 0;
+  let controlSpend = 0;
+  let agedSpend = 0;
   for (const [chatId, agedRow] of agedByChat) {
     const controlRow = controlByChat.get(chatId);
     if (!controlRow) continue;
-    const agedPrompt = promptTokens(agedRow);
     const controlPrompt = promptTokens(controlRow);
-    if ((agedPrompt != null && agedPrompt < CACHE_PROMPT_FLOOR) || (controlPrompt != null && controlPrompt < CACHE_PROMPT_FLOOR)) {
+    const controlCached = cachedTokens(controlRow);
+    const agedCached = cachedTokens(agedRow);
+    // * Eligibility is the warm control. An aged prompt near 2450 tokens is the cold-prefix signal, not a floor miss.
+    const controlEligible = (controlPrompt != null && controlPrompt >= CACHE_PROMPT_FLOOR)
+      || (controlCached != null && controlCached > 0);
+    if (!controlEligible) {
       belowFloor += 1;
       continue;
     }
@@ -2682,10 +2711,16 @@ function compareCachePrefix(ageRows) {
     if (agedShare == null || controlShare == null) continue;
     agedShares.push(agedShare);
     controlShares.push(controlShare);
+    if (controlCached != null && controlCached > 0) controlHits += 1;
+    if (agedCached != null && agedCached > 0) agedHits += 1;
+    controlSpend += rowSpendUsd(controlRow);
+    agedSpend += rowSpendUsd(agedRow);
   }
   const agedMedian = median(agedShares);
   const controlMedian = median(controlShares);
   const ratio = agedMedian == null || controlMedian == null || controlMedian <= 0 ? null : agedMedian / controlMedian;
+  const controlSpendUsd = roundUsd(controlSpend);
+  const agedSpendUsd = roundUsd(agedSpend);
   return {
     ratio,
     aged_median: agedMedian,
@@ -2693,6 +2728,11 @@ function compareCachePrefix(ageRows) {
     paired: agedShares.length,
     below_floor: belowFloor,
     broken: ratio != null && ratio < CACHE_SHARE_FLOOR,
+    control_hits: controlHits,
+    aged_hits: agedHits,
+    control_spend_usd: controlSpendUsd,
+    aged_spend_usd: agedSpendUsd,
+    spend_delta_ratio: controlSpendUsd > 0 ? (agedSpendUsd - controlSpendUsd) / controlSpendUsd : null,
   };
 }
 
@@ -2702,6 +2742,15 @@ function compareCachePrefix(ageRows) {
  */
 function promptTokens(row) {
   const value = row.usage?.prompt_tokens ?? row.cache_fields?.prompt_tokens;
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * @param {object} row
+ * @returns {number|null}
+ */
+function cachedTokens(row) {
+  const value = row.usage?.cached_tokens ?? row.cache_fields?.cached_tokens;
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
@@ -2972,7 +3021,7 @@ function formatReport(summary) {
       arm.cost_per_solved == null ? 'n/a' : arm.cost_per_solved.toFixed(6),
       formatRate(arm.photo_token_saving_vs_all_high),
       arm.false_merges ?? 0,
-      arm.known_text_arm ? 'known_text' : (arm.diagnosis_required ? 'diagnosis_required' : 'clear'),
+      armStatus(arm),
     ].join(' | '));
   }
   lines.push(`VERDICT: ${summary.verdict}`);
@@ -2985,6 +3034,8 @@ function formatReport(summary) {
   }
   const age = summary.policies?.age_high_low;
   lines.push(`cache_prefix aged/control median cached/prompt ratio: ${formatRate(age?.cache_share_ratio)} aged=${formatRate(age?.cache_share_aged)} control=${formatRate(age?.cache_share_control)} paired=${age?.cache_paired_chats ?? 0} below_floor=${age?.cache_below_floor ?? 0} broken=${age?.cache_prefix_broken === true}`);
+  lines.push(`cache_prefix hits control=${age?.cache_control_hits ?? 0}/${age?.cache_paired_chats ?? 0} aged=${age?.cache_aged_hits ?? 0}/${age?.cache_paired_chats ?? 0}`);
+  lines.push(`cache_prefix paired_spend_usd control=${formatNanoUsd(age?.cache_control_spend_usd)} aged=${formatNanoUsd(age?.cache_aged_spend_usd)} delta_ratio=${formatNanoUsd(age?.cache_spend_delta_ratio)}`);
   lines.push(`age probe_spend_usd: ${age?.probe_spend_usd == null ? 'n/a' : age.probe_spend_usd.toFixed(6)} probe_tokens prompt=${age?.probe_tokens?.prompt_tokens ?? 'n/a'} image=${age?.probe_tokens?.image_tokens ?? 'n/a'}`);
   lines.push('gate: screen exact >= 0.90, or >= 0.95 for low_reload_high; photo token saving >= 0.50 versus all_high. Known-text and a broken age cache prefix are outside the winner gate.');
   for (const note of summary.notes) lines.push(`note: ${note}`);
@@ -2997,6 +3048,31 @@ function formatReport(summary) {
  */
 function formatRate(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(4) : 'n/a';
+}
+
+/**
+ * @param {number|null|undefined} value
+ * @returns {string}
+ */
+/**
+ * Nano-USD text so a paired spend delta divides back to the printed sums.
+ * @param {number|null|undefined} value
+ * @returns {string}
+ */
+function formatNanoUsd(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(9) : 'n/a';
+}
+
+/**
+ * Row label. A broken age prefix is not a wave diagnosis; invalid format still is.
+ * @param {object} arm
+ * @returns {string}
+ */
+function armStatus(arm) {
+  if (arm.known_text_arm) return 'known_text';
+  if (arm.diagnosis_required) return 'diagnosis_required';
+  if (arm.cache_prefix_broken) return 'cache_prefix_broken';
+  return 'clear';
 }
 
 /**
