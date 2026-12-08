@@ -73,6 +73,7 @@ const CHAT_COMPLETIONS_PATH = '/api/v1/chat/completions';
 const GOOGLE_GENERATE_URL = 'https://generativelanguage.googleapis.com/v1beta/models/';
 const IMAGE_MIME_TYPES = new Set(['image/png', 'image/webp', 'image/jpeg']);
 const VIDEO_MIME_TYPE = 'video/mp4';
+const PDF_MIME_TYPE = 'application/pdf';
 const FLEX_PROVIDER = 'google-ai-studio/flex';
 const STUDIO_PROVIDER = 'google-ai-studio';
 const OPEN_ROUTER_LANE = Symbol('openrouter-fetch-lane');
@@ -132,6 +133,7 @@ export const MODELS = Object.freeze({
  * @property {number|null} image_tokens
  * @property {number|null} video_tokens
  * @property {number|null} text_tokens
+ * @property {number|null} document_tokens Google `DOCUMENT` modality. Null when the response omits it.
  */
 
 /**
@@ -212,6 +214,7 @@ function emptyUsage() {
     image_tokens: null,
     video_tokens: null,
     text_tokens: null,
+    document_tokens: null,
   };
 }
 
@@ -219,7 +222,7 @@ function emptyUsage() {
  * Sums one modality from an OpenRouter detail object or a Google `promptTokensDetails` array.
  * A missing modality is `null`. An explicit zero stays zero.
  * @param {unknown} details
- * @param {'IMAGE'|'VIDEO'|'TEXT'} modality
+ * @param {'IMAGE'|'VIDEO'|'TEXT'|'DOCUMENT'} modality
  * @returns {number|null}
  */
 function tokensByModality(details, modality) {
@@ -283,6 +286,7 @@ function usageFromOpenRouter(primary, payloadUsage) {
     image_tokens: tokensByModality(details, 'IMAGE'),
     video_tokens: tokensByModality(details, 'VIDEO'),
     text_tokens: tokensByModality(details, 'TEXT'),
+    document_tokens: tokensByModality(details, 'DOCUMENT'),
   };
 }
 
@@ -302,6 +306,8 @@ function usageFromGoogle(metadata) {
     image_tokens: tokensByModality(source.promptTokensDetails, 'IMAGE'),
     video_tokens: tokensByModality(source.promptTokensDetails, 'VIDEO'),
     text_tokens: tokensByModality(source.promptTokensDetails, 'TEXT'),
+    // * A missing DOCUMENT entry stays null. A reported zero stays zero.
+    document_tokens: tokensByModality(source.promptTokensDetails, 'DOCUMENT'),
   };
 }
 
@@ -433,6 +439,21 @@ export function googleImagePart(buffer, mimeType, mediaResolutionLevel) {
  */
 export function googleVideoPart(buffer) {
   return inlineMediaPart(buffer, VIDEO_MIME_TYPE, null);
+}
+
+/**
+ * Builds a Google `inlineData` PDF part. There is no OpenRouter file parser on this path.
+ * `mediaResolutionLevel` is stored as given, for example `MEDIA_RESOLUTION_MEDIUM`.
+ * @param {Buffer|Uint8Array} buffer PDF bytes beginning with `%PDF-`.
+ * @param {string|null} [mediaResolutionLevel]
+ * @returns {{ inlineData: { mimeType: 'application/pdf', data: string }, mediaResolution?: { level: string } }}
+ */
+export function googlePdfPart(buffer, mediaResolutionLevel = null) {
+  const bytes = asBuffer(buffer, 'pdf');
+  if (bytes.length < 5 || bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
+    throw new TypeError('googlePdfPart expects PDF bytes');
+  }
+  return inlineMediaPart(bytes, PDF_MIME_TYPE, mediaResolutionLevel);
 }
 
 /**

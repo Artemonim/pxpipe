@@ -54,6 +54,22 @@ const CREDENTIAL_PATTERNS = [
   { expression: /github_pat_[A-Za-z0-9_]{20,}/g, replacement: REDACTED },
   { expression: /AKIA[0-9A-Z]{16}/g, replacement: REDACTED },
   { expression: /([?&](?:key|api_key|token|access_token)=)[^&#\s]+/gi, replacement: `$1${REDACTED}` },
+  // * A quote inside serialized JSON keeps the same escaping depth around the key and its value.
+  // * An escaped character inside that value has one additional backslash at the original depth.
+  {
+    expression: /(?<!\\)(?<quote>(?<esc>\\*)")(?<key>user_id|account_id|project_id|project_number)\k<quote>(?<sep>\s*:\s*)\k<quote>(?:[^"\\]|\k<esc>\\(?:\k<esc>["\\]|[^"\\]))*\k<quote>/gi,
+    replacement: '$<quote>$<key>$<quote>$<sep>$<quote>[REDACTED_SECRET]$<quote>',
+  },
+  {
+    expression: /(?<!\\)(?<quote>\\*")(?<key>user_id|account_id|project_id|project_number)\k<quote>(?<sep>\s*:\s*)-?\d+/gi,
+    replacement: '$<quote>$<key>$<quote>$<sep>$<quote>[REDACTED_SECRET]$<quote>',
+  },
+  { expression: /\b((?:user_id|account_id|project_id|project_number)\s*[:=]\s*)(?:"(?:[^"\\]|\\.)*"|'[^']*'|[A-Za-z0-9_-]+(?:[.@/:][A-Za-z0-9_-]+)*)/gi, replacement: '$1[REDACTED_SECRET]' },
+  // * Match resource names at their root or in provider URLs, keeping ordinary filesystem paths intact.
+  {
+    expression: /(?<prefix>(?<![\w./\\-])|(?<![\w./\\:-])\/|(?:\.googleapis\.com|openrouter\.ai|\/v\d+(?:(?:alpha|beta)\d*)?)\/)(?<resource>(?:projects|users|accounts)\\*\/[A-Za-z0-9_-]+(?:\\*\/[A-Za-z0-9_-]+)*)(?![\w-]|\.\w)/g,
+    replacement: (_match, prefix, resource) => prefix + resource.replace(/\b(?:projects|users|accounts)\\*\/[A-Za-z0-9_-]+/g, REDACTED),
+  },
 ];
 
 /**
