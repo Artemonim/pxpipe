@@ -144,6 +144,8 @@ export const MODELS = Object.freeze({
  * @property {string|null} effort
  * @property {boolean} ok
  * @property {string|null} [outcome_code] OpenRouter failure category, including a truncated response.
+ * @property {string|null} [assistant_json] Sanitized native assistant envelope for a requested tool turn.
+ * @property {boolean} [assistant_replayable] True only when sanitization preserved the successful native envelope.
  * @property {number|null} http_status
  * @property {number|null} api_ms Duration of the final attempt only.
  * @property {number} queue_wait_ms Pacing sleep, pace-lock wait, OpenRouter lane wait, and retry backoff. Attempt durations are excluded.
@@ -309,6 +311,11 @@ function usageFromGoogle(metadata) {
     // * A missing DOCUMENT entry stays null. A reported zero stays zero.
     document_tokens: tokensByModality(source.promptTokensDetails, 'DOCUMENT'),
   };
+}
+
+/** Returns modality and token counters from a single wire receipt, including retry responses. */
+export function receiptUsage(route, payload) {
+  return route === 'direct-google' ? usageFromGoogle(payload?.usageMetadata) : usageFromOpenRouter(null, payload?.usage);
 }
 
 /**
@@ -1274,7 +1281,7 @@ export async function pacedRetry(fn, options = {}) {
  * Validation, a missing research key, the missing-cost breaker, and `syntheticConfirmed !== true` throw before or instead of a journal row.
  * An omitted `seed` keeps the v3 default seed. `reasoning.exclude` is false so the synthetic archive can store the summary.
  * `allowLowImageTokens` defaults to true because v5 measures low-detail and tiny images below the v3 1000-token floor.
- * @param {{ client?: OpenRouterClientV3, model: string, effort?: string, serviceTier?: string, messages: object[], tools?: object[], responseFormat?: object|null, ablation?: boolean, maxTokens?: number, temperature?: number, seed?: number|null, fetchImpl?: typeof fetch, syntheticConfirmed?: boolean, envPath?: string, allowLowImageTokens?: boolean, allowSafetyRefusal?: boolean, promptCharsEstimate?: number, pacing?: { enabled?: boolean, maxRetries?: number } }} spec
+ * @param {{ client?: OpenRouterClientV3, model: string, effort?: string, serviceTier?: string, messages: object[], tools?: object[], toolChoice?: 'required'|'none', expectToolCalls?: boolean, responseFormat?: object|null, ablation?: boolean, maxTokens?: number, temperature?: number, seed?: number|null, fetchImpl?: typeof fetch, syntheticConfirmed?: boolean, envPath?: string, allowLowImageTokens?: boolean, allowSafetyRefusal?: boolean, promptCharsEstimate?: number, pacing?: { enabled?: boolean, maxRetries?: number } }} spec
  * @returns {Promise<NormalizedDispatch>}
  */
 export async function dispatchOpenRouter(spec) {
@@ -1321,6 +1328,7 @@ function prepareOpenRouterDispatch(spec) {
     extraBody: routeExtraBody(tier),
   };
   if (source.tools != null) completionSpec.tools = source.tools;
+  if (source.toolChoice != null) completionSpec.toolChoice = source.toolChoice;
   if (Object.hasOwn(source, 'seed')) completionSpec.seed = source.seed;
   if (source.allowSafetyRefusal === true) completionSpec.allowSafetyRefusal = true;
   assertPinnedRoute(buildCompletionBodyV3(/** @type {Parameters<typeof buildCompletionBodyV3>[0]} */ (completionSpec)), tier);
@@ -1406,14 +1414,30 @@ async function executeOpenRouterDispatch(ready) {
     { extraSecrets: secrets },
   );
   const finish = typeof result?.finish_reason === 'string' ? result.finish_reason : '';
-  const ok = openRouterOk(httpStatus, error, result, content);
+  const toolTurn = source.expectToolCalls === true;
+  const message = payload?.choices?.[0]?.message;
+  const nativeJson = toolTurn && plainObject(message) ? JSON.stringify(message) : null;
+  const assistantJson = redactSecrets(nativeJson, secrets);
+  const normalToolFinish = ['tool_calls', 'stop'].includes(finish)
+    && !/length|max[_ ]?tokens|filter|safety|block|refus|prohibited|recitation/iu.test(result?.native_finish_reason ?? '')
+    && !message?.refusal && diagnostics.prompt_block_reason == null && !payload?.error && !payload?.choices?.[0]?.error;
+  // * V3 reports an empty text body before checking usage. A tool-only turn requires both counters.
+  const ok = toolTurn
+    ? (error === null || error.code === 'empty') && httpStatus >= 200 && httpStatus < 300 && normalToolFinish
+      && message?.role === 'assistant' && Array.isArray(message.tool_calls) && message.tool_calls.length > 0
+      && result?.returned_model === source.model && observedTier === tier && Boolean(result.provider)
+      && Number.isSafeInteger(usage.prompt_tokens) && Number.isSafeInteger(usage.completion_tokens)
+    : openRouterOk(httpStatus, error, result, content)
+      && (source.toolChoice !== 'none' || (message?.role === 'assistant' && finish === 'stop' && normalToolFinish
+        && (message.tool_calls == null || (Array.isArray(message.tool_calls) && message.tool_calls.length === 0))));
   const estimatedUsd = observedUsd == null
     ? maybeEstimateOpenRouter(/** @type {string} */ (source.model), priceTier(tier, ok), usage)
     : null;
   const fallbackMessage = publicErrorText(error, secrets);
   const errorMessage = ok
     ? null
-    : diagnostics.error_message ?? fallbackMessage ?? openRouterOutcomeText(finish, content);
+    : diagnostics.error_message ?? fallbackMessage ?? (source.toolChoice == null
+      ? openRouterOutcomeText(finish, content) : 'Unexpected OpenRouter tool protocol envelope');
   const audit = buildSyntheticAuditRecord({
     rawAnswer: content,
     reasoningSummary: reasoning,
@@ -1422,9 +1446,13 @@ async function executeOpenRouterDispatch(ready) {
   });
   return {
     route: 'openrouter',
-    outcome_code: error?.code ?? null,
+    outcome_code: ok ? null : error?.code ?? null,
+    ...(source.toolChoice == null ? {} : { returned_model: redactSecrets(result?.returned_model, secrets),
+      returned_service_tier: redactSecrets(observedTier, secrets), finish_reason: redactSecrets(finish, secrets),
+      provider: redactSecrets(result?.provider, secrets) }),
+    ...(toolTurn ? { assistant_json: assistantJson, assistant_replayable: ok && assistantJson === nativeJson } : {}),
     model: /** @type {string} */ (source.model),
-    service_tier: observedTier ?? tier,
+    service_tier: redactSecrets(observedTier ?? tier, secrets),
     effort: typeof effort === 'string' ? effort : null,
     ok,
     http_status: httpStatus,
@@ -1435,7 +1463,7 @@ async function executeOpenRouterDispatch(ready) {
     observed_usd: observedUsd,
     estimated_usd: estimatedUsd,
     audit,
-    diagnostics: ok && error == null && diagnostics.prompt_block_reason == null ? null : diagnostics,
+    diagnostics: ok && diagnostics.prompt_block_reason == null ? null : diagnostics,
     error_message: errorMessage,
     raw_provider_error: diagnostics.raw_provider_error,
     prompt_block_reason: diagnostics.prompt_block_reason,

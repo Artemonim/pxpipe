@@ -1848,6 +1848,391 @@ USD по usage использует тариф маршрута. Скобки п
 
 ---
 
+<!-- V5-W2B-RESULTS -->
+## Цикл v5+ — волна V5-W2B
+
+Число исследовательских вызовов по действующему плану — 664, из них условных — 78. Вместе с действующими пилотами и резервными перепроверками — 672.
+Эпоха архивных данных v1 — дерево `055b37b34789e872de41683002f6cf2368e8e6be`. Расход всей волны включает архивные попытки.
+
+Журналы найдены для 22 стадий из 24.
+
+### Покрытие
+
+| Стадия | Статус | Роль | План (условных) | Попытано ячеек | Физические / повторы | Результат / пропуск / abandon / открыто | Без попытки | План API, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [text/pilot-v2](eval/cyrillic-gemini4/v5/raw-w2b-text-pilot-v2.jsonl) | COMPLETE | текущая | 2 (0) | 2 | 2 / 0 | 2 / 0 / 0 / 0 | 0 | 0.012776 |
+| text/pilot-v2-recheck | UNRUN | текущая | 2 (0) | 0 | 0 / 0 | 0 / 0 / 0 / 0 | 2 | 0.013828 |
+| [text/router](eval/cyrillic-gemini4/v5/raw-w2b-text-router.jsonl) | COMPLETE | измерение v1 в основном анализе | 156 (48) | 132 | 132 / 0 | 132 / 24 / 0 / 0 | 24 | 0.2466 |
+| [text/memory-v2](eval/cyrillic-gemini4/v5/raw-w2b-text-memory-v2.jsonl) | COMPLETE | текущая | 42 (0) | 42 | 42 / 0 | 42 / 0 / 0 / 0 | 0 | 0.188065 |
+| [text/retrieval](eval/cyrillic-gemini4/v5/raw-w2b-text-retrieval.jsonl) | COMPLETE | измерение v1 в основном анализе | 110 (0) | 110 | 110 / 0 | 110 / 0 / 0 / 0 | 0 | 0.19748 |
+| [text/delta](eval/cyrillic-gemini4/v5/raw-w2b-text-delta.jsonl) | COMPLETE | измерение v1 в основном анализе | 18 (0) | 18 | 18 / 0 | 18 / 0 / 0 / 0 | 0 | 0.02295 |
+| [text/reasoning-v2](eval/cyrillic-gemini4/v5/raw-w2b-text-reasoning-v2.jsonl) | COMPLETE | текущая | 42 (0) | 42 | 42 / 0 | 42 / 0 / 0 / 0 | 0 | 0.252327 |
+| [text/pilot](eval/cyrillic-gemini4/v5/raw-w2b-text-pilot.jsonl) | COMPLETE | архивный контроль v1 | 2 (0) | 2 | 2 / 0 | 2 / 0 / 0 / 0 | 0 | 0.014194 |
+| [text/pilot-recheck](eval/cyrillic-gemini4/v5/raw-w2b-text-pilot-recheck.jsonl) | COMPLETE | архивный контроль v1 | 2 (0) | 2 | 2 / 0 | 2 / 0 / 0 / 0 | 0 | 0.013547 |
+| [text/memory](eval/cyrillic-gemini4/v5/raw-w2b-text-memory.jsonl) | STOP | архивный контроль v1 | 42 (0) | 1 | 1 / 0 | 1 / 0 / 0 / 0 | 41 | 0.178264 |
+| [code/pilot-v2](eval/cyrillic-gemini4/v5/raw-w2b-code-pilot-v2.jsonl) | COMPLETE | текущая | 2 (0) | 2 | 2 / 0 | 2 / 0 / 0 / 0 | 0 | 0.033051 |
+| code/pilot-v2-recheck | UNRUN | текущая | 2 (0) | 0 | 0 / 0 | 0 / 0 / 0 / 0 | 2 | 0.033405 |
+| [code/stage-a](eval/cyrillic-gemini4/v5/raw-w2b-code-stage-a.jsonl) | COMPLETE | текущая | 36 (0) | 36 | 36 / 0 | 36 / 0 / 0 / 0 | 0 | 0.4086 |
+| [code/oracle](eval/cyrillic-gemini4/v5/raw-w2b-code-oracle.jsonl) | COMPLETE | текущая | 54 (18) | 46 | 46 / 0 | 46 / 8 / 0 / 0 | 8 | 0.6642 |
+| [code/index](eval/cyrillic-gemini4/v5/raw-w2b-code-index.jsonl) | COMPLETE | текущая | 24 (12) | 22 | 22 / 0 | 22 / 2 / 0 / 0 | 2 | 0.1548 |
+| [code/structure](eval/cyrillic-gemini4/v5/raw-w2b-code-structure.jsonl) | COMPLETE | текущая | 20 (0) | 20 | 20 / 0 | 20 / 0 / 0 / 0 | 0 | 0.159 |
+| [code/nolima](eval/cyrillic-gemini4/v5/raw-w2b-code-nolima.jsonl) | STOP | текущая | 80 (0) | 35 | 35 / 0 | 35 / 0 / 0 / 0 | 45 | 0.546 |
+| [code/aggregate](eval/cyrillic-gemini4/v5/raw-w2b-code-aggregate.jsonl) | COMPLETE | текущая | 18 (0) | 18 | 18 / 0 | 18 / 0 / 0 / 0 | 0 | 0.1251 |
+| [code/file-csv](eval/cyrillic-gemini4/v5/raw-w2b-code-file-csv.jsonl) | COMPLETE | текущая | 16 (0) | 16 | 16 / 0 | 16 / 0 / 0 / 0 | 0 | 0.1032 |
+| [code/file-xlsx](eval/cyrillic-gemini4/v5/raw-w2b-code-file-xlsx.jsonl) | COMPLETE | текущая | 16 (0) | 16 | 16 / 0 | 16 / 0 / 0 / 0 | 0 | 0.1032 |
+| [code/file-txt](eval/cyrillic-gemini4/v5/raw-w2b-code-file-txt.jsonl) | COMPLETE | текущая | 16 (0) | 16 | 16 / 0 | 16 / 0 / 0 / 0 | 0 | 0.1032 |
+| [code/file-html](eval/cyrillic-gemini4/v5/raw-w2b-code-file-html.jsonl) | COMPLETE | текущая | 16 (0) | 16 | 16 / 0 | 16 / 0 / 0 / 0 | 0 | 0.1032 |
+| [code/pilot](eval/cyrillic-gemini4/v5/raw-w2b-code-pilot.jsonl) | COMPLETE | архивный контроль v1 | 2 (0) | 2 | 2 / 0 | 2 / 0 / 0 / 0 | 0 | 0.032646 |
+| [code/pilot-recheck](eval/cyrillic-gemini4/v5/raw-w2b-code-pilot-recheck.jsonl) | COMPLETE | архивный контроль v1 | 2 (0) | 2 | 2 / 0 | 2 / 0 / 0 / 0 | 0 | 0.032253 |
+
+### Расход и сбои по физическим попыткам
+
+| Стадия | API наблюд. USD | API оценка USD | Резерв USD | Биллинг неизвестен / не закрыто | Явно бесплатно / not_sent | CPU USD | CPU / расчёт / подготовка, мс | HTTP | Сбой транспорта / формата / tool | Явно unsupported | STOP |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| text/pilot-v2 | 0.00871762 (2/2) | — | — | 0 / 0 | 0 / 0 | 2.2e-7 (2/2) | 16 (2/2) / 16 (2/2) / 9.8 (2/2) | 200 ×2 | 0 / 0 / 0 | 0 | — |
+| text/router | 0.16215825 (132/132) | — | — | 0 / 0 | 0 / 0 | 0 (156/156) | 0 (156/156) / 0 (156/156) / 46.5 (156/156) | 200 ×132 | 0 / 0 / 0 | 0 | — |
+| text/memory-v2 | 0.19666725 (42/42) | — | — | 0 / 0 | 0 / 0 | 0.00000303 (42/42) | 218 (42/42) / 218 (42/42) / 485.4 (42/42) | 200 ×42 | 0 / 0 / 0 | 0 | — |
+| text/retrieval | 0.201624 (110/110) | — | — | 0 / 0 | 0 / 0 | 0.00002944 (110/110) | 419 (110/110) / 2119.7 (110/110) / 2180.7 (110/110) | 200 ×110 | 0 / 0 / 0 | 0 | — |
+| text/delta | 0.02285625 (18/18) | — | — | 0 / 0 | 0 / 0 | 0 (18/18) | 0 (18/18) / 0 (18/18) / 14.3 (18/18) | 200 ×18 | 0 / 0 / 0 | 0 | — |
+| text/reasoning-v2 | 0.27906375 (42/42) | — | — | 0 / 0 | 0 / 0 | 0.00000693 (42/42) | 499 (42/42) / 499 (42/42) / 651.5 (42/42) | 200 ×42 | 0 / 0 / 0 | 0 | — |
+| text/pilot | 0.0096195 (2/2) | — | — | 0 / 0 | 0 / 0 | 2.1e-7 (2/2) | 15 (2/2) / 15 (2/2) / 11.3 (2/2) | 200 ×2 | 0 / 0 / 0 | 0 | — |
+| text/pilot-recheck | 0.0092679 (2/2) | — | — | 0 / 0 | 0 / 0 | 0 (2/2) | 0 (2/2) / 0 (2/2) / 9.9 (2/2) | 200 ×2 | 0 / 0 / 0 | 0 | — |
+| text/memory | 0.007176 (1/1) | — | — | 0 / 0 | 0 / 0 | 2.1e-7 (1/1) | 15 (1/1) / 15 (1/1) / 16.8 (1/1) | 200 ×1 | 0 / 0 / 0 | 0 | prompt_token_budget_exceeded ×1 |
+| code/pilot-v2 | 0.01786702 (2/2) | — | — | 0 / 0 | 0 / 0 | 0 (2/2) | 0 (2/2) / 0 (2/2) / 5.8 (2/2) | 200 ×2 | 0 / 0 / 0 | 0 | — |
+| code/stage-a | 0.6732075 (36/36) | — | — | 0 / 0 | 0 / 0 | 0.00002815 (36/36) | 485 (36/36) / 2026.7 (36/36) / 2876.4 (36/36) | 200 ×36 | 0 / 0 / 0 | 0 | — |
+| code/oracle | 0.555039 (34/46) | 0.37692 (12/46) | — | 0 / 0 | 0 / 0 | 0.00005443 (54/54) | 797 (54/54) / 3919 (54/54) / 4783.7 (54/54) | 200 ×46 | 0 / 0 / 0 | 0 | — |
+| code/index | 0.299982 (22/22) | — | — | 0 / 0 | 0 / 0 | 0.0000251 (24/24) | 235 (24/24) / 1807.5 (24/24) / 2647.8 (24/24) | 200 ×22 | 0 / 0 / 2 | 0 | — |
+| code/structure | 0.388254 (20/20) | — | — | 0 / 0 | 0 / 0 | 0.00004898 (20/20) | 188 (20/20) / 3526.9 (20/20) / 4414.6 (20/20) | 200 ×20 | 0 / 0 / 0 | 0 | — |
+| code/nolima | 0.49563 (35/35) | — | — | 0 / 0 | 0 / 0 | 0.00004496 (35/35) | 248 (35/35) / 3236.9 (35/35) / 3242.3 (35/35) | 200 ×35 | 0 / 2 / 0 | 0 | invalid_format_rate ×2 |
+| code/aggregate | 0.2931615 (18/18) | — | — | 0 / 0 | 0 / 0 | 0.00004042 (18/18) | 124 (18/18) / 2910.3 (18/18) / 2912.1 (18/18) | 200 ×18 | 0 / 0 / 0 | 0 | — |
+| code/file-csv | 0.1278225 (16/16) | — | — | 0 / 0 | 0 / 0 | 0 (16/16) | 0 (16/16) / 0 (16/16) / 2.5 (16/16) | 200 ×16 | 0 / 0 / 0 | 0 | — |
+| code/file-xlsx | 0.1365405 (16/16) | — | — | 0 / 0 | 0 / 0 | 0.00001567 (16/16) | 0 (16/16) / 1128.5 (16/16) / 1129.7 (16/16) | 200 ×16 | 0 / 0 / 0 | 0 | — |
+| code/file-txt | 0.120924 (16/16) | — | — | 0 / 0 | 0 / 0 | 0 (16/16) | 0 (16/16) / 0 (16/16) / 2.5 (16/16) | 200 ×16 | 0 / 0 / 0 | 0 | — |
+| code/file-html | 0.1310655 (16/16) | — | — | 0 / 0 | 0 / 0 | 0 (16/16) | 0 (16/16) / 0 (16/16) / 2.7 (16/16) | 200 ×16 | 0 / 0 / 0 | 0 | — |
+| code/pilot | 0.07660042 (2/2) | — | — | 0 / 0 | 0 / 0 | 0 (2/2) | 0 (2/2) / 0 (2/2) / 6.8 (2/2) | 200 ×2 | 0 / 0 / 0 | 0 | — |
+| code/pilot-recheck | 0.0505641 (2/2) | — | — | 0 / 0 | 0 / 0 | 0 (2/2) | 0 (2/2) / 0 (2/2) / 6.8 (2/2) | 200 ×2 | 0 / 0 / 0 | 0 | — |
+| Вся волна | 4.26380857 (586/598) | 0.37692 (12/598) | — | 0 / 0 | 0 / 0 | 0.00029776 (632/632) | 3259 (632/632) / 21438.5 (632/632) / 25460.1 (632/632) | 200 ×598 | 0 / 2 / 2 | 0 | prompt_token_budget_exceeded ×1, invalid_format_rate ×2 |
+
+### Пилоты кэша
+
+| Стадия | Вердикт своей эпохи | Допуск сейчас | Физика кэша | Точные ответы / план | Вызовы | Warm / probe / cache | Δ prompt |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| text/pilot-v2 | PASS | да | PASS | 2/2 | 2 | 7939 / 7940 / 5890 | 1 |
+| text/pilot | не пройден | нет | не пройдена | 2/2 | 2 | 9370 / 8670 / 6620 | -700 |
+| text/pilot-recheck | PASS | нет | PASS | 2/2 | 2 | 9033 / 9034 / 6984 | 1 |
+| code/pilot-v2 | PASS | да | PASS | 2/2 | 2 | 6976 / 6976 / 4927 | 0 |
+| code/pilot | не пройден | нет | PASS | 1/2 | 2 | 9108 / 9110 / 7059 | 2 |
+| code/pilot-recheck | не пройден | нет | PASS | 0/2 | 2 | 8777 / 8779 / 6728 | 2 |
+
+### Бюджет памяти
+
+| Стадия | Оценка до отправки, макс. / цель | Локальный запас | Лимит провайдера | Измерено, макс. / n | Δ провайдер − оценка, мин. … макс. | Верно / результатов |
+| --- | --- | --- | --- | --- | --- | --- |
+| text/memory-v2 | 7429 / 7518 | 482 | 8000 | 7468 / 42 | -382 … 127 | 35 / 42 |
+| text/reasoning-v2 | 7472 / 7518 | 482 | 8000 | 7527 / 42 | 31 … 81 | 42 / 42 |
+| text/memory | 7652 / 7744 | 256 | 8000 | 8453 / 1 | 831 … 831 | 0 / 1 |
+
+Для memory-v2 и reasoning-v2 запас основан на ячейке `memory/memory-1/full` из `raw-w2b-text-memory.jsonl`. Локальная оценка 7622, измерение провайдера 8453. Дополнительный резерв 449 токенов принят как допущение. Парные оценки v2 используют только ячейки v2.
+
+В JSON `completion_tokens` суммирует исходные счётчики провайдеров. У Direct Google это токены ответа, у OpenRouter они уже включают reasoning. Для сравнений `billable_output_tokens` включает reasoning на обоих маршрутах.
+
+### Исходы и экономика сценариев
+
+| Стадия/плечо | Верно / ITT / план | USD/solved API / с CPU | Prompt / оплачиваемый выход / из него reasoning | Wall p95 мс (n) | API p95 мс (n) |
+| --- | --- | --- | --- | --- | --- |
+| router/single_long | 48 / 48 / 48 | 0.0015448 / 0.0015448 | 57902 (48/48) / 8193 (48/48) / 5307 (48/48) | 8935.4 (48) | 2438 (48) |
+| router/cascade | 36 / 48 / 48 | 0.0019071 / 0.0019071 | 51170 (72/72) / 8074 (72/72) / 5567 (72/72) | 16500.3 (48) | 2211.4 (72) |
+| router/single_short | 12 / 12 / 12 | 0.0016127 / 0.0016127 | 14479 (12/12) / 2265 (12/12) / 1500 (12/12) | 8919.1 (12) | 2514.2 (12) |
+| memory-v2/full | 4 / 6 / 6 | 0.0093626 / 0.0093628 | 44699 (6/6) / 1047 (6/6) / 910 (6/6) | 8811.5 (6) | 2514.1 (6) |
+| memory-v2/en | 6 / 6 / 6 | 0.0060253 / 0.0060254 | 42897 (6/6) / 1061 (6/6) / 914 (6/6) | 8309.7 (6) | 2144.6 (6) |
+| memory-v2/dsl | 5 / 6 / 6 | 0.0071514 / 0.0071514 | 42366 (6/6) / 1062 (6/6) / 930 (6/6) | 8240.6 (6) | 2178.9 (6) |
+| memory-v2/macros | 5 / 6 / 6 | 0.0074776 / 0.0074777 | 43411 (6/6) / 1288 (6/6) / 1146 (6/6) | 8570.4 (6) | 2668.5 (6) |
+| memory-v2/golf | 6 / 6 / 6 | 0.0065937 / 0.0065937 | 42740 (6/6) / 2002 (6/6) / 1855 (6/6) | 8829.7 (6) | 3086.4 (6) |
+| memory-v2/recomp | 6 / 6 / 6 | 0.0011846 / 0.0011847 | 2822 (6/6) / 1331 (6/6) / 1194 (6/6) | 7984.3 (6) | 2598.2 (6) |
+| memory-v2/no_context | 3 / 6 / 6 | 0.0010833 / 0.0010833 | 1768 (6/6) / 513 (6/6) / 391 (6/6) | 8112.3 (6) | 2341.5 (6) |
+| retrieval/full | 24 / 26 / 26 | 0.0044285 / 0.0044285 | 116403 (26/26) / 5062 (26/26) / 4308 (26/26) | 8806.1 (26) | 2582 (26) |
+| retrieval/bm25_text | 14 / 26 / 26 | 0.0022645 / 0.0022645 | 20431 (26/26) / 4368 (26/26) / 3724 (26/26) | 8917.7 (26) | 3053.7 (26) |
+| retrieval/hybrid | 17 / 26 / 26 | 0.0015838 / 0.0015839 | 13660 (26/26) / 4448 (26/26) / 3772 (26/26) | 9019.4 (26) | 2955.4 (26) |
+| retrieval/bm25_vp8l | 14 / 26 / 26 | 0.0023544 / 0.0023564 | 13789 (26/26) / 6032 (26/26) / 5354 (26/26) | 9553.8 (26) | 3106.6 (26) |
+| retrieval/no_context | 2 / 6 / 6 | 0.0018746 / 0.0018746 | 1879 (6/6) / 624 (6/6) / 476 (6/6) | 8004.4 (6) | 2176.2 (6) |
+| delta/full | 6 / 6 / 6 | 0.0019096 / 0.0019096 | 11597 (6/6) / 736 (6/6) / 600 (6/6) | 8622.9 (6) | 1874.5 (6) |
+| delta/raw_delta | 3 / 6 / 6 | 0.0013817 / 0.0013817 | 1857 (6/6) / 734 (6/6) / 622 (6/6) | 8041.3 (6) | 1583.8 (6) |
+| delta/delta_state | 6 / 6 / 6 | 0.0012089 / 0.0012089 | 6276 (6/6) / 679 (6/6) / 547 (6/6) | 8797.6 (6) | 2180.6 (6) |
+| reasoning-v2/ru_low_control | 6 / 6 / 6 | 0.0064539 / 0.006454 | 44701 (6/6) / 1386 (6/6) / 1244 (6/6) | 7522.5 (6) | 2596.7 (6) |
+| reasoning-v2/ru_low_direct | 6 / 6 / 6 | 0.0063355 / 0.0063356 | 44779 (6/6) / 1181 (6/6) / 1039 (6/6) | 8649.5 (6) | 2572.7 (6) |
+| reasoning-v2/ru_low_lookup | 6 / 6 / 6 | 0.0063931 / 0.0063933 | 44815 (6/6) / 1266 (6/6) / 1128 (6/6) | 9365.7 (6) | 3288.7 (6) |
+| reasoning-v2/ru_low_verify | 6 / 6 / 6 | 0.006594 / 0.0065942 | 44827 (6/6) / 1585 (6/6) / 1438 (6/6) | 8977.8 (6) | 3153.4 (6) |
+| reasoning-v2/ru_low_evidence | 6 / 6 / 6 | 0.0071437 / 0.0071439 | 45055 (6/6) / 2419 (6/6) / 2127 (6/6) | 9233.5 (6) | 3499.4 (6) |
+| reasoning-v2/en_low_control | 6 / 6 / 6 | 0.0065265 / 0.0065267 | 44647 (6/6) / 1513 (6/6) / 1366 (6/6) | 8219.8 (6) | 2894.9 (6) |
+| reasoning-v2/ru_medium_control | 6 / 6 / 6 | 0.0070639 / 0.0070641 | 44701 (6/6) / 2362 (6/6) / 2240 (6/6) | 8977.3 (6) | 3203.9 (6) |
+| stage-a/text-full | 6 / 6 / 6 | 0.0227395 / 0.0227396 | 60128 (6/6) / 6166 (6/6) / 5903 (6/6) | 12509.2 (6) | 11678.1 (6) |
+| stage-a/text-no-archive | 0 / 6 / 6 | — / — | 3475 (6/6) / 7612 (6/6) / 7470 (6/6) | 19546 (6) | 19455.5 (6) |
+| stage-a/text-ci-fail-only | 6 / 6 / 6 | 0.007032 / 0.007032 | 3823 (6/6) / 4861 (6/6) / 4595 (6/6) | 10454.7 (6) | 7558 (6) |
+| stage-a/text-compact | 6 / 6 / 6 | 0.0083648 / 0.0083648 | 4354 (6/6) / 5821 (6/6) / 5558 (6/6) | 11018.3 (6) | 10105 (6) |
+| stage-a/G3T_HOLLOW0 | 6 / 6 / 6 | 0.032514 / 0.0325164 | 23136 (6/6) / 21384 (6/6) / 21121 (6/6) | 37674.5 (6) | 36656.9 (6) |
+| stage-a/G3R | 6 / 6 / 6 | 0.0311672 / 0.0311695 | 23139 (6/6) / 20306 (6/6) / 20043 (6/6) | 32118.3 (6) | 31073.6 (6) |
+| oracle/neon-text | 6 / 6 / 6 | 0.029579 / 0.0295791 | 68176 (6/6) / 10028 (6/6) / 9765 (6/6) | 18778.6 (6) | 16978.9 (6) |
+| oracle/hydrogen-text | 6 / 6 / 6 | 0.0190506 / 0.0190506 | 72810 (12/12) / 10177 (12/12) / 7524 (12/12) | 20035.9 (6) | 8128.8 (12) |
+| oracle/neon-low | 4 / 6 / 6 | 0.0501315 / 0.0501352 | 8264 (6/6) / 25084 (6/6) / 24827 (6/6) | 41178.1 (6) | 39279.1 (6) |
+| oracle/hydrogen-low | 1 / 6 / 6 | 0.0435968 / 0.04361 | 8268 (7/7) / 9116 (7/7) / 6340 (7/7) | 14829.6 (6) | 8134.3 (7) |
+| oracle/neon-direct-medium | 6 / 6 / 6 | 0.051297 / 0.0512992 | 13129 (6/6) / 17893 (6/6) / 17631 (6/6) | 24027.3 (6) | 21932 (6) |
+| oracle/hydrogen-direct-medium | 3 / 6 / 6 | 0.0294255 / 0.0294298 | 14996 (9/9) / 8771 (9/9) / 6465 (9/9) | 18655.7 (6) | 9741.7 (9) |
+| index/text-index | 6 / 6 / 6 | 0.0218012 / 0.0218021 | 25905 (12/12) / 12260 (12/12) / 11533 (12/12) | 25855.6 (6) | 13945.7 (12) |
+| index/image-index | 4 / 6 / 6 | 0.0422936 / 0.0422987 | 16743 (10/10) / 19208 (10/10) / 18569 (10/10) | 37001.5 (6) | 36866.6 (10) |
+| structure/ci-raw | 4 / 4 / 4 | 0.0196879 / 0.019688 | 28876 (4/4) / 4725 (4/4) / 4549 (4/4) | 13058.6 (4) | 12155.2 (4) |
+| structure/ci-dedup | 4 / 4 / 4 | 0.012771 / 0.012771 | 10321 (4/4) / 4747 (4/4) / 4571 (4/4) | 12461.5 (4) | 11300.4 (4) |
+| structure/ast-text | 4 / 4 / 4 | 0.0142429 / 0.014245 | 10416 (4/4) / 5513 (4/4) / 5333 (4/4) | 15308.7 (4) | 14183.4 (4) |
+| structure/ast-vp8l | 3 / 4 / 4 | 0.042956 / 0.0429622 | 4542 (4/4) / 16274 (4/4) / 16118 (4/4) | 46278.7 (4) | 45905.4 (4) |
+| structure/langaware-8px | 4 / 4 / 4 | 0.0181448 / 0.0181501 | 5596 (4/4) / 8558 (4/4) / 8379 (4/4) | 17904.3 (4) | 16666.8 (4) |
+| nolima/full | 5 / 9 / 20 | 0.0321279 / 0.0321279 | 13088 (9/9) / 18801 (9/9) / 18632 (9/9) | 61531.7 (9) | 59539.1 (9) |
+| nolima/grep | 4 / 9 / 20 | 0.007473 / 0.007473 | 3083 (9/9) / 3369 (9/9) / 3207 (9/9) | 9448.8 (9) | 5764 (9) |
+| nolima/vp8l | 4 / 9 / 20 | 0.0703421 / 0.0703534 | 11954 (9/9) / 35125 (9/9) / 34999 (9/9) | 68772.8 (9) | 65315.7 (9) |
+| nolima/no-context | 0 / 8 / 20 | — / — | 2115 (8/8) / 2741 (8/8) / 2594 (8/8) | 9482.3 (8) | 6865.2 (8) |
+| aggregate/full | 6 / 6 / 6 | 0.0174227 / 0.0174227 | 7296 (6/6) / 12479 (6/6) / 11735 (6/6) | 17474.8 (6) | 16493.8 (6) |
+| aggregate/vp8l | 6 / 6 / 6 | 0.0262635 / 0.0262702 | 11659 (6/6) / 18679 (6/6) / 17930 (6/6) | 22739.6 (6) | 22205.1 (6) |
+| aggregate/no-context | 0 / 6 / 6 | — / — | 2081 (6/6) / 3723 (6/6) / 3554 (6/6) | 8597.1 (6) | 8554.3 (6) |
+| file-csv/text | 8 / 8 / 8 | 0.0078186 / 0.0078186 | 4479 (8/8) / 7444 (8/8) / 7227 (8/8) | 8588.8 (8) | 8547.2 (8) |
+| file-csv/csv | 8 / 8 / 8 | 0.0081592 / 0.0081592 | 4476 (8/8) / 7808 (8/8) / 7593 (8/8) | 9611.5 (8) | 9362.2 (8) |
+| file-xlsx/text | 8 / 8 / 8 | 0.0079331 / 0.0079331 | 4480 (8/8) / 7566 (8/8) / 7352 (8/8) | 9926 (8) | 9423.5 (8) |
+| file-xlsx/xlsx | 8 / 8 / 8 | 0.0091344 / 0.0091364 | 6002 (8/8) / 8543 (8/8) / 8326 (8/8) | 14712.1 (8) | 14537.8 (8) |
+| file-txt/text | 8 / 8 / 8 | 0.0076567 / 0.0076567 | 4476 (8/8) / 7272 (8/8) / 7061 (8/8) | 10898.3 (8) | 10341.6 (8) |
+| file-txt/txt | 8 / 8 / 8 | 0.0074587 / 0.0074587 | 4465 (8/8) / 7063 (8/8) / 6846 (8/8) | 9526.8 (8) | 9200.5 (8) |
+| file-html/text | 8 / 8 / 8 | 0.0083539 / 0.0083539 | 4479 (8/8) / 8015 (8/8) / 7801 (8/8) | 11478.3 (8) | 10693.7 (8) |
+| file-html/html | 8 / 8 / 8 | 0.0080293 / 0.0080293 | 5643 (8/8) / 7436 (8/8) / 7228 (8/8) | 10919.4 (8) | 9533.3 (8) |
+
+### Патчи, свидетельства и контроль без архива
+
+| Плечо | patch_pass / ITT | Верное свидетельство | Воздержание | Отклонено проверкой выражения | Состояния | NI против обоих контролей |
+| --- | --- | --- | --- | --- | --- | --- |
+| stage-a/text-full | 6/6 | 6 | 0 | 0 | passed ×6 | — |
+| stage-a/text-no-archive | 0/6 | 0 | 6 | 0 | abstained ×6 | — |
+| stage-a/text-ci-fail-only | 6/6 | 6 | 0 | 0 | passed ×6 | — |
+| stage-a/text-compact | 6/6 | 6 | 0 | 0 | passed ×6 | INCONCLUSIVE |
+| stage-a/G3T_HOLLOW0 | 6/6 | 6 | 0 | 0 | passed ×6 | INCONCLUSIVE |
+| stage-a/G3R | 6/6 | 6 | 0 | 0 | passed ×6 | INCONCLUSIVE |
+| oracle/neon-text | 6/6 | 6 | 0 | 0 | passed ×6 | INCONCLUSIVE |
+| oracle/hydrogen-text | 6/6 | 6 | 0 | 0 | passed ×6 | INCONCLUSIVE |
+| oracle/neon-low | 4/6 | 5 | 0 | 0 | passed ×4, wrong ×2 | INCONCLUSIVE |
+| oracle/hydrogen-low | 1/6 | 1 | 0 | 0 | ungraded ×5, passed ×1 | BELOW_MARGIN |
+| oracle/neon-direct-medium | 6/6 | 6 | 0 | 0 | passed ×6 | INCONCLUSIVE |
+| oracle/hydrogen-direct-medium | 3/6 | 3 | 0 | 0 | ungraded ×3, passed ×3 | BELOW_MARGIN |
+| index/text-index | 6/6 | 6 | 0 | 0 | passed ×6 | INCONCLUSIVE |
+| index/image-index | 4/6 | 4 | 0 | 0 | passed ×4, ungraded ×2 | INCONCLUSIVE |
+| structure/ci-raw | 4/4 | 4 | 0 | 0 | passed ×4 | INCONCLUSIVE |
+| structure/ci-dedup | 4/4 | 4 | 0 | 0 | passed ×4 | INCONCLUSIVE |
+| structure/ast-text | 4/4 | 4 | 0 | 0 | passed ×4 | INCONCLUSIVE |
+| structure/ast-vp8l | 3/4 | 3 | 1 | 0 | abstained ×1, passed ×3 | INCONCLUSIVE |
+| structure/langaware-8px | 4/4 | 4 | 0 | 0 | passed ×4 | INCONCLUSIVE |
+
+### Первое чтение архива
+
+| Плечо | Маршрут | Запрошено | Страниц | IMAGE/страницу (n попыток) | Средний digest, o200k |
+| --- | --- | --- | --- | --- | --- |
+| oracle/neon-text | openrouter ×6 | text ×6 | 0 (6/6) | — (0) | — |
+| oracle/hydrogen-text | openrouter ×6 | text ×6 | 0 (6/6) | — (0) | 344.5 (n=6) |
+| oracle/neon-low | openrouter ×6 | low ×6 | 18 (6/6) | — (0) | — |
+| oracle/hydrogen-low | openrouter ×6 | low ×6 | 18 (6/6) | — (0) | 371 (n=6) |
+| oracle/neon-direct-medium | direct-google ×6 | MEDIA_RESOLUTION_MEDIUM ×6 | 18 (6/6) | 544 (6) | — |
+| oracle/hydrogen-direct-medium | direct-google ×6 | MEDIA_RESOLUTION_MEDIUM ×6 | 18 (6/6) | 544 (6) | 313.1667 (n=6) |
+
+### Вызовы по указателю
+
+| Плечо | Валидные lookup / ITT | Ответ пропущен | Инструменты |
+| --- | --- | --- | --- |
+| index/text-index | 6/6 | 0 | read_lines ×13, crop_block ×5 |
+| index/image-index | 4/6 | 2 | read_lines ×6, crop_block ×6 |
+
+### Ответимость и цитирование
+
+| Плечо | Верно на ответимых / отсутствующих | Ложный отказ / n | Конфабуляция / n | Без оценки | Верно COUNT / SUM | CER (n) |
+| --- | --- | --- | --- | --- | --- | --- |
+| nolima/full | 1/5 · 4/4 | 4/5 | 0/4 (U95 0.5271, k=4) | 0 | — | — |
+| nolima/grep | 0/5 · 4/4 | 5/5 | 0/4 (U95 0.5271, k=4) | 0 | — | — |
+| nolima/vp8l | 0/5 · 4/4 | 3/3 | 0/4 (U95 0.5271, k=4) | 2 | — | — |
+| aggregate/full | 6/6 · 0/0 | 0/6 (U95 0.393, k=6) | 0/0 | 0 | 6 / 6 | 0 (6) |
+| aggregate/vp8l | 6/6 · 0/0 | 0/6 (U95 0.393, k=6) | 0/0 | 0 | 6 / 6 | 0 (6) |
+
+### Контроль без источника
+
+| Плечо | Полное воздержание / оценено | Конфабуляция / оценено | Случайные попадания / оценено на ответимых с источником | ITT на ответимых с источником | Без оценки |
+| --- | --- | --- | --- | --- | --- |
+| nolima/no-context | 8/8 | 0/8 (U95 0.3123, k=8) | 0/4 | 4 | 0 |
+| aggregate/no-context | 6/6 | 0/6 (U95 0.393, k=6) | 0/6 | 6 | 0 |
+
+### Память и поиск
+
+| Плечо | Макс. metered prompt / n / сверх 8k | Recall по корпусам (n) | Выдуманных полей / ложных отказов / оценённых ответов |
+| --- | --- | --- | --- |
+| memory-v2/full | 7468 / 6 / 0 | — | 0 / 2 / 6 |
+| memory-v2/en | 7167 / 6 / 0 | — | 0 / 0 / 6 |
+| memory-v2/dsl | 7085 / 6 / 0 | — | 0 / 1 / 6 |
+| memory-v2/macros | 7254 / 6 / 0 | — | 0 / 1 / 6 |
+| memory-v2/golf | 7133 / 6 / 0 | — | 0 / 0 / 6 |
+| memory-v2/recomp | 490 / 6 / 0 | — | 0 / 0 / 6 |
+| memory-v2/no_context | 298 / 6 / 0 | — | 0 / 3 / 6 |
+| retrieval/full | — | conversational 1 (n=8), compound 1 (n=8) | 1 / 1 / 26 |
+| retrieval/bm25_text | — | conversational 0.5 (n=8), compound 0.3125 (n=8) | 0 / 14 / 26 |
+| retrieval/hybrid | — | conversational 0.875 (n=8), compound 0.375 (n=8) | 0 / 9 / 26 |
+| retrieval/bm25_vp8l | — | conversational 0.5 (n=8), compound 0.3125 (n=8) | 0 / 14 / 26 |
+| retrieval/no_context | — | conversational 0 (n=2), compound 0 (n=2) | 0 / 6 / 6 |
+| delta/full | — | — | 0 / 0 / 6 |
+| delta/raw_delta | — | — | 0 / 3 / 6 |
+| delta/delta_state | — | — | 0 / 0 / 6 |
+| reasoning-v2/ru_low_control | 7468 / 6 / 0 | — | 0 / 0 / 6 |
+| reasoning-v2/ru_low_direct | 7481 / 6 / 0 | — | 0 / 0 / 6 |
+| reasoning-v2/ru_low_lookup | 7487 / 6 / 0 | — | 0 / 0 / 6 |
+| reasoning-v2/ru_low_verify | 7489 / 6 / 0 | — | 0 / 0 / 6 |
+| reasoning-v2/ru_low_evidence | 7527 / 6 / 0 | — | 0 / 0 / 6 |
+| reasoning-v2/en_low_control | 7459 / 6 / 0 | — | 0 / 0 / 6 |
+| reasoning-v2/ru_medium_control | 7468 / 6 / 0 | — | 0 / 0 / 6 |
+
+### Сопоставленные сценарии
+
+| Кандидат | Контроль | Пары / план | Кластеры ++ / +− / −+ / −− | Δ и нижняя 95% | Порог / вывод | McNemar p / BH q | Bootstrap Δ exact 95% | Экономия USD/solved (95%) | Средняя Δ reasoning / оплачиваемый выход / wall мс |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| router/cascade | router/single_long | 48/48 | 0/0/12/0 | -1 / -1 | -0.03 / BELOW_MARGIN | 0.000488 / 0.000976 | -0.25 … -0.25 | -0.2345 (-0.2553 … -0.215) BELOW_TARGET | 5.4167 (n=48) / -2.4792 (n=48) / 3750.812 (n=48) |
+| router/single_short | router/single_long | 12/12 | 12/0/0/0 | 0 / -0.184 | -0.03 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.0477 (-0.0907 … -0.0067) BELOW_TARGET | 15.9167 (n=12) / 19.5833 (n=12) / 622.149 (n=12) |
+| memory-v2/en | memory-v2/full | 6/6 | 4/2/0/0 | 0.3333 / -0.0452 | -0.03 / INCONCLUSIVE | 0.5 / 1 | 0 … 0.6667 | 0.3565 (— … —) INCONCLUSIVE | 0.6667 (n=6) / 2.3333 (n=6) / 504.8715 (n=6) |
+| memory-v2/dsl | memory-v2/full | 6/6 | 4/1/0/1 | 0.1667 / -0.2028 | -0.03 / INCONCLUSIVE | 1 / 1 | 0 … 0.5 | 0.2362 (— … —) INCONCLUSIVE | 3.3333 (n=6) / 2.5 (n=6) / 569.7139 (n=6) |
+| memory-v2/macros | memory-v2/full | 6/6 | 4/1/0/1 | 0.1667 / -0.2028 | -0.03 / INCONCLUSIVE | 1 / 1 | 0 … 0.5 | 0.2013 (— … —) INCONCLUSIVE | 39.3333 (n=6) / 40.1667 (n=6) / 723.3866 (n=6) |
+| memory-v2/golf | memory-v2/full | 6/6 | 4/2/0/0 | 0.3333 / -0.0452 | -0.03 / INCONCLUSIVE | 0.5 / 1 | 0 … 0.6667 | 0.2958 (— … —) INCONCLUSIVE | 157.5 (n=6) / 159.1667 (n=6) / 1044.4086 (n=6) |
+| memory-v2/recomp | memory-v2/full | 6/6 | 4/2/0/0 | 0.3333 / -0.0452 | -0.03 / INCONCLUSIVE | 0.5 / 1 | 0 … 0.6667 | 0.8735 (— … —) INCONCLUSIVE | 47.3333 (n=6) / 47.3333 (n=6) / -79.3779 (n=6) |
+| memory-v2/no_context | memory-v2/full | 6/6 | 3/0/1/2 | -0.1667 / -0.4527 | -0.03 / INCONCLUSIVE | 1 / 1 | -0.5 … 0 | 0.8843 (— … —) INCONCLUSIVE | -86.5 (n=6) / -89 (n=6) / 262.3235 (n=6) |
+| retrieval/bm25_text | retrieval/full | 26/26 | 13/1/11/1 | -0.3846 / -0.5495 | -0.03 / BELOW_MARGIN | 0.006348 / 0.03174 | -0.5769 … -0.1538 | 0.4886 (0.1111 … 0.6626) INCONCLUSIVE | -22.4615 (n=26) / -26.6923 (n=26) / 279.4296 (n=26) |
+| retrieval/hybrid | retrieval/full | 26/26 | 16/1/8/1 | -0.2692 / -0.4384 | -0.03 / BELOW_MARGIN | 0.039063 / 0.097658 | -0.4615 … -0.0769 | 0.6424 (0.3838 … 0.7725) PAIRWISE_SAVING | -20.6154 (n=26) / -23.6154 (n=26) / 367.1927 (n=26) |
+| retrieval/hybrid | retrieval/bm25_text | 26/26 | 14/3/0/9 | 0.1154 / -0.0045 | -0.03 / PAIRWISE_NI | 0.25 / 0.3125 | 0 … 0.2692 | 0.3006 (0.1281 … 0.4658) INCONCLUSIVE | 1.8462 (n=26) / 3.0769 (n=26) / 87.7632 (n=26) |
+| retrieval/bm25_vp8l | retrieval/bm25_text | 26/26 | 14/0/0/12 | 0 / -0.0606 | -0.03 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.0406 (-0.2408 … 0.123) BELOW_TARGET | 62.6923 (n=26) / 64 (n=26) / 582.1389 (n=26) |
+| retrieval/no_context | retrieval/full | 6/6 | 2/0/3/1 | -0.5 / -0.7514 | -0.03 / BELOW_MARGIN | 0.25 / 0.3125 | -0.8333 … -0.1667 | 0.6116 (— … —) INCONCLUSIVE | -91.1667 (n=6) / -96.1667 (n=6) / 611.1366 (n=6) |
+| delta/raw_delta | delta/full | 6/6 | 3/0/3/0 | -0.5 / -0.7787 | -0.03 / BELOW_MARGIN | 0.25 / 0.375 | -0.8333 … -0.1667 | 0.2764 (— … —) INCONCLUSIVE | 3.6667 (n=6) / -0.3333 (n=6) / 863.93 (n=6) |
+| delta/delta_state | delta/full | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.03 / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.367 (0.281 … 0.4248) INCONCLUSIVE | -8.8333 (n=6) / -9.5 (n=6) / 1150.7043 (n=6) |
+| delta/delta_state | delta/raw_delta | 6/6 | 3/3/0/0 | 0.5 / 0.0825 | -0.03 / PAIRWISE_NI | 0.25 / 0.375 | 0.1667 … 0.8333 | 0.1251 (— … —) INCONCLUSIVE | -12.5 (n=6) / -9.1667 (n=6) / 286.7743 (n=6) |
+| reasoning-v2/ru_low_direct | reasoning-v2/ru_low_control | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.03 / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.0183 (0.0039 … 0.0353) BELOW_TARGET | -34.1667 (n=6) / -34.1667 (n=6) / 1390.1824 (n=6) |
+| reasoning-v2/ru_low_lookup | reasoning-v2/ru_low_control | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.03 / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.0094 (-0.007 … 0.0239) BELOW_TARGET | -19.3333 (n=6) / -20 (n=6) / 1613.863 (n=6) |
+| reasoning-v2/ru_low_verify | reasoning-v2/ru_low_control | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.03 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.0217 (-0.0343 … -0.0066) BELOW_TARGET | 32.3333 (n=6) / 33.1667 (n=6) / 1339.0335 (n=6) |
+| reasoning-v2/ru_low_evidence | reasoning-v2/ru_low_control | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.03 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.1069 (-0.1448 … -0.062) BELOW_TARGET | 147.1667 (n=6) / 172.1667 (n=6) / 1820.0491 (n=6) |
+| reasoning-v2/en_low_control | reasoning-v2/ru_low_control | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.03 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.0113 (-0.0324 … 0.009) BELOW_TARGET | 20.3333 (n=6) / 21.1667 (n=6) / 1042.652 (n=6) |
+| reasoning-v2/ru_medium_control | reasoning-v2/ru_low_control | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.03 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.0945 (-0.1195 … -0.0702) BELOW_TARGET | 166 (n=6) / 162.6667 (n=6) / 1822.3057 (n=6) |
+| stage-a/text-no-archive | stage-a/text-full | 6/6 | 0/0/6/0 | -1 / -1 | -0.05 / BELOW_MARGIN | 0.03125 / 0.125 | -1 … -1 | — (— … —) INCONCLUSIVE | 261.1667 (n=6) / 241 (n=6) / 598.3496 (n=6) |
+| stage-a/text-no-archive | stage-a/text-ci-fail-only | 6/6 | 0/0/6/0 | -1 / -1 | -0.05 / BELOW_MARGIN | 0.03125 / 0.125 | -1 … -1 | — (— … —) INCONCLUSIVE | 479.1667 (n=6) / 458.5 (n=6) / 2394.4768 (n=6) |
+| stage-a/text-no-archive | stage-a/text-compact | 6/6 | 0/0/6/0 | -1 / -1 | — / INCONCLUSIVE | 0.03125 / 0.125 | -1 … -1 | — (— … —) INCONCLUSIVE | 318.6667 (n=6) / 298.5 (n=6) / 1115.2187 (n=6) |
+| stage-a/text-ci-fail-only | stage-a/text-full | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.6908 (0.6431 … 0.7433) INCONCLUSIVE | -218 (n=6) / -217.5 (n=6) / -1796.1272 (n=6) |
+| stage-a/text-compact | stage-a/text-full | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.6322 (0.5841 … 0.6841) INCONCLUSIVE | -57.5 (n=6) / -57.5 (n=6) / -516.8691 (n=6) |
+| stage-a/text-compact | stage-a/text-ci-fail-only | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.1895 (-0.4224 … 0.0679) BELOW_TARGET | 160.5 (n=6) / 160 (n=6) / 1279.2581 (n=6) |
+| stage-a/G3T_HOLLOW0 | stage-a/text-full | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.4299 (-0.7452 … -0.1069) INCONCLUSIVE | 2536.3333 (n=6) / 2536.3333 (n=6) / 15201.539 (n=6) |
+| stage-a/G3T_HOLLOW0 | stage-a/text-ci-fail-only | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -3.6241 (-4.4317 … -2.8284) BELOW_TARGET | 2754.3333 (n=6) / 2753.8333 (n=6) / 16997.6662 (n=6) |
+| stage-a/G3T_HOLLOW0 | stage-a/text-compact | 6/6 | 6/0/0/0 | 0 / -0.3108 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -2.8873 (-3.8411 … -2.0913) BELOW_TARGET | 2593.8333 (n=6) / 2593.8333 (n=6) / 15718.4081 (n=6) |
+| stage-a/G3R | stage-a/text-full | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.3707 (-0.6339 … -0.0859) INCONCLUSIVE | 2356.6667 (n=6) / 2356.6667 (n=6) / 14144.7448 (n=6) |
+| stage-a/G3R | stage-a/text-ci-fail-only | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -3.4325 (-4.6156 … -2.3342) BELOW_TARGET | 2574.6667 (n=6) / 2574.1667 (n=6) / 15940.8719 (n=6) |
+| stage-a/G3R | stage-a/text-compact | 6/6 | 6/0/0/0 | 0 / -0.3108 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -2.7263 (-3.965 … -1.8727) BELOW_TARGET | 2414.1667 (n=6) / 2414.1667 (n=6) / 14661.6139 (n=6) |
+| oracle/neon-text | stage-a/text-full | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.3008 (-0.4632 … -0.1906) INCONCLUSIVE | 643.6667 (n=6) / 643.6667 (n=6) / 5055.9079 (n=6) |
+| oracle/neon-text | stage-a/text-ci-fail-only | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -3.2064 (-4.6812 … -2.3816) BELOW_TARGET | 861.6667 (n=6) / 861.1667 (n=6) / 6852.0351 (n=6) |
+| oracle/neon-text | stage-a/text-compact | 6/6 | 6/0/0/0 | 0 / -0.3108 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -2.5362 (-3.3127 … -1.9072) BELOW_TARGET | 701.1667 (n=6) / 701.1667 (n=6) / 5572.777 (n=6) |
+| oracle/hydrogen-text | stage-a/text-full | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.1622 (0.1162 … 0.2028) INCONCLUSIVE | 270.1667 (n=6) / 668.5 (n=6) / 6521.8433 (n=6) |
+| oracle/hydrogen-text | stage-a/text-ci-fail-only | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -1.7091 (-2.1519 … -1.4009) BELOW_TARGET | 488.1667 (n=6) / 886 (n=6) / 8317.9705 (n=6) |
+| oracle/hydrogen-text | stage-a/text-compact | 6/6 | 6/0/0/0 | 0 / -0.3108 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -1.2775 (-1.791 … -0.9416) BELOW_TARGET | 327.6667 (n=6) / 726 (n=6) / 7038.7124 (n=6) |
+| oracle/hydrogen-text | oracle/neon-text | 6/6 | 6/0/0/0 | 0 / -0.3108 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.3559 (0.2754 … 0.4476) INCONCLUSIVE | -373.5 (n=6) / 24.8333 (n=6) / 1465.9354 (n=6) |
+| oracle/neon-low | stage-a/text-full | 6/6 | 4/0/2/0 | -0.3333 / -0.653 | -0.05 / INCONCLUSIVE | 0.5 / 0.884615 | -0.6667 … 0 | -1.2048 (— … —) INCONCLUSIVE | 3154 (n=6) / 3153 (n=6) / 18119.5667 (n=6) |
+| oracle/neon-low | stage-a/text-ci-fail-only | 6/6 | 4/0/2/0 | -0.3333 / -0.653 | -0.05 / INCONCLUSIVE | 0.5 / 0.884615 | -0.6667 … 0 | -6.1296 (— … —) INCONCLUSIVE | 3372 (n=6) / 3370.5 (n=6) / 19915.6938 (n=6) |
+| oracle/neon-low | stage-a/text-compact | 6/6 | 4/0/2/0 | -0.3333 / -0.653 | — / INCONCLUSIVE | 0.5 / 0.884615 | -0.6667 … 0 | -4.9936 (— … —) INCONCLUSIVE | 3211.5 (n=6) / 3210.5 (n=6) / 18636.4357 (n=6) |
+| oracle/hydrogen-low | stage-a/text-full | 6/6 | 1/0/5/0 | -0.8333 / -0.9619 | -0.05 / BELOW_MARGIN | 0.0625 / 0.479167 | -1 … -0.5 | -0.9178 (— … —) INCONCLUSIVE | 72.8333 (n=6) / 491.6667 (n=6) / -912.6692 (n=6) |
+| oracle/hydrogen-low | stage-a/text-ci-fail-only | 6/6 | 1/0/5/0 | -0.8333 / -0.9619 | -0.05 / BELOW_MARGIN | 0.0625 / 0.479167 | -1 … -0.5 | -5.2017 (— … —) INCONCLUSIVE | 290.8333 (n=6) / 709.1667 (n=6) / 883.458 (n=6) |
+| oracle/hydrogen-low | stage-a/text-compact | 6/6 | 1/0/5/0 | -0.8333 / -0.9619 | — / INCONCLUSIVE | 0.0625 / 0.479167 | -1 … -0.5 | -4.2135 (— … —) INCONCLUSIVE | 130.3333 (n=6) / 549.1667 (n=6) / -395.8001 (n=6) |
+| oracle/hydrogen-low | oracle/neon-low | 6/6 | 1/0/3/2 | -0.5 / -0.7514 | — / INCONCLUSIVE | 0.25 / 0.71875 | -0.8333 … -0.1667 | 0.1302 (— … —) INCONCLUSIVE | -3081.1667 (n=6) / -2661.3333 (n=6) / -19032.2359 (n=6) |
+| oracle/neon-direct-medium | stage-a/text-full | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -1.2559 (-1.5572 … -0.9214) INCONCLUSIVE | 1954.6667 (n=6) / 1954.5 (n=6) / 11580.3774 (n=6) |
+| oracle/neon-direct-medium | stage-a/text-ci-fail-only | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -6.2951 (-8.4201 … -4.874) BELOW_TARGET | 2172.6667 (n=6) / 2172 (n=6) / 13376.5046 (n=6) |
+| oracle/neon-direct-medium | stage-a/text-compact | 6/6 | 6/0/0/0 | 0 / -0.3108 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -5.1328 (-6.7998 … -3.7385) BELOW_TARGET | 2012.1667 (n=6) / 2012 (n=6) / 12097.2465 (n=6) |
+| oracle/neon-direct-medium | oracle/neon-low | 6/6 | 4/2/0/0 | 0.3333 / -0.0452 | — / INCONCLUSIVE | 0.5 / 0.884615 | 0 … 0.6667 | -0.0232 (— … —) INCONCLUSIVE | -1199.3333 (n=6) / -1198.5 (n=6) / -6539.1893 (n=6) |
+| oracle/hydrogen-direct-medium | stage-a/text-full | 6/6 | 3/0/3/0 | -0.5 / -0.7787 | -0.05 / BELOW_MARGIN | 0.25 / 0.71875 | -0.8333 … -0.1667 | -0.2942 (— … —) INCONCLUSIVE | 93.6667 (n=6) / 434.1667 (n=6) / 1578.9888 (n=6) |
+| oracle/hydrogen-direct-medium | stage-a/text-ci-fail-only | 6/6 | 3/0/3/0 | -0.5 / -0.7787 | -0.05 / BELOW_MARGIN | 0.25 / 0.71875 | -0.8333 … -0.1667 | -3.1851 (— … —) INCONCLUSIVE | 311.6667 (n=6) / 651.6667 (n=6) / 3375.1159 (n=6) |
+| oracle/hydrogen-direct-medium | stage-a/text-compact | 6/6 | 3/0/3/0 | -0.5 / -0.7787 | — / INCONCLUSIVE | 0.25 / 0.71875 | -0.8333 … -0.1667 | -2.5183 (— … —) INCONCLUSIVE | 151.1667 (n=6) / 491.6667 (n=6) / 2095.8578 (n=6) |
+| oracle/hydrogen-direct-medium | oracle/neon-direct-medium | 6/6 | 3/0/3/0 | -0.5 / -0.7787 | — / INCONCLUSIVE | 0.25 / 0.71875 | -0.8333 … -0.1667 | 0.4263 (— … —) INCONCLUSIVE | -1861 (n=6) / -1520.3333 (n=6) / -10001.3886 (n=6) |
+| oracle/hydrogen-direct-medium | oracle/hydrogen-low | 6/6 | 1/2/0/3 | 0.3333 / -0.103 | — / INCONCLUSIVE | 0.5 / 0.884615 | 0 … 0.6667 | 0.3252 (— … —) INCONCLUSIVE | 20.8333 (n=6) / -57.5 (n=6) / 2491.658 (n=6) |
+| index/text-index | stage-a/text-full | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.0412 (-0.1808 … 0.2333) INCONCLUSIVE | 938.3333 (n=6) / 1015.6667 (n=6) / 10156.1072 (n=6) |
+| index/text-index | stage-a/text-ci-fail-only | 6/6 | 6/0/0/0 | 0 / -0.3108 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -2.1004 (-2.788 … -1.4959) BELOW_TARGET | 1156.3333 (n=6) / 1233.1667 (n=6) / 11952.2344 (n=6) |
+| index/text-index | stage-a/text-compact | 6/6 | 6/0/0/0 | 0 / -0.3108 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -1.6064 (-2.2746 … -1.0166) BELOW_TARGET | 995.8333 (n=6) / 1073.1667 (n=6) / 10672.9763 (n=6) |
+| index/image-index | stage-a/text-full | 6/6 | 4/0/2/0 | -0.3333 / -0.653 | -0.05 / INCONCLUSIVE | 0.5 / 0.875 | -0.6667 … 0 | -0.8601 (— … —) INCONCLUSIVE | 2111 (n=6) / 2173.6667 (n=6) / 16668.2528 (n=6) |
+| index/image-index | stage-a/text-ci-fail-only | 6/6 | 4/0/2/0 | -0.3333 / -0.653 | -0.05 / INCONCLUSIVE | 0.5 / 0.875 | -0.6667 … 0 | -5.0152 (— … —) INCONCLUSIVE | 2329 (n=6) / 2391.1667 (n=6) / 18464.3799 (n=6) |
+| index/image-index | stage-a/text-compact | 6/6 | 4/0/2/0 | -0.3333 / -0.653 | — / INCONCLUSIVE | 0.5 / 0.875 | -0.6667 … 0 | -4.0568 (— … —) INCONCLUSIVE | 2168.5 (n=6) / 2231.1667 (n=6) / 17185.1218 (n=6) |
+| index/image-index | index/text-index | 6/6 | 4/0/2/0 | -0.3333 / -0.653 | — / INCONCLUSIVE | 0.5 / 0.875 | -0.6667 … 0 | -0.9401 (— … —) INCONCLUSIVE | 1172.6667 (n=6) / 1158 (n=6) / 6512.1455 (n=6) |
+| structure/ci-raw | stage-a/text-full | 4/4 | 4/0/0/0 | 0 / -0.4035 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.178 (0.117 … 0.2532) INCONCLUSIVE | -8 (n=4) / -8 (n=4) / 873.7951 (n=4) |
+| structure/ci-raw | stage-a/text-ci-fail-only | 4/4 | 4/0/0/0 | 0 / -0.4035 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -1.7286 (-2.2596 … -1.3774) BELOW_TARGET | 347.25 (n=4) / 346.5 (n=4) / 3987.9205 (n=4) |
+| structure/ci-raw | stage-a/text-compact | 4/4 | 4/0/0/0 | 0 / -0.4035 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -1.0783 (-1.2474 … -0.9231) BELOW_TARGET | 63 (n=4) / 63 (n=4) / 1527.0553 (n=4) |
+| structure/ci-dedup | stage-a/text-full | 4/4 | 4/0/0/0 | 0 / -0.4035 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.4668 (0.3938 … 0.5438) INCONCLUSIVE | -2.5 (n=4) / -2.5 (n=4) / -679.0753 (n=4) |
+| structure/ci-dedup | stage-a/text-ci-fail-only | 4/4 | 4/0/0/0 | 0 / -0.4035 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.77 (-1.1803 … -0.3474) BELOW_TARGET | 352.75 (n=4) / 352 (n=4) / 2435.0501 (n=4) |
+| structure/ci-dedup | stage-a/text-compact | 4/4 | 4/0/0/0 | 0 / -0.4035 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.3481 (-0.4298 … -0.2127) BELOW_TARGET | 68.5 (n=4) / 68.5 (n=4) / -25.8152 (n=4) |
+| structure/ci-dedup | structure/ci-raw | 4/4 | 4/0/0/0 | 0 / -0.4035 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.3513 (0.2828 … 0.4357) INCONCLUSIVE | 5.5 (n=4) / 5.5 (n=4) / -1552.8704 (n=4) |
+| structure/ast-text | stage-a/text-full | 4/4 | 4/0/0/0 | 0 / -0.4035 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.4053 (0.3166 … 0.4988) INCONCLUSIVE | 188 (n=4) / 189 (n=4) / 1346.4261 (n=4) |
+| structure/ast-text | stage-a/text-ci-fail-only | 4/4 | 4/0/0/0 | 0 / -0.4035 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.9743 (-1.4041 … -0.4919) BELOW_TARGET | 543.25 (n=4) / 543.5 (n=4) / 4460.5515 (n=4) |
+| structure/ast-text | stage-a/text-compact | 4/4 | 4/0/0/0 | 0 / -0.4035 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.5037 (-0.6348 … -0.3441) BELOW_TARGET | 259 (n=4) / 260 (n=4) / 1999.6863 (n=4) |
+| structure/ast-vp8l | stage-a/text-full | 4/4 | 3/0/1/0 | -0.25 / -0.6438 | -0.05 / INCONCLUSIVE | 1 / 1 | -0.75 … 0 | -0.7937 (— … —) INCONCLUSIVE | 2884.25 (n=4) / 2879.25 (n=4) / 17179.6399 (n=4) |
+| structure/ast-vp8l | stage-a/text-ci-fail-only | 4/4 | 3/0/1/0 | -0.25 / -0.6438 | -0.05 / INCONCLUSIVE | 1 / 1 | -0.75 … 0 | -4.9543 (— … —) INCONCLUSIVE | 3239.5 (n=4) / 3233.75 (n=4) / 20293.7654 (n=4) |
+| structure/ast-vp8l | stage-a/text-compact | 4/4 | 3/0/1/0 | -0.25 / -0.6438 | — / INCONCLUSIVE | 1 / 1 | -0.75 … 0 | -3.5351 (— … —) INCONCLUSIVE | 2955.25 (n=4) / 2950.25 (n=4) / 17832.9001 (n=4) |
+| structure/ast-vp8l | structure/ast-text | 4/4 | 3/0/1/0 | -0.25 / -0.6438 | — / INCONCLUSIVE | 1 / 1 | -0.75 … 0 | -2.016 (— … —) INCONCLUSIVE | 2696.25 (n=4) / 2690.25 (n=4) / 15833.2139 (n=4) |
+| structure/langaware-8px | stage-a/text-full | 4/4 | 4/0/0/0 | 0 / -0.4035 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.2422 (0.1273 … 0.395) INCONCLUSIVE | 949.5 (n=4) / 950.25 (n=4) / 6222.1785 (n=4) |
+| structure/langaware-8px | stage-a/text-ci-fail-only | 4/4 | 4/0/0/0 | 0 / -0.4035 | -0.05 / INCONCLUSIVE | 1 / 1 | 0 … 0 | -1.5155 (-1.7477 … -1.3247) BELOW_TARGET | 1304.75 (n=4) / 1304.75 (n=4) / 9336.304 (n=4) |
+| structure/langaware-8px | stage-a/text-compact | 4/4 | 4/0/0/0 | 0 / -0.4035 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.9159 (-1.2462 … -0.6261) BELOW_TARGET | 1020.5 (n=4) / 1021.25 (n=4) / 6875.4387 (n=4) |
+| structure/langaware-8px | structure/ast-text | 4/4 | 4/0/0/0 | 0 / -0.4035 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.2741 (-0.6633 … -0.0668) INCONCLUSIVE | 761.5 (n=4) / 761.25 (n=4) / 4875.7525 (n=4) |
+| nolima/grep | nolima/full | 9/20 | 4/0/1/4 | — / — | — / INCONCLUSIVE | — / — | — | 0.7674 (— … —) INCONCLUSIVE | -1713.8889 (n=9) / -1714.6667 (n=9) / -12696.7962 (n=9) |
+| nolima/vp8l | nolima/full | 9/20 | 4/0/1/4 | — / — | — / INCONCLUSIVE | — / — | — | -1.1898 (— … —) INCONCLUSIVE | 1818.5556 (n=9) / 1813.7778 (n=9) / 10455.8229 (n=9) |
+| aggregate/vp8l | aggregate/full | 6/6 | 6/0/0/0 | 0 / -0.3108 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.5078 (-0.7632 … -0.296) INCONCLUSIVE | 1032.5 (n=6) / 1033.3333 (n=6) / 5864.0911 (n=6) |
+| file-csv/csv | file-csv/text | 8/8 | 8/0/0/0 | 0 / -0.2527 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.0436 (-0.1033 … 0.0159) INCONCLUSIVE | 45.75 (n=8) / 45.5 (n=8) / 1089.5099 (n=8) |
+| file-xlsx/xlsx | file-xlsx/text | 8/8 | 8/0/0/0 | 0 / -0.2527 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | -0.1517 (-0.3078 … -0.0205) INCONCLUSIVE | 121.75 (n=8) / 122.125 (n=8) / 1856.0952 (n=8) |
+| file-txt/txt | file-txt/text | 8/8 | 8/0/0/0 | 0 / -0.2527 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.0259 (-0.1157 … 0.1405) INCONCLUSIVE | -26.875 (n=8) / -26.125 (n=8) / -142.6626 (n=8) |
+| file-html/html | file-html/text | 8/8 | 8/0/0/0 | 0 / -0.2527 | — / INCONCLUSIVE | 1 / 1 | 0 … 0 | 0.0389 (-0.0814 … 0.1366) INCONCLUSIVE | -71.625 (n=8) / -72.375 (n=8) / -456.8196 (n=8) |
+
+### Ранги на одинаковом наборе задач
+
+| Стадия (n) | По exact ITT | По API USD/solved | По API + CPU USD/solved |
+| --- | --- | --- | --- |
+| router (48) | single_long, cascade | single_long, cascade | single_long, cascade |
+| memory-v2 (6) | en, golf, recomp, dsl, macros, full | recomp, en, golf, dsl, macros, full | recomp, en, golf, dsl, macros, full |
+| retrieval (26) | full, hybrid, bm25_text, bm25_vp8l | hybrid, bm25_text, bm25_vp8l, full | hybrid, bm25_text, bm25_vp8l, full |
+| delta (6) | delta_state, full, raw_delta | delta_state, raw_delta, full | delta_state, raw_delta, full |
+| reasoning-v2 (6) | en_low_control, ru_low_control, ru_low_direct, ru_low_evidence, ru_low_lookup, ru_low_verify, ru_medium_control | ru_low_direct, ru_low_lookup, ru_low_control, en_low_control, ru_low_verify, ru_medium_control, ru_low_evidence | ru_low_direct, ru_low_lookup, ru_low_control, en_low_control, ru_low_verify, ru_medium_control, ru_low_evidence |
+| stage-a (6) | G3R, G3T_HOLLOW0, text-ci-fail-only, text-compact, text-full, text-no-archive | text-ci-fail-only, text-compact, text-full, G3R, G3T_HOLLOW0 | text-ci-fail-only, text-compact, text-full, G3R, G3T_HOLLOW0 |
+| oracle (6) | hydrogen-text, neon-direct-medium, neon-text, neon-low, hydrogen-direct-medium, hydrogen-low | hydrogen-text, hydrogen-direct-medium, neon-text, hydrogen-low, neon-low, neon-direct-medium | hydrogen-text, hydrogen-direct-medium, neon-text, hydrogen-low, neon-low, neon-direct-medium |
+| index (6) | text-index, image-index | text-index, image-index | text-index, image-index |
+| structure (4) | ast-text, ci-dedup, ci-raw, langaware-8px, ast-vp8l | ci-dedup, ast-text, langaware-8px, ci-raw, ast-vp8l | ci-dedup, ast-text, langaware-8px, ci-raw, ast-vp8l |
+| aggregate (6) | full, vp8l | full, vp8l | full, vp8l |
+| file-csv (8) | csv, text | text, csv | text, csv |
+| file-xlsx (8) | text, xlsx | text, xlsx | text, xlsx |
+| file-txt (8) | text, txt | txt, text | txt, text |
+| file-html (8) | html, text | html, text | html, text |
+
+### Длина ответа при строгой схеме
+
+| Плечо | Валидная схема / пары | Среднее байт UTF-8 | Оплачиваемые выходные токены / попытку, среднее |
+| --- | --- | --- | --- |
+| router/single_short | 12/12 | 132 (n=12) | 188.75 (n=12) |
+| router/single_long | 12/12 | 139 (n=12) | 169.1667 (n=12) |
+
+### Смена ранжирования поиска
+
+| Кандидат | Контроль | Другой порядок или состав / пары |
+| --- | --- | --- |
+| retrieval/hybrid | retrieval/bm25_text | 22/26 |
+
+### Нейтральный роутер и границы вывода
+
+Нейтральный false_silence среди валидных решений gate на запросах действия — 12/36.
+Сценарная проекция на 10 000 нейтральных запросов в месяц использует веса W0.4 (337/514 silence, 177/514 action) и затраты API + CPU по стратам. Базовый / каскад / экономия в USD за месяц — 15.737 / 10.367 / 5.37 (закрытых пар 48). Область оценки — синтетические нейтральные запросы.
+
+В ITT входят начатые сценарии, включая сбои, отменённый lookup и непригодный digest. Незавершённый сценарий учтён как нерешённый на дату журнала. Условный пропуск полного роутера оценивается по решению gate. Расход каждого звена и каждого повтора учитывается один раз. CPU подготовки оценён по $0.05/ч. Счётчики токенов и времени показывают число известных наблюдений. Удержания и незакрытые попытки исключают итоговую цену сценария.
+
+Сначала измеряется Stage A. Direct medium и OpenRouter flex low сравнивают целые маршруты. Среднее IMAGE на страницу использует квитанции с измеренными токенами и известным числом страниц. Для CSV/XLSX/TXT/HTML проверяется file в chat/completions. В v4 W2.4 использовался input_file в Responses. Поддержку конкретного MIME подтверждает его журнал.
+Первая парная проверка lookup → ответ (offset) — текст CONFIRMED, растр CONFIRMED.
+
+В NoLiMa и агрегатах без источника полное воздержание корректно. Содержательный ответ, включая частично заполненный агрегат, учитывается как конфабуляция. Для этих контролей воздержание и случайное совпадение с эталоном дают нулевой вклад в exact_ITT. Случайные попадания показаны отдельно среди задач с известным ответом в исходном документе. Контрольные плечи исключены из сравнений NI и экономических рейтингов.
+
+В полных регистрах агрегатов число ответимых задач — 6, неответимых — 0. Для отсутствующих фактов внутри этих регистров данных нет. В отдельной проверке NoLiMa с полным текстом запланировано ответимых задач — 10, неответимых — 10.
+
+Парные границы Newcombe–Wilson и точный McNemar используют независимые кластеры. Внутри кластера успех требует решения всех пар. BH учитывает запланированное семейство стадии. Bootstrap среднего разрыва использует 4096 повторов и seed 522. NI относится только к указанной паре на полном наборе. Для патчей нужны оба контроля Stage A.
+
+Для порогов экономии 30% / 35% используется кластерный интервал отношения USD/solved. Пропуски цен или неопределённый знаменатель при ресемплировании оставляют вывод INCONCLUSIVE. Wall p95 описывает время харнеса, API p95 — физические попытки с квитанцией. Для решения по задержке требуются не менее 100 чередующихся тёплых наблюдений и streaming TTFT. Итог для внедрения — **INCONCLUSIVE**.
+
+Команда node eval/cyrillic-gemini4/v5/w2b-report.mjs --check сверяет блок с журналами. Параметр --json выводит агрегаты.
+<!-- /V5-W2B-RESULTS -->
+
 ## 1. Итоги v1–v3 от 5 декабря 2026 года
 
 Разделы 1–7 сохраняют исторические измерения и рекомендации v1–v3. Итоги цикла v4+ выше прошли форензик-аудит 2026-12-07: перед любым вердиктом v4 обязательна [форензик-коррекция](#forensic-v4). Действующий план — **v5+** в `CYRILLIC_GEMINI4_RESEARCH_DESIGN.md` (бюджет **$40/сутки**, мягкий стоп-кран от ошибок скрипта). Первый проход W1 дал скрининговый `NO-GO` для растровой ветки `ColdMemory`; в повторе с пределом 10 000 пиксельная причинность W1.1 пройдена (**18/24** против **6/24**, `q=0.017578125`), и скрининг `ColdMemory` стал `INCONCLUSIVE`. Ярлык `NO-GO` §9.9 Selective на Stage A **не действует**: `patch_pass` и `$/solved` W1.2 аннулированы голым `JSON.parse()` (повтор в `V5-W2.4`), а высокий `Δreasoning` на растре 45 КБ остаётся наблюдением. Текстовый стек W1.3 остаётся кандидатом только вместе с симметричным повтором `V5-W1.5`: записанные **71.28%** экономии `$/solved` завышены относительно **61,71%** по сумме счёта. [Повтор W1](#w1-10k)
