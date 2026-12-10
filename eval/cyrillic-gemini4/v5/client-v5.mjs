@@ -1444,11 +1444,17 @@ async function executeOpenRouterDispatch(ready) {
     syntheticConfirmed: true,
     extraSecrets: secrets,
   });
+  const telemetryFinish = finish || (typeof payload?.choices?.[0]?.finish_reason === 'string' ? payload.choices[0].finish_reason : '');
+  const telemetryNativeFinish = typeof result?.native_finish_reason === 'string' && result.native_finish_reason.length > 0
+    ? result.native_finish_reason
+    : (typeof payload?.choices?.[0]?.native_finish_reason === 'string' ? payload.choices[0].native_finish_reason : '');
   return {
     route: 'openrouter',
     outcome_code: ok ? null : error?.code ?? null,
+    finish_reason: telemetryFinish ? redactSecrets(telemetryFinish, secrets) : (source.toolChoice == null ? null : ''),
+    native_finish_reason: telemetryNativeFinish ? redactSecrets(telemetryNativeFinish, secrets) : null,
     ...(source.toolChoice == null ? {} : { returned_model: redactSecrets(result?.returned_model, secrets),
-      returned_service_tier: redactSecrets(observedTier, secrets), finish_reason: redactSecrets(finish, secrets),
+      returned_service_tier: redactSecrets(observedTier, secrets),
       provider: redactSecrets(result?.provider, secrets) }),
     ...(toolTurn ? { assistant_json: assistantJson, assistant_replayable: ok && assistantJson === nativeJson } : {}),
     model: /** @type {string} */ (source.model),
@@ -1803,6 +1809,8 @@ async function executeDirectGoogle(ready) {
   });
   return {
     route: 'direct-google',
+    finish_reason: finishReason ? redactSecrets(finishReason, secrets) : null,
+    native_finish_reason: finishReason ? redactSecrets(finishReason, secrets) : null,
     model,
     service_tier: 'default',
     effort: null,

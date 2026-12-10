@@ -191,12 +191,12 @@ describe('WebSocket 426 fallback for Codex', () => {
       // the real upstream instead of answering 426 locally.
       sock.destroy();
     });
-    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    await new Promise<void>((resolve) => upstream.listen(0, 'localhost', resolve));
     const upstreamPort = (upstream.address() as AddressInfo).port;
 
     const diverts: Array<{ host: string; path: string; target: string }> = [];
     const handlers = createWarpHandlers({
-      routes: [parseRoute(`127.0.0.1:${upstreamPort}/v1/responses=http://127.0.0.1:47821`)],
+      routes: [parseRoute(`localhost:${upstreamPort}/v1/responses=http://127.0.0.1:47821`)],
       ca,
       onDivert: (host, path, target) => diverts.push({ host, path, target }),
     });
@@ -210,8 +210,8 @@ describe('WebSocket 426 fallback for Codex', () => {
       // Matched path -> 426 locally, 0 upstream connections.
       const matched = await sendConnectAndTlsUpgrade(
         proxyPort,
-        `127.0.0.1:${upstreamPort}`,
-        '127.0.0.1',
+        `localhost:${upstreamPort}`,
+        'localhost',
         '/v1/responses',
         caCertPem,
       );
@@ -222,8 +222,8 @@ describe('WebSocket 426 fallback for Codex', () => {
       // Unmatched path on the same host -> raw TLS splice attempted against real upstream.
       const unmatched = await sendConnectAndTlsUpgrade(
         proxyPort,
-        `127.0.0.1:${upstreamPort}`,
-        '127.0.0.1',
+        `localhost:${upstreamPort}`,
+        'localhost',
         '/remote-control',
         caCertPem,
       ).catch(() => '');
