@@ -453,3 +453,79 @@ export function evaluatePairedLatencyChannel(pairs, options = {}) {
     jitter_sd_ms: sd, jitter_cv: cv, bootstrap, verdict, note,
   };
 }
+
+export const DEFAULT_RISK_COVERAGE_THRESHOLDS = Object.freeze([
+  0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1,
+]);
+
+/**
+ * Computes selective-answer risk/coverage independently for every arm+detail group.
+ * A record is covered only when it does not abstain and its confidence reaches the
+ * threshold. `n` and `errors` describe the covered subset; coverage uses the whole
+ * group as denominator. Empty selections return risk=null, never a zero-risk claim.
+ * No pooling across arms, details, or thresholds is performed.
+ *
+ * @param {Array<{ arm: string, detail: string, confidence: number, abstain: boolean, error?: boolean, correct?: boolean }>} records
+ * @param {{ thresholds?: number[] }} [options]
+ * @returns {Array<{ arm: string, detail: string, threshold: number, coverage: number, risk: number|null, n: number, errors: number }>}
+ */
+export function riskCoverageCurve(records, options = {}) {
+  if (!Array.isArray(records)) throw new TypeError('records must be an array');
+  const thresholds = [...(options.thresholds ?? DEFAULT_RISK_COVERAGE_THRESHOLDS)];
+  if (thresholds.length === 0) throw new RangeError('thresholds must not be empty');
+  for (const threshold of thresholds) {
+    if (typeof threshold !== 'number' || !Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
+      throw new RangeError('confidence thresholds must be finite numbers in [0, 1]');
+    }
+  }
+  thresholds.sort((left, right) => left - right);
+
+  const groups = new Map();
+  records.forEach((record, index) => {
+    if (record == null || typeof record !== 'object' || Array.isArray(record)) {
+      throw new TypeError(`record ${index} must be an object`);
+    }
+    if (typeof record.arm !== 'string' || record.arm.length === 0
+      || typeof record.detail !== 'string' || record.detail.length === 0) {
+      throw new TypeError(`record ${index} requires non-empty arm and detail`);
+    }
+    if (typeof record.confidence !== 'number' || !Number.isFinite(record.confidence)
+      || record.confidence < 0 || record.confidence > 1) {
+      throw new RangeError(`record ${index} confidence must be in [0, 1]`);
+    }
+    if (typeof record.abstain !== 'boolean') throw new TypeError(`record ${index} abstain must be boolean`);
+    const hasError = typeof record.error === 'boolean';
+    const hasCorrect = typeof record.correct === 'boolean';
+    if (!hasError && !hasCorrect) throw new TypeError(`record ${index} requires boolean error or correct`);
+    if (hasError && hasCorrect && record.error === record.correct) {
+      throw new TypeError(`record ${index} has contradictory error and correct`);
+    }
+    const error = hasError ? record.error : !record.correct;
+    const key = JSON.stringify([record.arm, record.detail]);
+    const group = groups.get(key) ?? { arm: record.arm, detail: record.detail, records: [] };
+    group.records.push({ confidence: record.confidence, abstain: record.abstain, error });
+    groups.set(key, group);
+  });
+
+  const points = [];
+  const orderedGroups = [...groups.values()].sort((left, right) => (
+    left.arm.localeCompare(right.arm, 'en') || left.detail.localeCompare(right.detail, 'en')
+  ));
+  for (const group of orderedGroups) {
+    for (const threshold of thresholds) {
+      const selected = group.records.filter((record) => !record.abstain && record.confidence >= threshold);
+      const errors = selected.reduce((sum, record) => sum + (record.error ? 1 : 0), 0);
+      const n = selected.length;
+      points.push({
+        arm: group.arm,
+        detail: group.detail,
+        threshold,
+        coverage: group.records.length === 0 ? 0 : n / group.records.length,
+        risk: n === 0 ? null : errors / n,
+        n,
+        errors,
+      });
+    }
+  }
+  return points;
+}

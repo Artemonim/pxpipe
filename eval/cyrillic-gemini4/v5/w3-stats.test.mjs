@@ -19,6 +19,7 @@ import {
   exactMcNemarExcessP,
   exactMcNemarTwoSidedP,
   pairedNewcombeUpper95,
+  riskCoverageCurve,
 } from './w3-stats.mjs';
 
 const FIXED_NOW = Date.parse('2033-12-09T12:00:00.000Z');
@@ -712,5 +713,48 @@ describe('V5-W3.1 Newcombe floor probe: zero events cannot certify N=50', () => 
     });
     expect(at50.upper_onesided_95).toBeGreaterThan(0.05);
     expect(at60.upper_onesided_95).toBeLessThanOrEqual(0.05);
+  });
+});
+
+describe('V5-W3.2 independent risk-coverage probes', () => {
+  it('F-W32-RISK-empty-threshold-selection-must-have-zero-coverage-and-null-risk', () => {
+    const points = riskCoverageCurve([
+      { arm: 'a', detail: 'low', confidence: 1, abstain: true, error: true },
+      { arm: 'a', detail: 'low', confidence: 0.99, abstain: true, error: false },
+      { arm: 'a', detail: 'low', confidence: 0.2, abstain: false, error: true },
+    ], { thresholds: [0.8] });
+    expect(points).toEqual([
+      { arm: 'a', detail: 'low', threshold: 0.8, coverage: 0, risk: null, n: 0, errors: 0 },
+    ]);
+    expect(riskCoverageCurve([], { thresholds: [0.8] })).toEqual([]);
+  });
+
+  it('F-W32-RISK-arm-detail-pooling-or-exclusive-threshold-would-corrupt-hand-counted-points', () => {
+    const points = riskCoverageCurve([
+      { arm: 'a', detail: 'low', confidence: 0.9, abstain: false, error: false },
+      { arm: 'a', detail: 'low', confidence: 0.8, abstain: false, error: true },
+      { arm: 'a', detail: 'low', confidence: 0.7, abstain: false, error: false },
+      { arm: 'a', detail: 'low', confidence: 1, abstain: true, error: true },
+      { arm: 'a', detail: 'medium', confidence: 0.9, abstain: false, error: true },
+      { arm: 'b', detail: 'low', confidence: 0.9, abstain: false, error: false },
+    ], { thresholds: [0.8, 0.9, 0.95] });
+    const at = (arm, detail, threshold) => points.find((point) => point.arm === arm
+      && point.detail === detail && point.threshold === threshold);
+
+    expect(points).toHaveLength(9);
+    // Hand count for a|low: four records total. At .8, .9-correct and the
+    // inclusive .8-error are covered (2/4, risk 1/2). At .9 only the correct
+    // record remains (1/4, risk 0). Nothing is covered at .95.
+    expect(at('a', 'low', 0.8)).toEqual({
+      arm: 'a', detail: 'low', threshold: 0.8, coverage: 0.5, risk: 0.5, n: 2, errors: 1,
+    });
+    expect(at('a', 'low', 0.9)).toEqual({
+      arm: 'a', detail: 'low', threshold: 0.9, coverage: 0.25, risk: 0, n: 1, errors: 0,
+    });
+    expect(at('a', 'low', 0.95)).toEqual({
+      arm: 'a', detail: 'low', threshold: 0.95, coverage: 0, risk: null, n: 0, errors: 0,
+    });
+    expect(at('a', 'medium', 0.9)).toMatchObject({ coverage: 1, risk: 1, n: 1, errors: 1 });
+    expect(at('b', 'low', 0.9)).toMatchObject({ coverage: 1, risk: 0, n: 1, errors: 0 });
   });
 });

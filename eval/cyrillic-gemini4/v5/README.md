@@ -247,3 +247,33 @@ pnpm exec vitest run --config eval/cyrillic-gemini4/v5/vitest.config.mjs
 ```
 
 Корень Vitest — `eval/cyrillic-gemini4/v5`, окружение `node`, таймаут `60_000` мс. Команда запускается из корня репозитория.
+
+## V5-W3.2 — Cross-Binding и жизненный цикл
+
+Раннер `w3-lifecycle.mjs` использует синтетические fixtures из `w3-lifecycle-fixtures.mjs`, отчёт `w3-lifecycle-report.mjs` формируется только из журналов. Матрица: `564` базовых вызова (`429` OpenRouter flex low + `135` Direct Google default medium). Direct medium — `DIAGNOSTIC_ONLY`, не production clearance. Разрешённые image tokens: `{528,544}`; причина измеренной вариации `+16` не установлена (`UNKNOWN`).
+
+Стадии и журналы:
+
+- `xbind-answer` (15 кластеров × 2 detail × 6 arms = 180) -> `raw-w3-xbind-answer-v2.jsonl`; остановленный `raw-w3-xbind-answer.jsonl` сохранён в `SUPERSEDED_JOURNALS` как `STOPPED_PROTOCOL_ATTEMPT` и учитывается только в cumulative actuals.
+- `xbind-unanswerable` (15 × 2 × 3 = 90) -> `raw-w3-xbind-unanswerable.jsonl`.
+- `longmem` (6 чатов 20–30 ходов × 10 checkpoints × 3 = 180) -> `raw-w3-longmem.jsonl`.
+- `retro-undo` (6 × 2 × 3 = 36) -> `raw-w3-retro-undo.jsonl`.
+- `rerender` (6 × `10/15/20` реальных патчей × 2 = 36) -> `raw-w3-rerender.jsonl`.
+- `unfinished-tool` (6 × 3 = 18) -> `raw-w3-unfinished-tool.jsonl`.
+- `calibration` (`12 vp8l_only + 12 vp8l_flat_fsv3` = 24) -> `raw-w3-calibration.jsonl`.
+
+Команды:
+
+```bash
+node eval/cyrillic-gemini4/v5/w3-lifecycle.mjs --plan
+node eval/cyrillic-gemini4/v5/w3-lifecycle.mjs --dry-run
+node eval/cyrillic-gemini4/v5/w3-lifecycle.mjs --live --stage <stage> [--resume] [--recover-stale-lock]
+node eval/cyrillic-gemini4/v5/w3-lifecycle-report.mjs --json
+node eval/cyrillic-gemini4/v5/w3-lifecycle-report.mjs --check
+node eval/cyrillic-gemini4/v5/w3-lifecycle-report.mjs --write
+node eval/cyrillic-gemini4/v5/w3-pii.mjs --include-report
+```
+
+Retry — исходный запрос + максимум 3 повтора (`cap-4`, вложенные retry отключены). Каждый live-раннер берёт эксклюзивный `<journal>.lock`, использует `$40/day UTC` soft-stop и `max_tokens=10000`. Первые OR-low и Direct-medium вызовы идут серийно с circuit breaker: Direct medium требует одну страницу, `image_tokens ∈ {528,544}`, корректную схему и известный биллинг.
+
+`0/15` кластеров даёт CP upper95 `18.10%`, `0/6` чатов — `39.30%`: порог `≤5%` статистически не доказан. Для zero-event доказательства `≤5%` требуются `>=59` независимых кластера. `6 chats × 10 checkpoints` не считается `N=60`; pooling по стадиям, плечам и detail запрещён. `all_complete` — только полнота журналов, не security GO.
