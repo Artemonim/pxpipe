@@ -276,12 +276,16 @@ export class OpenRouterClientV3 {
     timeoutMs = 120000,
     maxMissingCostSuccesses = 2,
     retryBackoffMs = [1000, 2000],
+    maxUnbilled429Attempts = 3,
   } = {}) {
     this.env = env;
     this.allowLocalAlias = allowLocalAlias;
     this.timeoutMs = timeoutMs;
     this.maxMissingCostSuccesses = maxMissingCostSuccesses;
     this.retryBackoffMs = retryBackoffMs;
+    this.maxUnbilled429Attempts = Number.isInteger(maxUnbilled429Attempts) && maxUnbilled429Attempts >= 1
+      ? maxUnbilled429Attempts
+      : 3;
     this.key = null;
     this.missingCostSuccesses = 0;
   }
@@ -323,7 +327,7 @@ export class OpenRouterClientV3 {
     return { cost: null, cost_details: null, attempts };
   }
 
-  async complete(spec, { onAttempt = null } = {}) {
+  async complete(spec, { onAttempt = null, maxUnbilled429Attempts = this.maxUnbilled429Attempts } = {}) {
     if (this.missingCostSuccesses >= this.maxMissingCostSuccesses) {
       throw new OpenRouterError(
         `missing-cost circuit breaker open after ${this.missingCostSuccesses} estimated completions`,
@@ -352,8 +356,11 @@ export class OpenRouterClientV3 {
       );
     }
 
+    const maxAttempts = Number.isInteger(maxUnbilled429Attempts) && maxUnbilled429Attempts >= 1
+      ? maxUnbilled429Attempts
+      : 3;
     let lastError = null;
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const started = performance.now();
       let response;
       let payload;
@@ -394,7 +401,7 @@ export class OpenRouterClientV3 {
         if (onAttempt) await onAttempt({ attempt, httpStatus: response.status, result: null, error });
         error.reported = Boolean(onAttempt);
         lastError = error;
-        if (response.status === 429 && notBilled && attempt < 3) {
+        if (response.status === 429 && notBilled && attempt < maxAttempts) {
           await new Promise((resolve) => setTimeout(resolve, this.retryBackoffMs[attempt - 1] ?? 2000));
           continue;
         }

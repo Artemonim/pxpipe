@@ -3,7 +3,6 @@
  * Live calls go through dispatchDirectGoogle. Planning numbers are not measured usage.
  */
 
-import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,8 +15,10 @@ import {
   dispatchOpenRouter,
   googleImagePart,
   googlePdfPart,
+  loadResearchEnv,
 } from './client-v5.mjs';
-import { redactSecrets } from './diagnostics.mjs';
+import { scrubDiagnosticText } from './w3-pii.mjs';
+import { logicalPrefixSha256 as sharedLogicalPrefixSha256 } from './cache-sentinel-v5.mjs';
 import {
   assertBudget,
   createJournal,
@@ -28,6 +29,7 @@ import {
 import { encodePagesParallel } from '../v2/dense-renderer.mjs';
 import {
   ACK,
+  GAP_GRACE_MS,
   PARTIAL_RETAINED_CHARS,
   PARTIAL_SUFFIX_CHARS,
   PILOT_CAP_USD,
@@ -44,6 +46,8 @@ import {
   buildOpenRouterJobs,
   buildPilotJobs,
   buildPilotRecheckJobs,
+  buildTailCachePilotJobs,
+  cacheJobsWithReplacements,
   chooseNext,
   choosePilotGate,
   classifyControl,
@@ -83,6 +87,7 @@ const ABSENT_ENV = join(HERE, 'w2a-direct-env-absent');
 export const JOURNALS = Object.freeze({
   pilot: 'raw-w2a-direct-pilot.jsonl',
   'pilot-recheck': 'raw-w2a-direct-pilot-recheck.jsonl',
+  'tail-cache-pilot': 'raw-w3-tail-cache-pilot.jsonl',
   cache: 'raw-w2a-direct-cache.jsonl',
   medium: 'raw-w2a-direct-medium.jsonl',
   ultra: 'raw-w2a-direct-ultra.jsonl',
@@ -98,6 +103,9 @@ export const INVALID_MIN_N = 20;
 
 /** @type {number} */
 export const INVALID_RATE = 0.05;
+
+/** @type {readonly number[]} */
+export const MEDIUM_IMAGE_TOKENS_ALLOWED = Object.freeze([528, 544]);
 
 /** @type {number} Planning completion hold. Live scoring uses measured usage. The cap stays 10_000. */
 const PLANNING_OUTPUT_TOKENS = 512;
@@ -154,7 +162,8 @@ function directUsd(promptTokens) {
 export function budgetJournalPaths(directory) {
   return readdirSync(directory)
     .filter((name) => name.endsWith('.jsonl') && !name.includes('discarded')
-      && (name.startsWith('raw-w2') || name.startsWith('raw-w1-') || name === 'raw-batch-probe.jsonl'))
+      && (name.startsWith('raw-w2') || name.startsWith('raw-w1-') || name.startsWith('raw-w3')
+        || name === 'raw-batch-probe.jsonl'))
     .sort()
     .map((name) => join(directory, name));
 }
@@ -223,9 +232,11 @@ export async function buildProgram(reps = 3) {
   });
   const pricedPilot = priceCache(pilot);
   const pricedRecheck = priceCache(buildPilotRecheckJobs());
+  const pricedTailPilot = priceCache(buildTailCachePilotJobs());
   const pricedCache = priceCache(cache);
   const pilotSim = simulateSchedule(pricedPilot);
   const recheckSim = simulateSchedule(pricedRecheck, (item) => item.schedule_ms ?? slotMs(item.carrier));
+  const tailPilotSim = simulateSchedule(pricedTailPilot);
   const cacheSim = simulateSchedule(pricedCache);
   const qualityMs = (cells) => cells.filter((cell) => cell.dispatch !== false)
     .reduce((sum, cell) => sum + (cell.carrier === 'text' ? 12_000 : cell.carrier === 'pdf' ? 15_000 : 20_000), 0);
@@ -235,6 +246,8 @@ export async function buildProgram(reps = 3) {
   if (pilotSpend > PILOT_CAP_USD) throw new Error(`pilot plan is $${pilotSpend}, above $${PILOT_CAP_USD}`);
   const recheckSpend = spend(pricedRecheck);
   if (recheckSpend > PILOT_CAP_USD) throw new Error(`pilot recheck plan is $${recheckSpend}, above $${PILOT_CAP_USD}`);
+  const tailPilotSpend = spend(pricedTailPilot);
+  if (tailPilotSpend > PILOT_CAP_USD) throw new Error(`tail cache pilot plan is $${tailPilotSpend}, above $${PILOT_CAP_USD}`);
   const vp8lWarm = pricedCache.find((cell) => cell.carrier === 'vp8l' && cell.phase === 'warm');
   if (!vp8lWarm || vp8lWarm.resolution !== VP8L_CACHE_RESOLUTION || vp8lWarm.planning_prompt_tokens < PLANNING_FLOOR) {
     throw new Error('VP8L cache plan is below the documented floor');
@@ -246,6 +259,9 @@ export async function buildProgram(reps = 3) {
     journals: JOURNALS,
     pilot: pricedPilot,
     pilot_recheck: pricedRecheck,
+    tail_cache_pilot: pricedTailPilot,
+    tail_cache_pilot_wall_ms: tailPilotSim.wall_ms,
+    tail_cache_pilot_usd: tailPilotSpend,
     pilot_recheck_wall_ms: recheckSim.wall_ms,
     pilot_recheck_usd: recheckSpend,
     cache: pricedCache,
@@ -257,6 +273,7 @@ export async function buildProgram(reps = 3) {
     vp8l_pages_at_prefix: vp8lPages,
     schedule: {
       pilot_wall_ms: pilotSim.wall_ms,
+      tail_cache_pilot_wall_ms: tailPilotSim.wall_ms,
       cache_wall_ms: cacheSim.wall_ms,
       medium_wall_ms: qualityMs(medium) + qualityMs(noContext),
       ultra_wall_ms: qualityMs(ultra),
@@ -264,6 +281,7 @@ export async function buildProgram(reps = 3) {
     },
     planning_usd: {
       pilot: pilotSpend,
+      tail_cache_pilot: tailPilotSpend,
       cache: spend(pricedCache),
       medium: spend(medium) + spend(noContext),
       ultra: spend(ultra),
@@ -282,6 +300,7 @@ export function formatPlan(program) {
     `${WAVE} ${PROTOCOL} Direct plan`,
     `journals ${Object.values(JOURNALS).join(' ')}`,
     `pilot_calls ${count(program.pilot)} cap_usd ${PILOT_CAP_USD} planning_usd ${program.planning_usd.pilot.toFixed(4)} wall_ms ${program.schedule.pilot_wall_ms}`,
+    `tail_cache_pilot_calls ${count(program.tail_cache_pilot)} cap_usd ${PILOT_CAP_USD} planning_usd ${program.planning_usd.tail_cache_pilot.toFixed(4)} wall_ms ${program.schedule.tail_cache_pilot_wall_ms} journal ${JOURNALS['tail-cache-pilot']}`,
     `cache_calls ${count(program.cache)} planning_usd ${program.planning_usd.cache.toFixed(4)} wall_ms ${program.schedule.cache_wall_ms}`,
     `medium_calls ${count(program.medium)} no_context_calls ${count(program.no_context)} planning_usd ${program.planning_usd.medium.toFixed(4)} wall_ms ${program.schedule.medium_wall_ms}`,
     `ultra_calls ${count(program.ultra)} planning_usd ${program.planning_usd.ultra.toFixed(4)} wall_ms ${program.schedule.ultra_wall_ms}`,
@@ -299,7 +318,7 @@ export function formatPlan(program) {
     'OpenRouter 2/3-minute probe is optional because V5-W1.3 v2 already measured TTL under 4 minutes and ±701 flips.',
     'Batch API and cachedContents are not called.',
   ];
-  const totalCalls = count(program.pilot) + count(program.cache) + count(program.medium)
+  const totalCalls = count(program.pilot) + count(program.tail_cache_pilot) + count(program.cache) + count(program.medium)
     + count(program.no_context) + count(program.ultra) + count(program.pdf);
   const totalUsd = Object.values(program.planning_usd).reduce((sum, value) => sum + value, 0);
   const totalWall = Object.values(program.schedule).reduce((sum, value) => sum + value, 0);
@@ -437,14 +456,16 @@ export function summarizeRecords(records, jobs, context = {}) {
  * @returns {string}
  */
 export function logicalPrefixSha(system, contents) {
-  const hash = createHash('sha256');
-  hash.update(system);
-  hash.update('\0');
-  // * The question turn is contents[2] and is outside the cached prefix.
-  hash.update(JSON.stringify(contents[0]?.parts ?? []));
-  hash.update('\0');
-  hash.update(JSON.stringify(contents[1]?.parts ?? []));
-  return hash.digest('hex');
+  const content = (parts) => {
+    if (Array.isArray(parts) && parts.length === 1 && typeof parts[0]?.text === 'string') return parts[0].text;
+    return parts ?? [];
+  };
+  return sharedLogicalPrefixSha256([
+    { role: 'system', content: system },
+    { role: 'user', content: content(contents[0]?.parts) },
+    { role: 'assistant', content: content(contents[1]?.parts) },
+    { role: 'user', content: content(contents[2]?.parts) },
+  ]);
 }
 
 /**
@@ -466,13 +487,14 @@ export function cacheContents(job) {
 
 /**
  * @param {string[]} argv
- * @returns {{ mode: string, stage: string|null, reps: number, directory: string, envPath: string|undefined }}
+ * @returns {{ mode: string, stage: string|null, reps: number, directory: string, envPath: string|undefined, replaceInterruptedGroups: boolean }}
  */
 export function parseArgs(argv) {
   let mode = '';
   let stage = null;
   let reps = 3;
   let directory = HERE;
+  let replaceInterruptedGroups = false;
   /** @type {string|undefined} */
   let envPath;
   for (let index = 0; index < argv.length; index += 1) {
@@ -486,14 +508,18 @@ export function parseArgs(argv) {
     else if (arg === '--reps') reps = Number(argv[++index]);
     else if (arg === '--directory') directory = argv[++index] ?? '';
     else if (arg === '--env') envPath = argv[++index];
+    else if (arg === '--replace-interrupted-groups') replaceInterruptedGroups = true;
     else throw new Error(`unknown argument ${arg}`);
   }
   if (!mode) throw new Error('missing mode; see --help');
   if ((mode === 'live' || mode === 'report') && !STAGES.includes(stage)) throw new Error('stage is required');
   if (mode !== 'live' && mode !== 'report' && stage) throw new Error('stage is only valid with --live or --report');
   if (reps !== 2 && reps !== 3) throw new Error('--reps must be 2 or 3');
+  if (replaceInterruptedGroups && (mode !== 'live' || stage !== 'cache')) {
+    throw new Error('--replace-interrupted-groups is only valid with --live --stage cache');
+  }
   if (!directory) throw new Error('directory is empty');
-  return { mode, stage, reps, directory, envPath };
+  return { mode, stage, reps, directory, envPath, replaceInterruptedGroups };
 }
 
 /**
@@ -504,12 +530,14 @@ export function helpText() {
     'node eval/cyrillic-gemini4/v5/w2a-direct.mjs --help',
     'node eval/cyrillic-gemini4/v5/w2a-direct.mjs --plan [--reps 2|3]',
     'node eval/cyrillic-gemini4/v5/w2a-direct.mjs --dry-run [--reps 2|3]',
-    'node eval/cyrillic-gemini4/v5/w2a-direct.mjs --report --stage pilot|pilot-recheck|cache|medium|ultra|pdf|or-probe',
-    'node eval/cyrillic-gemini4/v5/w2a-direct.mjs --live --stage pilot|pilot-recheck|cache|medium|ultra|pdf|or-probe [--reps 2|3] [--directory DIR] [--env FILE]',
+    'node eval/cyrillic-gemini4/v5/w2a-direct.mjs --report --stage pilot|pilot-recheck|tail-cache-pilot|cache|medium|ultra|pdf|or-probe',
+    'node eval/cyrillic-gemini4/v5/w2a-direct.mjs --live --stage pilot|pilot-recheck|tail-cache-pilot|cache|medium|ultra|pdf|or-probe [--reps 2|3] [--directory DIR] [--env FILE]',
+    'node eval/cyrillic-gemini4/v5/w2a-direct.mjs --live --stage cache [--replace-interrupted-groups]',
     '',
     'Stages write raw-w2a-direct-pilot.jsonl, raw-w2a-direct-cache.jsonl, raw-w2a-direct-medium.jsonl,',
     'raw-w2a-direct-ultra.jsonl, raw-w2a-direct-pdf.jsonl. Optional --stage or-probe writes raw-w2a-direct-or-probe.jsonl.',
-    'Cache live uses the latest passing pilot journal. A failed canonical pilot is not reused. pilot-recheck is opt-in and writes raw-w2a-direct-pilot-recheck.jsonl.',
+    'Cache live requires the passing dedicated tail-cache-pilot journal and links its admission in the cache journal. Historical pilots are reports only.',
+    'Expired/interrupted TTL groups are excluded. Replacement requires --replace-interrupted-groups and uses new deterministic group ids.',
     'Run one live stage at a time. Each pilot journal has its own lock.',
     'A result is scored only when the JSON value is an object with a string answer. Matching is normalized exact text.',
     'Comparable TTL gaps use the successful POST, not the first attempt. A late attempt is diagnostic, not a TTL miss.',
@@ -528,6 +556,23 @@ function latestResultAt(rows) {
 }
 
 /**
+ * @param {string} directory
+ * @param {object[]} [jobs]
+ * @returns {{ stage: string, at: number, gate: ReturnType<typeof pilotGate>, protocol_sha256: string }}
+ */
+export function tailPilotCandidate(directory, jobs = buildTailCachePilotJobs()) {
+  const path = join(directory, JOURNALS['tail-cache-pilot']);
+  const rows = existsSync(path) ? createJournal(path).readAll() : [];
+  return {
+    stage: 'tail-cache-pilot',
+    at: latestResultAt(rows),
+    gate: pilotGate(rows, jobs),
+    protocol_sha256: sha256Text(JSON.stringify(jobs)),
+  };
+}
+
+/**
+ * Historical pilot candidates remain available to legacy reports, never to cache admission.
  * @param {string} directory
  * @returns {{ stage: string, at: number, gate: ReturnType<typeof pilotGate> }[]}
  */
@@ -552,6 +597,7 @@ export function pilotCandidates(directory) {
 function jobsFor(program, stage) {
   if (stage === 'pilot') return program.pilot;
   if (stage === 'pilot-recheck') return program.pilot_recheck;
+  if (stage === 'tail-cache-pilot') return program.tail_cache_pilot;
   if (stage === 'cache') return program.cache;
   if (stage === 'medium') return [...program.medium, ...program.no_context];
   if (stage === 'ultra') return program.ultra;
@@ -567,12 +613,12 @@ function jobsFor(program, stage) {
  * @param {object} extra
  * @returns {object}
  */
-function resultRow(dispatch, job, hold, extra) {
+function resultRow(dispatch, job, hold, extra, extraSecrets = []) {
   const scrubbed = {
     ...dispatch,
-    error_message: typeof dispatch.error_message === 'string' ? redactSecrets(dispatch.error_message) : dispatch.error_message,
+    error_message: typeof dispatch.error_message === 'string' ? scrubDiagnosticText(dispatch.error_message, extraSecrets) : dispatch.error_message,
     raw_provider_error: typeof dispatch.raw_provider_error === 'string'
-      ? redactSecrets(dispatch.raw_provider_error)
+      ? scrubDiagnosticText(dispatch.raw_provider_error, extraSecrets)
       : dispatch.raw_provider_error,
   };
   const grade = gradeAnswer(dispatch.parsed, job.expected_answer ?? null);
@@ -637,6 +683,28 @@ function resultRow(dispatch, job, hold, extra) {
 }
 
 /**
+ * @param {object} job
+ * @param {object} dispatch
+ * @param {number|null|undefined} pageCount
+ * @returns {string|null}
+ */
+export function mediumImageTokenFailure(job, dispatch, pageCount) {
+  const status = dispatch?.http_status;
+  if (job?.carrier !== 'vp8l' || job?.resolution !== 'MEDIA_RESOLUTION_MEDIUM'
+    || job?.route === 'openrouter' || !Number.isInteger(status) || status < 200 || status >= 300) return null;
+  const actual = dispatch?.usage?.image_tokens;
+  if (!Number.isInteger(pageCount) || pageCount <= 0) {
+    return `medium_image_tokens_missing_or_invalid_page_count_${String(pageCount)}`;
+  }
+  const base = MEDIUM_IMAGE_TOKENS_ALLOWED[0] * pageCount;
+  const step = MEDIUM_IMAGE_TOKENS_ALLOWED[1] - MEDIUM_IMAGE_TOKENS_ALLOWED[0];
+  const k = (actual - base) / step;
+  const valid = Number.isInteger(actual) && Number.isInteger(k) && k >= 0 && k <= pageCount;
+  return valid ? null
+    : `medium_image_tokens_expected_528_or_544_per_page_for_${pageCount}_pages_actual_${String(actual)}`;
+}
+
+/**
  * @param {object} row
  * @param {{ recordSpend: Function }} guard
  * @returns {void}
@@ -645,6 +713,34 @@ function book(guard, row) {
   if (row.observed_usd != null) guard.recordSpend({ at: row.at, observedUsd: row.observed_usd });
   else if (row.estimated_usd != null) guard.recordSpend({ at: row.at, estimatedUsd: row.estimated_usd });
   else guard.recordSpend({ at: row.at, heldUsd: row.held_usd ?? 0 });
+}
+
+function scrubForAppend(value, extraSecrets = []) {
+  if (typeof value === 'string') return scrubDiagnosticText(value, extraSecrets);
+  if (Array.isArray(value)) return value.map((item) => scrubForAppend(item, extraSecrets));
+  if (value != null && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, scrubForAppend(item, extraSecrets)]));
+  }
+  return value;
+}
+
+function resolveRunCredentials(jobs, options) {
+  const needsDirect = jobs.some((job) => job.route !== 'openrouter');
+  const needsOpenRouter = jobs.some((job) => job.route === 'openrouter');
+  const explicit = typeof options.apiKey === 'string' ? options.apiKey : '';
+  const env = needsOpenRouter || !explicit.trim() ? loadResearchEnv(options.envPath) : { GEMINI_API_KEY: '', OPENROUTER_KEY: '' };
+  const apiKey = explicit.trim() ? explicit : env.GEMINI_API_KEY;
+  if (needsDirect && (typeof apiKey !== 'string' || apiKey.trim().length === 0)) {
+    throw new Error('GEMINI_API_KEY is required for direct Google calls (preflight)');
+  }
+  if (needsOpenRouter && (typeof env.OPENROUTER_KEY !== 'string' || env.OPENROUTER_KEY.trim().length === 0)) {
+    throw new Error('OPENROUTER_KEY is required for OpenRouter calls (preflight)');
+  }
+  return {
+    apiKey,
+    extraSecrets: [apiKey, env.GEMINI_API_KEY, env.OPENROUTER_KEY, ...(options.extraSecrets ?? [])]
+      .filter((value) => typeof value === 'string' && value.length > 0),
+  };
 }
 
 /**
@@ -673,23 +769,123 @@ export async function runLive(options) {
   const clock = options.clock ?? Date.now;
   const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const program = await buildProgram(options.reps ?? 3);
-  const jobs = jobsFor(program, stage);
+  let jobs = jobsFor(program, stage);
   const journalPath = join(directory, JOURNALS[stage]);
-  for (const name of [JOURNALS.pilot, JOURNALS['pilot-recheck']]) {
+  for (const name of [JOURNALS.pilot, JOURNALS['pilot-recheck'], JOURNALS['tail-cache-pilot'], JOURNALS.cache]) {
     if (name === JOURNALS[stage]) continue;
     if (existsSync(`${join(directory, name)}.lock`)) throw new Error(`${name} is locked`);
   }
   return withJournalLock(journalPath, async () => {
     const journal = createJournal(journalPath);
     const records = journal.readAll();
+    const protectedCacheStage = stage === 'cache' || stage === 'tail-cache-pilot';
+    const credentials = resolveRunCredentials(jobs, options);
+    const renderCache = new Map();
+    if (protectedCacheStage && records.length === 0) await prepareCall(jobs[0], renderCache);
+    const appendEvent = (record) => {
+      const row = journal.append(scrubForAppend(record, credentials.extraSecrets));
+      records.push(row);
+      return row;
+    };
     if (records.some((row) => row.protocol && row.protocol !== PROTOCOL)) {
       throw new Error('journal belongs to another protocol');
     }
     if (stage === 'cache') {
-      const chosen = choosePilotGate(pilotCandidates(directory));
-      if (!chosen) {
-        const reasons = pilotCandidates(directory).map((item) => `${item.stage}:${item.gate.reasons.join('+') || 'none'}`);
-        throw new Error(`cache stage needs a passing pilot: ${reasons.join(' | ')}`);
+      const chosen = tailPilotCandidate(directory);
+      if (!chosen.gate.pass) {
+        throw new Error(`cache stage needs a passing fresh tail-cache-pilot: ${chosen.gate.reasons.join('+') || 'none'}`);
+      }
+      const admission = records.find((row) => row.event === 'cache_admission');
+      if (!admission && records.length > 0) throw new Error('cache journal has no pilot admission; refusing resume');
+      if (admission && (admission.pilot_latest_at !== chosen.at || admission.pilot_protocol_sha256 !== chosen.protocol_sha256)) {
+        throw new Error('cache admission does not match the dedicated tail-cache-pilot');
+      }
+      if (!admission) {
+        appendEvent({
+          event: 'cache_admission', wave: WAVE, protocol: PROTOCOL, stage,
+          pilot_stage: chosen.stage, pilot_journal: JOURNALS['tail-cache-pilot'],
+          pilot_latest_at: chosen.at, pilot_protocol_sha256: chosen.protocol_sha256,
+          freshness: 'dedicated_tail_journal_linked_before_first_cache_call', at: clock(),
+        });
+      }
+    }
+    if (protectedCacheStage) {
+      const closedAttempts = new Set(records.flatMap((row) => ['result', 'interrupted'].includes(row.event) && row.attempt_id
+        ? [row.attempt_id] : []));
+      for (const start of [...records]) {
+        if (start.event !== 'attempt_started' || closedAttempts.has(start.attempt_id)) continue;
+        appendEvent({
+          event: 'interrupted', wave: WAVE, protocol: PROTOCOL, stage,
+          cell_id: start.cell_id, group_id: start.group_id, origin_group_id: start.origin_group_id,
+          attempt_id: start.attempt_id, reason: 'interrupted_unknown_exchange',
+          observed_usd: null, estimated_usd: null, held_usd: start.planning_hold_usd ?? 0,
+          billing_unknown: true, at: clock(),
+        });
+        appendEvent({
+          event: 'interrupted_group', wave: WAVE, protocol: PROTOCOL, stage,
+          cell_id: start.cell_id, group_id: start.group_id, origin_group_id: start.origin_group_id,
+          reason: 'interrupted_unknown_exchange', at: clock(),
+        });
+        closedAttempts.add(start.attempt_id);
+      }
+    }
+    /** @type {Map<string, number>} */
+    const anchors = new Map();
+    for (const row of records) {
+      const stamp = row.successful_request_started_at;
+      if (row.event === 'result' && row.phase === 'warm' && row.ok === true && Number.isFinite(stamp)) {
+        anchors.set(row.group_id, stamp);
+      }
+    }
+    if (protectedCacheStage) {
+      let previousSignature = null;
+      for (let pass = 0; pass < 1_000; pass += 1) {
+        if (stage === 'cache') {
+          const restored = cacheJobsWithReplacements(program.cache, records, {
+            replaceInterruptedGroups: options.replaceInterruptedGroups === true,
+          });
+          if (restored.unreplaceable.length > 0) {
+            throw new Error(`interrupted non-TTL groups cannot be replaced: ${restored.unreplaceable.join(', ')}`);
+          }
+          if (restored.required_replacements.length > 0) {
+            throw new Error(`interrupted TTL groups require --replace-interrupted-groups: ${restored.required_replacements.join(', ')}`);
+          }
+          jobs = restored.jobs;
+        }
+        for (const row of records.filter((item) => item.event === 'group_started')) {
+          const member = jobs.find((job) => job.group_id === row.group_id);
+          if (member && (member.group_nonce !== row.group_nonce || member.group_salt !== row.group_salt)) {
+            throw new Error(`journal group identity mismatch: ${row.group_id}`);
+          }
+        }
+        const terminal = new Set(records.flatMap((row) => ['result', 'unsupported', 'window_missed', 'interrupted_ttl_expired']
+          .includes(row.event) ? [row.cell_id] : []));
+        for (const probe of jobs.filter((job) => job.phase === 'probe')) {
+          if (terminal.has(probe.cell_id)) continue;
+          const anchor = anchors.get(probe.group_id);
+          const warm = records.find((row) => row.event === 'result' && row.cell_id === probe.warm_cell_id);
+          if (anchor != null && clock() > anchor + probe.delay_ms + GAP_GRACE_MS) {
+            appendEvent({
+              event: 'interrupted_ttl_expired', wave: WAVE, protocol: PROTOCOL, stage,
+              cell_id: probe.cell_id, group_id: probe.group_id, origin_group_id: probe.origin_group_id,
+              warm_cell_id: probe.warm_cell_id, reason: 'stale_resume', at: clock(),
+            });
+          } else if (warm && warm.ok !== true
+            && !records.some((row) => row.event === 'interrupted_group' && row.group_id === probe.group_id)) {
+            appendEvent({
+              event: 'interrupted_group', wave: WAVE, protocol: PROTOCOL, stage,
+              cell_id: probe.cell_id, group_id: probe.group_id, origin_group_id: probe.origin_group_id,
+              warm_cell_id: probe.warm_cell_id, reason: 'warm_incomplete', at: clock(),
+            });
+          }
+        }
+        if (stage !== 'cache' && records.some((row) => ['interrupted', 'interrupted_group', 'interrupted_ttl_expired'].includes(row.event))) {
+          throw new Error('tail-cache-pilot is interrupted or expired; use a new journal directory for a fresh pilot');
+        }
+        const signature = jobs.map((job) => job.cell_id).sort().join('|');
+        if (signature === previousSignature) break;
+        previousSignature = signature;
+        if (pass === 999) throw new Error('TTL replacement restoration did not reach a fixed point');
       }
     }
     const guard = new DailyBudgetGuard({ now: clock });
@@ -699,15 +895,19 @@ export async function runLive(options) {
     if (formatStopped && options.allowFormatResume !== true) {
       throw new Error('format stop is in the journal; resume requires runLive({ allowFormatResume: true }) after the redacted diagnostic is accepted');
     }
+    const imageStopped = records.find((row) => row.event === 'stopped'
+      && String(row.reason ?? '').startsWith('medium_image_tokens_'));
+    const invalidImage = records.find((row) => row.event === 'result'
+      && mediumImageTokenFailure(row, row, row.page_count));
+    if (imageStopped || invalidImage) {
+      const reason = imageStopped?.reason ?? mediumImageTokenFailure(invalidImage, invalidImage, invalidImage?.page_count);
+      throw new Error(`medium image token guard is unresolved: ${reason}; cell=${invalidImage?.cell_id ?? 'unknown'}`);
+    }
     const done = new Set(records.flatMap((row) => {
-      if (row.event !== 'result' && row.event !== 'unsupported' && row.event !== 'window_missed') return [];
+      if (!['result', 'unsupported', 'window_missed', 'interrupted', 'interrupted_group', 'interrupted_ttl_expired'].includes(row.event)) return [];
       return [row.cell_id, row.logical_id].filter((id) => id != null);
     }));
     let pending = jobs.filter((job) => !done.has(job.cell_id));
-    /** @type {Map<string, number>} */
-    const anchors = new Map();
-    /** @type {Set<string>} */
-    const freshGroups = new Set();
     /** @type {Map<string, number>} */
     const observedMs = new Map();
     /** @type {{ start: number, end: number }[]} */
@@ -719,12 +919,6 @@ export async function runLive(options) {
       plannedArm.set(job.arm, (plannedArm.get(job.arm) ?? 0) + 1);
     }
     const durationOf = (job) => observedMs.get(job.carrier) ?? job.schedule_ms ?? slotMs(job.carrier === 'pdf' ? 'text' : job.carrier);
-    for (const row of records) {
-      const stamp = row.successful_request_started_at;
-      if (row.event === 'result' && row.phase === 'warm' && row.ok === true && Number.isFinite(stamp)) {
-        anchors.set(row.group_id, stamp);
-      }
-    }
     for (const job of pending) {
       if (job.phase !== 'probe') continue;
       const anchor = anchors.get(job.group_id);
@@ -733,7 +927,6 @@ export async function runLive(options) {
     }
     let lastStart = clock() - 8_000;
     let stopped = null;
-    const renderCache = new Map();
     for (let step = 0; step < 100_000 && pending.length > 0 && !stopped; step += 1) {
       const decision = chooseNext({
         pending,
@@ -743,46 +936,49 @@ export async function runLive(options) {
         committed,
         durationOf,
         byId,
-        freshGroups,
       });
       if (decision.type === 'wait') {
         const orphan = pending.find((item) => item.phase === 'probe'
           && !anchors.has(item.group_id)
           && !pending.some((candidate) => candidate.cell_id === item.warm_cell_id));
         if (orphan) {
-          journal.append({
-            event: 'window_missed',
+          appendEvent({
+            event: protectedCacheStage ? 'interrupted_group' : 'window_missed',
             wave: WAVE,
             protocol: PROTOCOL,
             stage,
             cell_id: orphan.cell_id,
             group_id: orphan.group_id,
+            origin_group_id: orphan.origin_group_id,
             reason: records.some((row) => row.cell_id === orphan.warm_cell_id) ? 'warm_incomplete' : 'missing_warm',
             at: clock(),
           });
           pending = pending.filter((item) => item.cell_id !== orphan.cell_id);
+          if (protectedCacheStage) stopped = `interrupted_group:${orphan.group_id}`;
           continue;
         }
         await sleep(decision.ms);
         continue;
       }
       if (decision.type === 'miss') {
-        journal.append({
-          event: 'window_missed',
+        appendEvent({
+          event: protectedCacheStage ? 'interrupted_ttl_expired' : 'window_missed',
           wave: WAVE,
           protocol: PROTOCOL,
           stage,
           cell_id: decision.job.cell_id,
           group_id: decision.job.group_id,
+          origin_group_id: decision.job.origin_group_id,
           reason: decision.reason ?? 'stale_resume',
           at: clock(),
         });
         pending = pending.filter((job) => job.cell_id !== decision.job.cell_id);
+        if (protectedCacheStage) stopped = `interrupted_ttl_expired:${decision.job.group_id}`;
         continue;
       }
       const job = decision.job;
       if (job.dispatch === false || job.support === 'unsupported') {
-        journal.append({
+        appendEvent({
           event: 'unsupported',
           wave: WAVE,
           protocol: PROTOCOL,
@@ -797,8 +993,8 @@ export async function runLive(options) {
         continue;
       }
       const hold = job.planning_usd ?? directUsd(textTokens(job.prefix_chars ?? job.question.length));
-      if (stage === 'pilot' || stage === 'pilot-recheck') {
-        const spent = journal.readAll().filter((row) => row.event === 'result')
+      if (stage === 'pilot' || stage === 'pilot-recheck' || stage === 'tail-cache-pilot') {
+        const spent = journal.readAll().filter((row) => row.event === 'result' || row.event === 'interrupted')
           .reduce((sum, row) => sum + (row.observed_usd ?? row.estimated_usd ?? row.held_usd ?? 0), 0);
         if (spent + hold > PILOT_CAP_USD) {
           stopped = 'pilot_cap';
@@ -806,6 +1002,27 @@ export async function runLive(options) {
         }
       }
       assertBudget(guard, hold);
+      const prepared = await prepareCall(job, renderCache);
+      if (protectedCacheStage && job.phase === 'warm'
+        && !records.some((row) => row.event === 'group_started' && row.group_id === job.group_id)) {
+        appendEvent({
+          event: 'group_started', wave: WAVE, protocol: PROTOCOL, stage,
+          group_id: job.group_id, group_nonce: job.group_nonce, group_salt: job.group_salt,
+          origin_group_id: job.origin_group_id, replacement_of: job.replacement_of,
+          group_generation: job.group_generation, canonical: job.canonical !== false,
+          warm_cell_id: job.cell_id, probe_cell_id: job.probe_cell_id,
+          delay_ms: job.delay_ms, prefix_seed: job.prefix_seed, at: clock(),
+        });
+      }
+      const attemptId = `${job.cell_id}.attempt.1`;
+      if (protectedCacheStage) {
+        appendEvent({
+          event: 'attempt_started', wave: WAVE, protocol: PROTOCOL, stage,
+          attempt_id: attemptId, cell_id: job.cell_id, group_id: job.group_id,
+          origin_group_id: job.origin_group_id, group_nonce: job.group_nonce,
+          planning_hold_usd: hold, at: clock(),
+        });
+      }
       lastStart = clock();
       const stamps = [];
       const fetchImpl = async (url, init) => {
@@ -813,7 +1030,6 @@ export async function runLive(options) {
         const base = options.fetchImpl ?? globalThis.fetch;
         return base(url, init);
       };
-      const prepared = await prepareCall(job, renderCache);
       const promptTokens = job.planning_prompt_tokens ?? textTokens(prepared.messages.reduce((n, turn) => n + turn.content.length, 0));
       const promptCharsEstimate = Math.ceil(promptTokens * PACING_CHARS_PER_TOKEN);
       const dispatch = job.route === 'openrouter'
@@ -839,11 +1055,12 @@ export async function runLive(options) {
           maxOutputTokens: 10_000,
           fetchImpl,
           envPath: options.envPath,
-          apiKey: options.apiKey,
+          apiKey: credentials.apiKey,
           syntheticConfirmed: true,
         });
-      const warm = records.concat(journal.readAll()).find((row) => row.cell_id === job.warm_cell_id && row.event === 'result');
-      const logical = prepared.contents ? logicalPrefixSha(prepared.system, prepared.contents) : null;
+      const warm = records.find((row) => row.cell_id === job.warm_cell_id && row.event === 'result');
+      const logical = prepared.contents ? logicalPrefixSha(prepared.system, prepared.contents)
+        : prepared.messages ? sharedLogicalPrefixSha256(prepared.messages) : null;
       const ackText = prepared.contents?.[1]?.parts?.map((part) => part.text ?? '').join('') ?? '';
       const equalPrefix = job.phase === 'probe' && warm ? logical === warm.logical_prefix_sha256 : null;
       const httpOk = dispatch.http_status >= 200 && dispatch.http_status < 300 && dispatch.ok === true;
@@ -854,7 +1071,14 @@ export async function runLive(options) {
         && job.retained_sha256 === warm.retained_sha256;
       const locus = suffixReplaced ? 'post_ack' : null;
       const completedAt = clock();
-      const row = journal.append(resultRow(dispatch, job, hold, {
+      const row = appendEvent(resultRow(dispatch, job, hold, {
+        attempt_id: protectedCacheStage ? attemptId : null,
+        group_nonce: job.group_nonce ?? null,
+        group_salt: job.group_salt ?? null,
+        origin_group_id: job.origin_group_id ?? job.group_id,
+        replacement_of: job.replacement_of ?? null,
+        group_generation: job.group_generation ?? 0,
+        canonical: job.canonical !== false,
         first_request_started_at: stamps[0] ?? null,
         final_request_started_at: stamps.at(-1) ?? null,
         successful_request_started_at: successfulAt,
@@ -881,30 +1105,30 @@ export async function runLive(options) {
         suffix_chars: job.suffix_chars ?? null,
         suffix_role: job.suffix_role ?? null,
         question_sha256: sha256Text(job.question),
-      }));
-      records.push(row);
+      }), credentials.extraSecrets);
       book(guard, row);
       if (successfulAt != null) observedMs.set(job.carrier, Math.max(8_000, completedAt - successfulAt));
       if (job.phase === 'warm' && successfulAt != null) {
         anchors.set(job.group_id, successfulAt);
-        freshGroups.add(job.group_id);
         const probe = byId.get(job.probe_cell_id);
         if (probe) committed.push({ start: successfulAt + job.delay_ms, end: successfulAt + job.delay_ms + durationOf(probe) });
       }
       pending = pending.filter((item) => item.cell_id !== job.cell_id);
       const status = row.http_status;
+      const imageFailure = mediumImageTokenFailure(job, dispatch, prepared.pageCount);
       const format = armFormat(records, job.arm, plannedArm.get(job.arm) ?? 1);
       if (row.invalid_format === true) {
         console.log(`format arm=${format.arm} n=${format.n} invalid=${format.invalid} rate=${format.rate} cell=${row.cell_id} http=${row.http_status}`);
       } else {
         console.log(`${stage} ${row.cell_id} http ${row.http_status} exact ${row.exact}`);
       }
-      if (status === 400 || status === 401 || status === 402 || status === 403 || row.should_stop_batch === true && status !== 429) {
+      if (imageFailure) stopped = imageFailure;
+      else if (status === 400 || status === 401 || status === 402 || status === 403 || row.should_stop_batch === true && status !== 429) {
         // * 429 is retried inside the client. A final 429 still stops the stage.
         stopped = `http_${status ?? 'stop'}`;
       } else if (status === 429) stopped = 'http_429';
       else if (format.stop) {
-        journal.append({
+        appendEvent({
           event: 'format_stop',
           wave: WAVE,
           protocol: PROTOCOL,
@@ -919,7 +1143,7 @@ export async function runLive(options) {
       }
     }
     if (stopped) {
-      journal.append({
+      appendEvent({
         event: 'stopped', wave: WAVE, protocol: PROTOCOL, stage, reason: stopped, at: clock(),
       });
     }
@@ -1158,16 +1382,21 @@ export async function main(argv = process.argv.slice(2)) {
     const program = await buildProgram(args.reps);
     const rows = createJournal(path).readAll();
     const jobs = jobsFor(program, args.stage);
-    const gate = args.stage === 'pilot' || args.stage === 'pilot-recheck' ? pilotGate(rows, jobs) : null;
+    const gate = ['pilot', 'pilot-recheck', 'tail-cache-pilot'].includes(args.stage) ? pilotGate(rows, jobs) : null;
     const includePilot = !['medium', 'ultra', 'pdf'].includes(args.stage);
     const candidates = includePilot ? pilotCandidates(args.directory) : [];
-    const selected = choosePilotGate(candidates);
+    const tailCandidate = args.stage === 'cache' ? tailPilotCandidate(args.directory) : null;
+    const tailAdmissionValid = args.stage === 'cache' && tailCandidate?.gate.pass && rows.some((row) => row.event === 'cache_admission'
+      && row.pilot_latest_at === tailCandidate.at && row.pilot_protocol_sha256 === tailCandidate.protocol_sha256);
+    const selected = args.stage === 'cache' ? (tailAdmissionValid ? tailCandidate : null) : choosePilotGate(candidates);
     const summary = summarizeRecords(rows, jobs, { routeCanCache: args.stage === 'cache' && selected != null });
     console.log(JSON.stringify({
       stage: args.stage,
       ...(includePilot ? {
         pass: gate?.pass ?? selected?.gate.pass ?? false,
-        reasons: gate?.reasons ?? selected?.gate.reasons ?? candidates.flatMap((item) => item.gate.reasons),
+        reasons: gate?.reasons ?? selected?.gate.reasons ?? (args.stage === 'cache'
+          ? [...(tailCandidate?.gate.reasons ?? ['missing_tail_cache_pilot']), ...(!tailAdmissionValid ? ['cache_admission_missing_or_mismatch'] : [])]
+          : candidates.flatMap((item) => item.gate.reasons)),
         delta_prompt_tokens: gate?.pair?.delta_prompt_tokens ?? selected?.gate.pair?.delta_prompt_tokens ?? null,
         actual_gap_ms: gate?.pair?.actual_gap_ms ?? selected?.gate.pair?.actual_gap_ms ?? null,
         cache_outcome: gate?.pair?.cache_outcome ?? selected?.gate.pair?.cache_outcome ?? null,
@@ -1192,6 +1421,7 @@ export async function main(argv = process.argv.slice(2)) {
     directory: args.directory,
     envPath: args.envPath,
     reps: args.reps,
+    replaceInterruptedGroups: args.replaceInterruptedGroups,
   });
   console.log(JSON.stringify({ stage: outcome.stage, stopped: outcome.stopped, journal: outcome.journal }));
 }
@@ -1209,7 +1439,7 @@ function isDirectCli() {
 
 if (isDirectCli()) {
   main().catch((error) => {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(scrubDiagnosticText(error instanceof Error ? error.message : String(error)));
     process.exitCode = 1;
   });
 }

@@ -1,10 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DailyBudgetGuard } from './budget-v5.mjs';
 import { createJournal, loadBudgetFromJournals } from './journal-v5.mjs';
-import { collectW2 } from './w2-report.mjs';
+import { collectW2, renderW2Report } from './w2-report.mjs';
 import {
   GAP_GRACE_MS,
   PILOT_CAP_USD,
@@ -14,19 +14,34 @@ import {
   pilotGate,
 } from './w2a-cache.mjs';
 import { PDF_CASES } from './w2a-direct-pdf.mjs';
+import { mediumCases, pageCount } from './w2a-direct-fixtures.mjs';
 import {
   JOURNALS,
   budgetJournalPaths,
+  buildProgram,
+  mediumImageTokenFailure,
   parseArgs,
   runLive,
 } from './w2a-direct.mjs';
 
 const FIXED_NOW = Date.parse('2031-03-04T12:00:00.000Z');
+const MEDIUM_NOW = FIXED_NOW + 86_400_000 + 120_000;
+let mediumTimeline = MEDIUM_NOW;
 const PACING_KEYS = ['V5_PACING_MIN_INTERVAL_MS', 'V5_PACING_TPM_LIMIT'];
 const originalPacing = Object.fromEntries(PACING_KEYS.map((key) => [key, process.env[key]]));
+const ownedTemporaryDirectories = new Set();
 
 function scratchDirectory() {
-  return mkdtempSync(join(process.env.AGENTRELAY_TEMP ?? tmpdir(), 'pxpipe-w2a-direct-test-'));
+  const configuredRelay = process.env.AGENTRELAY_TEMP;
+  const relayRoot = typeof configuredRelay === 'string' && configuredRelay.trim() ? configuredRelay : null;
+  const directory = mkdtempSync(join(relayRoot ?? tmpdir(), 'pxpipe-w2a-direct-test-'));
+  if (!relayRoot) ownedTemporaryDirectories.add(directory);
+  return directory;
+}
+
+function cleanupOwnedTemporaryDirectories() {
+  for (const directory of ownedTemporaryDirectories) rmSync(directory, { recursive: true, force: true });
+  ownedTemporaryDirectories.clear();
 }
 
 function syntheticEnv(directory) {
@@ -50,6 +65,57 @@ function directPayload(answer, { cached = null, prompt = 20_000 } = {}) {
       promptTokensDetails: [{ modality: 'TEXT', tokenCount: prompt }],
     },
   };
+}
+
+function mediumPayload(answer, { imageTokens = null, textTokens = 1_000, finishReason = 'STOP', blocked = false } = {}) {
+  const promptTokensDetails = [{ modality: 'TEXT', tokenCount: textTokens }];
+  if (imageTokens != null) promptTokensDetails.push({ modality: 'IMAGE', tokenCount: imageTokens });
+  return {
+    ...(blocked ? { promptFeedback: { blockReason: 'SAFETY' } } : {
+      candidates: [{ finishReason, content: { role: 'model', parts: [{ text: JSON.stringify({ answer }) }] } }],
+    }),
+    usageMetadata: {
+      promptTokenCount: textTokens + (imageTokens ?? 0),
+      candidatesTokenCount: 12,
+      thoughtsTokenCount: 3,
+      cachedContentTokenCount: 0,
+      promptTokensDetails,
+    },
+  };
+}
+
+function runMedium(directory, fetchImpl, { allowFormatResume, apiKey, startNow } = {}) {
+  let now = startNow ?? mediumTimeline;
+  mediumTimeline = Math.max(mediumTimeline, now);
+  vi.setSystemTime(now);
+  return runLive({
+    stage: 'medium',
+    directory,
+    envPath: syntheticEnv(directory),
+    fetchImpl,
+    clock: () => now,
+    sleep: async (ms) => {
+      now += ms;
+      mediumTimeline = Math.max(mediumTimeline, now);
+      vi.setSystemTime(now);
+    },
+    allowFormatResume,
+    apiKey,
+  });
+}
+
+async function seedNonMediumTerminals(directory) {
+  const program = await buildProgram();
+  const path = join(directory, JOURNALS.medium);
+  const journal = createJournal(path);
+  for (const job of [...program.medium, ...program.no_context]) {
+    if (job.resolution === 'MEDIA_RESOLUTION_MEDIUM') continue;
+    journal.append({
+      event: 'unsupported', cell_id: job.cell_id, logical_id: job.cell_id, arm: job.arm,
+      carrier: job.carrier, resolution: job.resolution, reason: 'outside_focused_medium_probe', at: FIXED_NOW,
+    });
+  }
+  return path;
 }
 
 function standardUsd(prompt, cached, completion, thoughts) {
@@ -117,6 +183,7 @@ afterEach(() => {
     if (originalPacing[key] === undefined) delete process.env[key];
     else process.env[key] = originalPacing[key];
   }
+  cleanupOwnedTemporaryDirectories();
 });
 
 describe('V5-W2A route-aware cache evidence', () => {
@@ -411,4 +478,368 @@ describe('V5-W2A real Direct runner with a mocked provider', () => {
     expect(results[1].queue_wait_ms).toBeLessThan(1000);
     expect(existsSync(join(directory, `${JOURNALS.pdf}.lock`))).toBe(false);
   });
+});
+
+
+describe('V5-W3-Tail Stage A real medium runner', () => {
+  // * Defect: a medium run must not silently use planning tokens, drop pages, skip ITT cells, or duplicate a resumed call.
+  it('runs all 148 real medium calls with 528/544 telemetry and produces a measured Gate A report', async () => {
+    const directory = scratchDirectory();
+    const program = await buildProgram();
+    const jobs = [...program.medium, ...program.no_context];
+    const jobById = new Map(jobs.map((job) => [job.cell_id, job]));
+    expect(jobs).toHaveLength(148);
+    expect(program.medium).toHaveLength(144);
+    expect(program.no_context).toHaveLength(4);
+    for (const arm of ['direct_medium_pure', 'direct_medium_fs', 'direct_low_fs', 'direct_high_fs', 'text_cold', 'text_bm25_top3']) {
+      expect(program.medium.filter((job) => job.arm === arm)).toHaveLength(24);
+    }
+
+    const expectedPages = new Map();
+    for (const source of mediumCases()) expectedPages.set(source.fixture_id, await pageCount(source.source, source.geometry));
+    expect(mediumCases().filter((source) => source.geometry === 'G3T_HOLLOW0')).toHaveLength(12);
+    expect(mediumCases().filter((source) => source.geometry === 'G3R')).toHaveLength(12);
+    const requests = [];
+    let mediumOrdinal = 0;
+    const fetchImpl = vi.fn(async (_url, init) => {
+      const body = JSON.parse(init.body);
+      const images = body.contents.flatMap((turn) => turn.parts)
+        .filter((part) => part.inlineData?.mimeType === 'image/webp');
+      expect(body.generationConfig).toMatchObject({
+        maxOutputTokens: 10_000,
+        thinkingConfig: { thinkingLevel: 'LOW' },
+      });
+      const n = images.length;
+      const resolution = n ? images[0].mediaResolution?.level ?? null : null;
+      expect(images.every((part) => part.mediaResolution?.level === resolution)).toBe(true);
+      expect(images.every((part) => Buffer.from(part.inlineData.data, 'base64').toString('ascii', 12, 16) === 'VP8L')).toBe(true);
+      let imageTokens = null;
+      let k = null;
+      if (resolution === 'MEDIA_RESOLUTION_MEDIUM') {
+        k = [0, Math.min(1, n), n][mediumOrdinal % 3];
+        mediumOrdinal += 1;
+        imageTokens = 528 * n + 16 * k;
+      } else if (resolution === 'MEDIA_RESOLUTION_LOW') imageTokens = 266 * n;
+      else if (resolution === 'MEDIA_RESOLUTION_HIGH') imageTokens = 1_081 * n;
+      else expect(n).toBe(0);
+      requests.push({ imageCount: n, resolution, imageTokens, k });
+      return jsonResponse(mediumPayload('', { imageTokens }));
+    });
+
+    const outcome = await runMedium(directory, fetchImpl);
+    const path = join(directory, JOURNALS.medium);
+    const rows = createJournal(path).readAll();
+    const results = rows.filter((row) => row.event === 'result');
+    expect(outcome.stopped).toBeNull();
+    expect(outcome.summary.results).toBe(148);
+    expect(fetchImpl).toHaveBeenCalledTimes(148);
+    expect(results).toHaveLength(148);
+    expect(new Set(results.map((row) => row.cell_id)).size).toBe(148);
+    expect(mediumOrdinal).toBe(48);
+    expect(rows.filter((row) => row.event === 'stopped')).toHaveLength(0);
+    expect(existsSync(`${path}.lock`)).toBe(false);
+    expect(existsSync(join(directory, JOURNALS.pilot))).toBe(false);
+
+    for (const [index, row] of results.entries()) {
+      const request = requests[index];
+      const job = jobById.get(row.cell_id);
+      expect(job).toBeDefined();
+      expect(request.resolution).toBe(job.resolution);
+      if (job.carrier === 'vp8l') {
+        const n = expectedPages.get(job.group_id);
+        expect(Number.isInteger(row.page_count)).toBe(true);
+        expect(row.page_count).toBe(n);
+        expect(request.imageCount).toBe(n);
+        expect(row.image_tokens).toBe(request.imageTokens);
+        expect(row.usage.image_tokens).toBe(request.imageTokens);
+        if (job.resolution === 'MEDIA_RESOLUTION_MEDIUM') {
+          expect(request.imageTokens).toBe(528 * n + 16 * request.k);
+          expect(request.k).toBeGreaterThanOrEqual(0);
+          expect(request.k).toBeLessThanOrEqual(n);
+        } else if (job.resolution === 'MEDIA_RESOLUTION_LOW') {
+          expect(request.imageTokens).toBe(266 * n);
+        } else expect(request.imageTokens).toBe(1_081 * n);
+      } else {
+        expect(request.imageCount).toBe(0);
+        expect(row.image_tokens).toBeNull();
+        expect(row.usage.image_tokens).toBeNull();
+      }
+    }
+
+    const beforeResume = readFileSync(path);
+    const resumed = await runMedium(directory, fetchImpl);
+    expect(resumed.stopped).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(148);
+    expect(readFileSync(path)).toEqual(beforeResume);
+    expect(existsSync(`${path}.lock`)).toBe(false);
+
+    const report = await collectW2(directory, 'medium');
+    expect(report.gate_a).toMatchObject({
+      data_status: 'MEASURED',
+      itt: { planned: 148, eligible: 148, finished: 148, missing: 0, incomplete: 0, unknown: 0 },
+      image_token_guard: { allowed: [528, 544], failures: [] },
+    });
+    const markdown = await renderW2Report(directory, 'medium');
+    expect(markdown).toContain('Gate A: ');
+    expect(markdown).toContain('VP8L_SURVIVES=');
+    expect(markdown).toContain('Stage D=');
+    expect(markdown).toContain('W4 raster=');
+    expect(markdown).toContain('direct_medium_pure');
+    expect(markdown).toContain('direct_medium_fs');
+  }, 120_000);
+
+  // * Defect: the first off-grid aggregate must stop before call three and remain poisonous even if its stopped row is lost.
+  it('fail-fast stops on the second medium token anomaly and fail-closed resume survives stopped-row loss and later valid history', async () => {
+    const directory = scratchDirectory();
+    const path = await seedNonMediumTerminals(directory);
+    const requests = [];
+    const fetchImpl = vi.fn(async (_url, init) => {
+      const body = JSON.parse(init.body);
+      const images = body.contents[0].parts.filter((part) => part.inlineData?.mimeType === 'image/webp');
+      expect(images.length).toBeGreaterThan(0);
+      const n = images.length;
+      requests.push({ n });
+      const imageTokens = 528 * n + (requests.length === 1 ? 0 : 8);
+      return jsonResponse(mediumPayload('', { imageTokens }));
+    });
+    const outcome = await runMedium(directory, fetchImpl);
+    const rows = createJournal(path).readAll();
+    const results = rows.filter((row) => row.event === 'result');
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(results).toHaveLength(2);
+    expect(requests.map((request) => request.n)).toEqual(results.map((row) => row.page_count));
+    expect(results[0].image_tokens).toBe(528 * requests[0].n);
+    expect(results[1].image_tokens).toBe(528 * requests[1].n + 8);
+    const expectedReason = `medium_image_tokens_expected_528_or_544_per_page_for_${requests[1].n}_pages_actual_${528 * requests[1].n + 8}`;
+    expect(outcome.stopped).toBe(expectedReason);
+    expect(rows.filter((row) => row.event === 'stopped')).toHaveLength(1);
+    expect(rows.at(-1)).toMatchObject({ event: 'stopped', reason: expectedReason });
+    expect(existsSync(`${path}.lock`)).toBe(false);
+
+    for (const allowFormatResume of [undefined, true]) {
+      const resumeFetch = vi.fn(async () => { throw new Error('unresolved image guard reached provider'); });
+      await expect(runMedium(directory, resumeFetch, { allowFormatResume })).rejects.toThrow(expectedReason);
+      expect(resumeFetch).not.toHaveBeenCalled();
+      expect(existsSync(`${path}.lock`)).toBe(false);
+    }
+
+    const report = await collectW2(directory, 'medium');
+    expect(report.gate_a).toMatchObject({
+      status: 'PARTIAL',
+      data_status: 'PARTIAL',
+      VP8L_SURVIVES: false,
+      stage_d_allowed: false,
+      w4_raster_allowed: false,
+      selected_arm: null,
+    });
+    expect(report.gate_a.image_token_guard.failures).toEqual([{
+      cell_id: results[1].cell_id,
+      reason: expectedReason,
+    }]);
+
+    const resultOnlyDirectory = scratchDirectory();
+    const resultOnlyPath = join(resultOnlyDirectory, JOURNALS.medium);
+    const journal = createJournal(resultOnlyPath);
+    const validN = requests[1].n;
+    const laterValid = {
+      ...results[1],
+      image_tokens: 544 * validN,
+      usage: { ...results[1].usage, image_tokens: 544 * validN },
+    };
+    for (const row of [results[0], results[1], laterValid]) journal.append(row);
+    const resultOnlyFetch = vi.fn(async () => { throw new Error('result-only invalid history reached provider'); });
+    await expect(runMedium(resultOnlyDirectory, resultOnlyFetch, { allowFormatResume: true })).rejects.toThrow(expectedReason);
+    expect(resultOnlyFetch).not.toHaveBeenCalled();
+    expect(existsSync(`${resultOnlyPath}.lock`)).toBe(false);
+    const resultOnlyReport = await collectW2(resultOnlyDirectory, 'medium');
+    expect(resultOnlyReport.gate_a.image_token_guard.failures).toContainEqual({
+      cell_id: results[1].cell_id,
+      reason: expectedReason,
+    });
+  }, 120_000);
+
+  // * Defect: HTTP 200 without IMAGE telemetry is not a zero-token observation and cannot be resumed as a valid cell.
+  it('stops after the first medium response with missing IMAGE modality and blocks resume', async () => {
+    const directory = scratchDirectory();
+    const path = await seedNonMediumTerminals(directory);
+    const fetchImpl = vi.fn(async () => jsonResponse(mediumPayload('', { imageTokens: null })));
+    const outcome = await runMedium(directory, fetchImpl);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(outcome.stopped).toMatch(/^medium_image_tokens_.*actual_null$/u);
+    const rows = createJournal(path).readAll();
+    expect(rows.filter((row) => row.event === 'result')).toHaveLength(1);
+    expect(rows.at(-1)).toMatchObject({ event: 'stopped', reason: outcome.stopped });
+    expect(existsSync(`${path}.lock`)).toBe(false);
+    const resumeFetch = vi.fn(async () => { throw new Error('missing modality reached provider on resume'); });
+    await expect(runMedium(directory, resumeFetch, { allowFormatResume: true })).rejects.toThrow(outcome.stopped);
+    expect(resumeFetch).not.toHaveBeenCalled();
+    expect(existsSync(`${path}.lock`)).toBe(false);
+    const report = await collectW2(directory, 'medium');
+    expect(report.gate_a.data_status).toBe('PARTIAL');
+    expect(report.gate_a.image_token_guard.failures).toHaveLength(1);
+    expect(report.gate_a.image_token_guard.failures[0].reason).toBe(outcome.stopped);
+  }, 120_000);
+
+  // * Defect: a fatal HTTP response must win over the image guard and secrets must not leak into the physical journal.
+  it('stops medium on redacted HTTP 403 without usage and releases the lock', async () => {
+    const directory = scratchDirectory();
+    const path = await seedNonMediumTerminals(directory);
+    const values = [
+      'AIzaSyntheticMediumKey1234567890',
+      'usr-medium-sensitive-001',
+      'acct-medium-sensitive-002',
+      'prj-medium-sensitive-003',
+    ];
+    const payload = {
+      error: {
+        code: 403,
+        message: `user_id=${values[1]}; account_id=${values[2]}; project_id=${values[3]}; credential=${values[0]}`,
+        details: JSON.stringify({ nested: { user_id: values[1], account_id: values[2], project_id: values[3] } }),
+      },
+    };
+    const fetchImpl = vi.fn(async () => jsonResponse(payload, 403));
+    const outcome = await runMedium(directory, fetchImpl, { apiKey: values[0] });
+    const archived = readFileSync(path, 'utf8');
+    expect(outcome.stopped).toBe('http_403');
+    expect(outcome.stopped).not.toContain('medium_image_tokens');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(existsSync(`${path}.lock`)).toBe(false);
+    for (const value of values) expect(archived).not.toContain(value);
+    expect(archived).toContain('[REDACTED_SECRET]');
+    const rows = createJournal(path).readAll();
+    expect(rows.filter((row) => row.event === 'result')).toHaveLength(1);
+    expect(rows.at(-1)).toMatchObject({ event: 'stopped', reason: 'http_403' });
+  }, 120_000);
+
+  // * Defect: pre-dispatch budget rejection must not spend, append a fake stop, or strand the writer lock.
+  it('rejects medium before fetch at the same-UTC-day $40 soft stop and cleans the lock', async () => {
+    const directory = scratchDirectory();
+    createJournal(join(directory, JOURNALS.pilot)).append({
+      event: 'result',
+      cell_id: 'synthetic-prior-day-spend',
+      at: FIXED_NOW,
+      observed_usd: null,
+      estimated_usd: 40,
+    });
+    const fetchImpl = vi.fn(async () => { throw new Error('daily soft stop reached provider'); });
+    await expect(runMedium(directory, fetchImpl, { startNow: FIXED_NOW })).rejects.toThrow('daily_soft_stop_reached');
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(existsSync(join(directory, `${JOURNALS.medium}.lock`))).toBe(false);
+    expect(createJournal(join(directory, JOURNALS.medium)).readAll()).toEqual([]);
+  }, 120_000);
+});
+
+describe('V5-W3-Tail medium image arithmetic', () => {
+  const job = { carrier: 'vp8l', resolution: 'MEDIA_RESOLUTION_MEDIUM', route: 'direct-google' };
+  const dispatch = (imageTokens, status = 200) => ({ http_status: status, usage: { image_tokens: imageTokens } });
+
+  // * Defect: off-grid values, fractional pages, another resolution's tariff, and non-numeric telemetry must not pass as 528/544.
+  it('accepts exactly 528*N+16*k for integer k in 0..N and rejects dense off-grid values', () => {
+    const valid = new Map([
+      [1, [528, 544]],
+      [2, [1_056, 1_072, 1_088]],
+      [3, [1_584, 1_600, 1_616, 1_632]],
+    ]);
+    const invalid = new Map([
+      [1, [512, 527, 536, 545, 560, 266, 1_081, 0, -528]],
+      [2, [528, 544, 1_040, 1_064, 1_096, 1_104]],
+      [3, [1_568, 1_592, 1_648]],
+    ]);
+    for (const [n, values] of valid) for (const imageTokens of values) {
+      expect(mediumImageTokenFailure(job, dispatch(imageTokens), n), `N=${n} image=${imageTokens}`).toBeNull();
+    }
+    for (const [n, values] of invalid) for (const imageTokens of values) {
+      expect(mediumImageTokenFailure(job, dispatch(imageTokens), n), `N=${n} image=${imageTokens}`)
+        .toContain(`medium_image_tokens_expected_528_or_544_per_page_for_${n}_pages_actual_`);
+    }
+    for (const imageTokens of [null, undefined, NaN, Infinity, '528', 528.5, true]) {
+      expect(mediumImageTokenFailure(job, dispatch(imageTokens), 1)).toContain('medium_image_tokens_expected_528_or_544_per_page_for_1_pages_actual_');
+    }
+  });
+
+  // * Defect: a token total cannot repair missing or non-integral physical page provenance.
+  it('rejects every invalid page count before considering otherwise valid token totals', () => {
+    for (const pages of [0, -1, 1.5, null, undefined, '2', NaN, Infinity]) {
+      expect(mediumImageTokenFailure(job, dispatch(1_056), pages))
+        .toBe(`medium_image_tokens_missing_or_invalid_page_count_${String(pages)}`);
+    }
+  });
+
+  // * Defect: the medium Direct guard must not invent failures for text, other resolutions/routes, or non-2xx HTTP outcomes.
+  it('excludes non-medium, non-Direct, and non-2xx evidence even with null image and page telemetry', () => {
+    for (const resolution of ['MEDIA_RESOLUTION_LOW', 'MEDIA_RESOLUTION_HIGH', 'MEDIA_RESOLUTION_ULTRA_HIGH', null]) {
+      expect(mediumImageTokenFailure({ ...job, resolution }, dispatch(null), null)).toBeNull();
+    }
+    expect(mediumImageTokenFailure({ ...job, carrier: 'text' }, dispatch(null), null)).toBeNull();
+    expect(mediumImageTokenFailure({ ...job, route: 'openrouter' }, dispatch(null), null)).toBeNull();
+    for (const httpStatus of [199, 300, 403, 429, 500, null]) {
+      expect(mediumImageTokenFailure(job, dispatch(null, httpStatus), null)).toBeNull();
+    }
+  });
+});
+
+describe('V5-W3-Tail suspicious runner probes', () => {
+  // * Defect: cleanup must never turn an empty relay variable into a CWD-relative mkdir/rm, and relay-owned dirs must survive test cleanup.
+  it('cleans only owned system-temp dirs for unset/empty AGENTRELAY_TEMP and preserves relay contents', () => {
+    const originalRelay = process.env.AGENTRELAY_TEMP;
+    const outer = mkdtempSync(join(tmpdir(), 'pxpipe-w2a-relay-probe-'));
+    try {
+      delete process.env.AGENTRELAY_TEMP;
+      const unsetDirectory = scratchDirectory();
+      process.env.AGENTRELAY_TEMP = '';
+      const emptyDirectory = scratchDirectory();
+      for (const directory of [unsetDirectory, emptyDirectory]) {
+        expect(dirname(directory)).toBe(tmpdir());
+        expect(directory.startsWith(process.cwd())).toBe(false);
+        expect(ownedTemporaryDirectories.has(directory)).toBe(true);
+      }
+
+      const relay = join(outer, 'relay');
+      mkdirSync(relay);
+      process.env.AGENTRELAY_TEMP = relay;
+      const relayDirectory = scratchDirectory();
+      expect(dirname(relayDirectory)).toBe(relay);
+      expect(ownedTemporaryDirectories.has(relayDirectory)).toBe(false);
+      cleanupOwnedTemporaryDirectories();
+      expect(existsSync(unsetDirectory)).toBe(false);
+      expect(existsSync(emptyDirectory)).toBe(false);
+      expect(existsSync(relayDirectory)).toBe(true);
+    } finally {
+      if (originalRelay === undefined) delete process.env.AGENTRELAY_TEMP;
+      else process.env.AGENTRELAY_TEMP = originalRelay;
+      rmSync(outer, { recursive: true, force: true });
+    }
+  });
+
+  // * Defect: a provider non-ok outcome with valid IMAGE telemetry is an ITT failure, while missing telemetry must still fail closed.
+  it.each([
+    { kind: 'MAX_TOKENS', missingImage: false, expectedCalls: 2, expectedStop: 'http_403' },
+    { kind: 'MAX_TOKENS', missingImage: true, expectedCalls: 1, expectedStop: 'medium_image_tokens_' },
+    { kind: 'block', missingImage: false, expectedCalls: 2, expectedStop: 'http_403' },
+    { kind: 'block', missingImage: true, expectedCalls: 1, expectedStop: 'medium_image_tokens_' },
+  ])('distinguishes $kind valid versus missing IMAGE telemetry', async ({ kind, missingImage, expectedCalls, expectedStop }) => {
+    const directory = scratchDirectory();
+    const path = await seedNonMediumTerminals(directory);
+    const fetchImpl = vi.fn(async (_url, init) => {
+      if (fetchImpl.mock.calls.length > 1) return jsonResponse({ error: { code: 403, message: 'synthetic probe terminator' } }, 403);
+      const body = JSON.parse(init.body);
+      const n = body.contents[0].parts.filter((part) => part.inlineData?.mimeType === 'image/webp').length;
+      expect(n).toBeGreaterThan(0);
+      return jsonResponse(mediumPayload('', {
+        imageTokens: missingImage ? null : 528 * n,
+        finishReason: kind === 'MAX_TOKENS' ? 'MAX_TOKENS' : 'STOP',
+        blocked: kind === 'block',
+      }));
+    });
+    const outcome = await runMedium(directory, fetchImpl);
+    const rows = createJournal(path).readAll();
+    expect(fetchImpl).toHaveBeenCalledTimes(expectedCalls);
+    expect(rows.find((row) => row.event === 'result')?.ok).toBe(false);
+    if (expectedStop === 'http_403') expect(outcome.stopped).toBe('http_403');
+    else expect(outcome.stopped).toContain(expectedStop);
+    expect(existsSync(`${path}.lock`)).toBe(false);
+    const report = await collectW2(directory, 'medium');
+    if (missingImage) expect(report.gate_a.image_token_guard.failures).toHaveLength(1);
+    else expect(report.gate_a.image_token_guard.failures).toEqual([]);
+  }, 120_000);
 });

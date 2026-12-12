@@ -7,7 +7,14 @@ import { exactMcNemar, pairedBootstrapMeanCi } from '../v3/p0-audit.mjs';
 import { pairedScoreBounds } from '../v4/w1-pairs.mjs';
 import { createJournal } from './journal-v5.mjs';
 import { parseModelJson } from './json-parse.mjs';
-import { JOURNALS as DIRECT, buildProgram as directProgram, summarizeRecords } from './w2a-direct.mjs';
+import {
+  JOURNALS as DIRECT,
+  MEDIUM_IMAGE_TOKENS_ALLOWED,
+  buildProgram as directProgram,
+  mediumImageTokenFailure,
+  summarizeRecords,
+  tailPilotCandidate,
+} from './w2a-direct.mjs';
 import { choosePilotGate, directCacheReading, pilotGate, PLANNING_FLOOR, TOKEN_DELTA_MAX, TTL_DELAYS_MIN } from './w2a-cache.mjs';
 import { JOURNALS as OPTICS, HERE, buildProgram as opticsProgram, isMiraReading, scoreOpticalValues } from './w2a-optics.mjs';
 
@@ -24,6 +31,13 @@ const groupId = (c) => c.group_id;
 const status = (s) => s.eligible === 0 ? (s.ineligible ? 'INELIGIBLE' : 'UNSUPPORTED') :
   !s.started && !s.finished ? 'UNRUN' : s.finished < s.eligible ? 'PARTIAL' :
   s.unsupported === s.eligible ? 'UNSUPPORTED' : 'MEASURED';
+const GATE_A_ARMS = Object.freeze(['direct_medium_pure', 'direct_medium_fs']);
+const GATE_A_TEXT_CONTROL = 'text_cold';
+const GATE_A_COST_CONTROL = 'text_bm25_top3';
+const GATE_A_PLANNED_CELLS = 148;
+const GATE_A_PLANNED_PER_ARM = 24;
+const GATE_A_NI_MARGIN = -0.03;
+const GATE_A_MIN_SAVING = 0.30;
 
 function coverage(xs) {
   const values = known(xs);
@@ -50,12 +64,14 @@ function projectResult(job, row) {
 
 export function cell(job, records) {
   const physical = records.filter((r) => r.event === 'result');
-  const last = records.findLast((r) => ['result', 'start', 'interrupted', 'ineligible', 'window_missed', 'unsupported'].includes(r.event));
+  const last = records.findLast((r) => ['result', 'start', 'attempt_started', 'interrupted', 'interrupted_group',
+    'interrupted_ttl_expired', 'ineligible', 'window_missed', 'unsupported'].includes(r.event));
   const result = last?.event === 'result' && !last.next_leg ? projectResult(job, last) : null;
   const f = job.fixture;
   const ineligible = Boolean(job.screen_reason) || last?.event === 'ineligible';
   const unsupported = !ineligible && (last ? last.event === 'unsupported' : job.dispatch === false || job.support === 'unsupported');
-  const unknownExchange = last?.event === 'interrupted' || last?.event === 'start';
+  const unknownExchange = records.some((row) => row.event === 'interrupted')
+    || last?.event === 'start' || last?.event === 'attempt_started';
   return { id: job.cell_id, group_id: job.group_id, cluster: job.suite === 'ultra' ? job.group_id : job.cluster,
     arm: job.arm, variant: f?.variant ?? job.family ?? job.series ?? job.suite, treatment: f?.kind,
     size: f?.width ? f.width + '×' + f.height : null, count: f?.count ?? job.page_count ?? (f?.kind === 'depth' ? f.pages.length : null),
@@ -156,8 +172,233 @@ export function paired(stage, cells, arm, baseline) {
     bounds: complete === clusters.size ? pairedScoreBounds(...counts) : null };
 }
 
+export function gateA(cells, pairs = comparisons('medium', cells)) {
+  const all = metrics(cells);
+  let dataStatus = status(all);
+  if (dataStatus === 'MEASURED' && (all.planned !== GATE_A_PLANNED_CELLS || all.eligible !== GATE_A_PLANNED_CELLS)) {
+    dataStatus = 'INCONCLUSIVE';
+  }
+  const invalidImageTokens = cells.flatMap((c) => c.physical.flatMap((row) => {
+    const reason = mediumImageTokenFailure({ ...c, route: row.route }, row, row.page_count);
+    return reason ? [{ cell_id: c.id, reason }] : [];
+  }));
+  const textControl = metrics(cells.filter((c) => c.arm === GATE_A_TEXT_CONTROL));
+  const costControl = metrics(cells.filter((c) => c.arm === GATE_A_COST_CONTROL));
+  const pairFor = (arm, baseline) => pairs.find((p) => p.arm === arm && p.baseline === baseline)
+    ?? paired('medium', cells, arm, baseline);
+  const candidates = GATE_A_ARMS.map((arm) => {
+    const candidateCells = cells.filter((c) => c.arm === arm);
+    const candidate = metrics(candidateCells);
+    const accuracyPair = pairFor(arm, GATE_A_TEXT_CONTROL);
+    const costPair = pairFor(arm, GATE_A_COST_CONTROL);
+    const plannedClusters = new Set(candidateCells.filter((c) => !c.ineligible).map((c) => c.cluster)).size;
+    const pairComplete = (p) => plannedClusters > 0 && p?.planned_clusters === plannedClusters && p.complete === plannedClusters;
+    const armsComplete = [candidate, textControl, costControl].every((m) => m.planned === GATE_A_PLANNED_PER_ARM
+      && m.eligible === GATE_A_PLANNED_PER_ARM && m.finished === GATE_A_PLANNED_PER_ARM && Number.isFinite(m.exact_itt));
+    const accuracyComplete = armsComplete && pairComplete(accuracyPair) && accuracyPair.bounds != null;
+    const accuracyStatus = accuracyComplete
+      ? accuracyPair.bounds.lower_onesided_95 >= GATE_A_NI_MARGIN ? 'PASS'
+        : accuracyPair.bounds.upper_onesided_95 < GATE_A_NI_MARGIN ? 'FAIL' : 'INCONCLUSIVE'
+      : dataStatus === 'MEASURED' ? 'INCONCLUSIVE' : dataStatus;
+    const costComplete = armsComplete && pairComplete(costPair)
+      && Number.isFinite(costPair.cost_per_solved_fixture) && Number.isFinite(costPair.baseline_cost_per_solved_fixture)
+      && Number.isFinite(costPair.saving);
+    const costStatus = costComplete
+      ? costPair.saving < 0 ? 'FAIL' : costPair.saving >= GATE_A_MIN_SAVING ? 'PASS' : 'INCONCLUSIVE'
+      : dataStatus === 'MEASURED' ? 'INCONCLUSIVE' : dataStatus;
+    const validData = dataStatus === 'MEASURED' && all.unknown === 0 && invalidImageTokens.length === 0;
+    const candidateStatus = dataStatus !== 'MEASURED' ? dataStatus : !validData ? 'INCONCLUSIVE'
+      : accuracyStatus === 'PASS' && costStatus === 'PASS' ? 'PASS'
+        : costStatus === 'FAIL' ? 'FAIL_COST'
+          : accuracyStatus === 'FAIL' ? 'FAIL_ACCURACY' : 'INCONCLUSIVE';
+    return {
+      arm,
+      status: candidateStatus,
+      accuracy: {
+        status: accuracyStatus,
+        baseline: GATE_A_TEXT_CONTROL,
+        complete_itt: accuracyComplete,
+        planned_clusters: accuracyPair?.planned_clusters ?? 0,
+        complete_clusters: accuracyPair?.complete ?? 0,
+        candidate_exact_itt: candidate.exact_itt,
+        baseline_exact_itt: textControl.exact_itt,
+        delta: accuracyPair?.bounds?.difference ?? null,
+        lower_onesided_95: accuracyPair?.bounds?.lower_onesided_95 ?? null,
+        upper_onesided_95: accuracyPair?.bounds?.upper_onesided_95 ?? null,
+      },
+      cost: {
+        status: costStatus,
+        baseline: GATE_A_COST_CONTROL,
+        complete_itt: costComplete,
+        planned_clusters: costPair?.planned_clusters ?? 0,
+        complete_clusters: costPair?.complete ?? 0,
+        candidate_cost_per_solved_fixture: costPair?.cost_per_solved_fixture ?? null,
+        baseline_cost_per_solved_fixture: costPair?.baseline_cost_per_solved_fixture ?? null,
+        saving: costPair?.saving ?? null,
+      },
+    };
+  });
+  const validData = dataStatus === 'MEASURED' && all.unknown === 0 && invalidImageTokens.length === 0;
+  let decision = dataStatus;
+  if (dataStatus === 'MEASURED') {
+    if (!validData) decision = 'INCONCLUSIVE';
+    else if (candidates.some((c) => c.status === 'PASS')) decision = 'PASS';
+    else if (candidates.every((c) => c.accuracy.status === 'FAIL')) decision = 'FAIL_ACCURACY';
+    else if (candidates.every((c) => ['FAIL_ACCURACY', 'FAIL_COST'].includes(c.status))) decision = 'FAIL_COST';
+    else decision = 'INCONCLUSIVE';
+  }
+  const selectedArm = decision === 'PASS' ? candidates.find((c) => c.status === 'PASS')?.arm ?? null : null;
+  const reasons = decision === 'UNRUN' ? ['medium_unrun']
+    : decision === 'PARTIAL' ? ['medium_incomplete_itt']
+      : decision === 'PASS' ? [`pass:${selectedArm}`]
+        : decision === 'FAIL_ACCURACY' ? ['both_candidates_fail_accuracy']
+          : decision === 'FAIL_COST' ? ['no_noninferior_candidate_has_net_saving']
+            : [
+              ...(all.planned !== GATE_A_PLANNED_CELLS || all.eligible !== GATE_A_PLANNED_CELLS
+                ? ['medium_plan_or_itt_invalid'] : []),
+              ...(all.unknown ? ['medium_unknown_exchange_or_cost'] : []),
+              ...(invalidImageTokens.length ? ['medium_image_token_guard_failure'] : []),
+              ...candidates.flatMap((c) => [
+                ...(c.accuracy.status === 'INCONCLUSIVE' ? [`${c.arm}:accuracy_inconclusive`] : []),
+                ...(c.cost.status === 'INCONCLUSIVE' ? [`${c.arm}:cost_inconclusive`] : []),
+              ]),
+            ];
+  return {
+    stage: 'medium',
+    status: decision,
+    data_status: dataStatus,
+    VP8L_SURVIVES: decision === 'PASS',
+    stage_d_allowed: decision === 'PASS',
+    w4_raster_allowed: decision === 'PASS',
+    selected_arm: selectedArm,
+    candidate_arms: [...GATE_A_ARMS],
+    non_inferiority_margin: GATE_A_NI_MARGIN,
+    minimum_net_saving: GATE_A_MIN_SAVING,
+    planned_cells: GATE_A_PLANNED_CELLS,
+    itt: {
+      planned: all.planned,
+      eligible: all.eligible,
+      finished: all.finished,
+      missing: all.missing,
+      incomplete: all.incomplete,
+      unknown: all.unknown,
+    },
+    image_token_guard: { allowed: [...MEDIUM_IMAGE_TOKENS_ALLOWED], failures: invalidImageTokens },
+    reasons: reasons.length ? reasons : ['gate_inconclusive'],
+    candidates,
+  };
+}
+
+export function gateB(records, jobs, tailPilot) {
+  const ids = new Set(jobs.map((job) => job.cell_id));
+  const canonicalRecords = records.filter((row) => row.cell_id == null || ids.has(row.cell_id));
+  const terminalEvents = new Set(['result', 'unsupported', 'window_missed', 'interrupted', 'interrupted_group', 'interrupted_ttl_expired']);
+  const terminal = new Set(canonicalRecords.flatMap((row) => terminalEvents.has(row.event) ? [row.cell_id] : []));
+  const closedAttempts = new Set(canonicalRecords.flatMap((row) => ['result', 'interrupted'].includes(row.event) && row.attempt_id
+    ? [row.attempt_id] : []));
+  const hasUnresolved = canonicalRecords.some((row) => ['interrupted', 'interrupted_group', 'interrupted_ttl_expired', 'window_missed']
+    .includes(row.event) || (row.event === 'attempt_started' && !closedAttempts.has(row.attempt_id)));
+  const started = jobs.some((job) => canonicalRecords.some((row) => row.cell_id === job.cell_id
+    && ['result', 'start', 'attempt_started', ...terminalEvents].includes(row.event)));
+  const admission = records.find((row) => row.event === 'cache_admission');
+  const admissionValid = tailPilot?.gate?.pass === true
+    && admission?.pilot_stage === 'tail-cache-pilot'
+    && admission?.pilot_latest_at === tailPilot.at
+    && admission?.pilot_protocol_sha256 === tailPilot.protocol_sha256;
+  const summary = summarizeRecords(canonicalRecords, jobs, { routeCanCache: admissionValid });
+  const successfulKnownBilling = (row) => row?.ok === true && Number.isInteger(row.http_status)
+    && row.http_status >= 200 && row.http_status < 300 && row.billing_unknown !== true
+    && Number.isFinite(row.observed_usd ?? row.estimated_usd);
+  const carrierPairs = summary.pairs.filter((pair) => pair.probe.series === 'carrier_control');
+  const carrierControlsValid = carrierPairs.length === 1 && carrierPairs.every((pair) => pair.comparable
+    && successfulKnownBilling(canonicalRecords.find((row) => row.event === 'result' && row.cell_id === pair.probe.warm_cell_id))
+    && successfulKnownBilling(canonicalRecords.find((row) => row.event === 'result' && row.cell_id === pair.probe.cell_id)));
+  const complete = !hasUnresolved && carrierControlsValid && jobs.every((job) => terminal.has(job.cell_id));
+  const dataStatus = complete ? 'MEASURED' : started ? 'PARTIAL' : 'UNRUN';
+  const ttlPairs = summary.pairs.filter((pair) => pair.probe.series === 'ttl');
+  const partialPairs = summary.pairs.filter((pair) => pair.probe.series === 'partial');
+  const controlsValid = summary.controls.every((control) => {
+    if (control.outcome === 'missing') return dataStatus !== 'MEASURED';
+    if (control.series === 'short_control') return control.outcome === 'below_floor_sentinel';
+    return control.outcome === 'cold_no_hit';
+  });
+  const duplicateIds = [...groups(canonicalRecords.filter((row) => row.event === 'result'), (row) => row.cell_id)]
+    .filter(([, rows]) => rows.length > 1).map(([id]) => id);
+  const carrierEvidence = {};
+  for (const carrier of ['text', 'vp8l']) {
+    const pairs = ttlPairs.filter((pair) => pair.probe.carrier === carrier);
+    const byDelay = Object.fromEntries(TTL_DELAYS_MIN.map((delay) => {
+      const atDelay = pairs.filter((pair) => pair.probe.delay_min === delay);
+      return [delay, {
+        planned: atDelay.length,
+        comparable: atDelay.filter((pair) => pair.comparable).length,
+        outcomes: atDelay.map((pair) => pair.cache_outcome),
+        pool_shifts: atDelay.map((pair) => pair.pool_shift),
+      }];
+    }));
+    const expectedPairs = jobs.filter((job) => job.series === 'ttl' && job.phase === 'probe' && job.carrier === carrier).length;
+    const allComparable = expectedPairs > 0 && pairs.length === expectedPairs && pairs.every((pair) => pair.comparable)
+      && TTL_DELAYS_MIN.every((delay) => pairs.filter((pair) => pair.probe.delay_min === delay).length === expectedPairs / TTL_DELAYS_MIN.length);
+    const outcomesAt = (delay) => pairs.filter((pair) => pair.probe.delay_min === delay).map((pair) => pair.cache_outcome);
+    const shortTtl = allComparable && [1, 3].every((delay) => outcomesAt(delay).every((outcome) => outcome === 'hit'))
+      && [5, 10, 30].every((delay) => outcomesAt(delay).every((outcome) => outcome === 'ttl_miss'));
+    const persistentThroughTen = [1, 3, 5, 10].every((delay) => outcomesAt(delay).every((outcome) => outcome === 'hit'))
+      && outcomesAt(30).every((outcome) => outcome === 'ttl_miss');
+    const longTtl = allComparable && (persistentThroughTen
+      || TTL_DELAYS_MIN.every((delay) => outcomesAt(delay).every((outcome) => outcome === 'hit')));
+    const status = !admissionValid || dataStatus !== 'MEASURED' || !allComparable || !controlsValid
+      || !carrierControlsValid || duplicateIds.length > 0
+      ? dataStatus === 'UNRUN' ? 'UNRUN' : dataStatus === 'PARTIAL' ? 'PARTIAL' : 'INCONCLUSIVE'
+      : shortTtl ? 'LE_4M' : longTtl ? 'DIRECT_TTL_10_30M' : 'INCONCLUSIVE';
+    carrierEvidence[carrier] = { status, comparable: pairs.filter((pair) => pair.comparable).length, planned: pairs.length, by_delay: byDelay };
+  }
+  const partialValid = partialPairs.length === 2 && partialPairs.every((pair) => pair.comparable);
+  const carrierStatuses = Object.values(carrierEvidence).map((item) => item.status);
+  let decision = dataStatus;
+  if (dataStatus === 'MEASURED') {
+    if (!admissionValid || !controlsValid || !carrierControlsValid || !partialValid || duplicateIds.length > 0) decision = 'INCONCLUSIVE';
+    else if (carrierStatuses.every((value) => value === 'LE_4M')) decision = 'LE_4M';
+    else if (carrierStatuses.every((value) => value === 'DIRECT_TTL_10_30M')) decision = 'DIRECT_TTL_10_30M';
+    else decision = 'INCONCLUSIVE';
+  }
+  const reasons = [
+    ...(dataStatus === 'UNRUN' ? ['cache_unrun'] : []),
+    ...(dataStatus === 'PARTIAL' ? ['cache_incomplete_canonical_plan'] : []),
+    ...(!admissionValid ? ['fresh_tail_pilot_admission_missing_or_invalid'] : []),
+    ...(!controlsValid ? ['cache_control_invalid'] : []),
+    ...(!carrierControlsValid ? ['carrier_control_missing_uncomparable_or_unpriced'] : []),
+    ...(!partialValid && dataStatus === 'MEASURED' ? ['partial_pairs_uncomparable'] : []),
+    ...(duplicateIds.length > 0 ? [`duplicate_result_ids:${duplicateIds.join('+')}`] : []),
+    ...(decision === 'INCONCLUSIVE' && dataStatus === 'MEASURED' ? ['ttl_outcomes_do_not_form_a_complete_decisive_pattern'] : []),
+  ];
+  return {
+    stage: 'cache',
+    status: decision,
+    DIRECT_TTL: decision === 'LE_4M' ? '<=4m' : decision === 'DIRECT_TTL_10_30M' ? '10-30m' : decision,
+    data_status: dataStatus,
+    admission_valid: admissionValid,
+    selected_pilot: admissionValid ? 'tail-cache-pilot' : null,
+    planned_calls: jobs.length,
+    canonical_result_rows: canonicalRecords.filter((row) => row.event === 'result').length,
+    ttl_pairs: ttlPairs.length,
+    comparable_ttl_pairs: ttlPairs.filter((pair) => pair.comparable).length,
+    partial: {
+      planned: partialPairs.length,
+      comparable: partialPairs.filter((pair) => pair.comparable).length,
+      outcomes: partialPairs.map((pair) => ({ cell_id: pair.probe.cell_id, outcome: pair.cache_outcome, reasons: pair.reasons })),
+    },
+    controls_valid: controlsValid,
+    carrier_control_valid: carrierControlsValid,
+    controls: summary.controls,
+    by_carrier: carrierEvidence,
+    fixedAnchor_route: decision === 'LE_4M' ? 'refresh_before_4m'
+      : decision === 'DIRECT_TTL_10_30M' ? 'persistent_10_30m' : null,
+    reasons,
+  };
+}
+
 function comparisons(stage, cells) {
-  if (['native', 'pilot', 'pilot-recheck', 'cache', 'or-probe'].includes(stage)) return [];
+  if (['native', 'pilot', 'pilot-recheck', 'tail-cache-pilot', 'cache', 'or-probe'].includes(stage)) return [];
   const arms = [...new Set(cells.map((c) => c.arm))];
   const refs = stage === 'medium' ? ['text_cold', 'text_bm25_top3'] : stage === 'ultra' ? ['high_pages'] : ['text'];
   const extra = { batch: ['single'], fonts: ['g3t'], dense: ['low', 'high'], receipts: ['low_reload_high'] };
@@ -200,7 +441,9 @@ export async function collectW2(directory = HERE, only, reps = 3) {
     { stage: 'pilot', at: newest(pilot), gate },
     ...(recheckGate ? [{ stage: 'pilot-recheck', at: newest(recheckRows), gate: recheckGate }] : []),
   ]);
+  const tailPilot = tailPilotCandidate(directory);
   const stages = {};
+  let cacheEvidence = null;
   for (const [stage, file] of Object.entries(journals)) {
     if (only && stage !== only) continue;
     const records = createJournal(join(directory, file)).readAll();
@@ -209,15 +452,31 @@ export async function collectW2(directory = HERE, only, reps = 3) {
     if (!Array.isArray(jobs)) throw new Error('Missing canonical plan for ' + file);
     const cells = jobs.map((j) => cell(j, byId.get(j.cell_id) ?? []));
     const ids = new Set(jobs.map((j) => j.cell_id));
-    if (records.some((r) => r.event === 'result' && !ids.has(r.logical_id ?? r.cell_id))) throw new Error('Unmatched result ID in ' + file);
-    const cache = ['pilot', 'cache', 'or-probe'].includes(stage) || stage.startsWith('pilot-')
-      ? summarizeRecords(records, jobs, { routeCanCache: stage === 'cache' && selected != null }) : null;
+    if (records.some((r) => r.event === 'result' && r.canonical !== false && !ids.has(r.logical_id ?? r.cell_id))) {
+      throw new Error('Unmatched result ID in ' + file);
+    }
+    const admissionValid = tailPilot.gate.pass && records.some((row) => row.event === 'cache_admission'
+      && row.pilot_latest_at === tailPilot.at && row.pilot_protocol_sha256 === tailPilot.protocol_sha256);
+    const cache = ['pilot', 'cache', 'or-probe', 'tail-cache-pilot'].includes(stage) || stage.startsWith('pilot-')
+      ? summarizeRecords(records, jobs, { routeCanCache: stage === 'cache' && admissionValid }) : null;
+    if (stage === 'cache') cacheEvidence = { records, jobs };
     stages[stage] = { file, cells, metrics: metrics(cells), cache, pairs: comparisons(stage, cells) };
   }
-  return { stages, pilot_gate: gate, recheck_gate: recheckGate, selected_pilot: selected?.stage ?? null };
+  const gateBResult = cacheEvidence ? gateB(cacheEvidence.records, cacheEvidence.jobs, tailPilot) : null;
+  return {
+    stages,
+    pilot_gate: gate,
+    recheck_gate: recheckGate,
+    selected_pilot: selected?.stage ?? null,
+    tail_pilot_gate: tailPilot.gate,
+    selected_cache_pilot: gateBResult?.selected_pilot ?? null,
+    gate_a: stages.medium ? gateA(stages.medium.cells, stages.medium.pairs) : null,
+    gate_b: gateBResult,
+  };
 }
 
 const val = (x, digits = 3) => Number.isFinite(x) ? String(+x.toFixed(digits)) : '—';
+const percentagePoints = (x) => Number.isFinite(x) ? 100 * x : null;
 const meter = (x, digits = 0) => x.n ? val(x.sum, digits) + (x.n < x.total ? ' (' + x.n + '/' + x.total + ')' : '') : '—';
 const md = (s) => String(s ?? '—').replaceAll('|', '\\|').replace(/[\r\n]+/gu, ' ');
 function table(title, head, rows) {
@@ -237,12 +496,28 @@ function strata(stage, c) {
 }
 
 export async function renderW2Report(directory = HERE, only, reps = 3) {
-  const { stages, pilot_gate: gate, recheck_gate: recheckGate, selected_pilot: selectedPilot } = await collectW2(directory, only, reps);
+  const {
+    stages,
+    pilot_gate: gate,
+    recheck_gate: recheckGate,
+    selected_pilot: selectedPilot,
+    tail_pilot_gate: tailPilotGate,
+    gate_a: gateAResult,
+    gate_b: gateBResult,
+  } = await collectW2(directory, only, reps);
   const gateLine = (label, item) => item
     ? `${label}: ${item.pass ? 'PASS' : 'INCONCLUSIVE'} (${item.reasons.join(', ') || 'none'}); Δprompt=${item.pair?.delta_prompt_tokens ?? 'n/a'}; gap_ms=${item.pair?.actual_gap_ms ?? 'n/a'}`
     : `${label}: not selected`;
   const inventory = [], quality = [], costs = [], fields = [], pairs = [], caches = [], controls = [], contrasts = [], legs = [], errors = [];
   const thresholds = [], skips = [], pilot = [], bootstrap = [], tails = [], glyphs = [];
+  const gateARows = (gateAResult?.candidates ?? []).map((c) => [
+    c.arm, c.status, c.accuracy.status, c.cost.status,
+    val(c.accuracy.candidate_exact_itt), val(c.accuracy.baseline_exact_itt),
+    val(percentagePoints(c.accuracy.delta)), val(percentagePoints(c.accuracy.lower_onesided_95)),
+    val(percentagePoints(c.accuracy.upper_onesided_95)),
+    val(c.cost.candidate_cost_per_solved_fixture, 7), val(c.cost.baseline_cost_per_solved_fixture, 7),
+    val(percentagePoints(c.cost.saving)),
+  ]);
   for (const [stage, { file, cells, metrics: all, cache, pairs: pc }] of Object.entries(stages)) {
     inventory.push([stage, file, status(all), all.planned, all.eligible, all.unsupported, all.ineligible, all.missing, all.incomplete, all.physical,
       [...new Set(cells.map((c) => c.arm))].join(', ')]);
@@ -321,7 +596,7 @@ export async function renderW2Report(directory = HERE, only, reps = 3) {
         'занято строк ' + val(c.result?.substrate?.tail_fill) + ', символов хвоста в тексте ' + val(c.result?.substrate?.tail_text_chars ?? (c.result ? 0 : null))]);
     }
     if (cache) {
-      if (stage === 'pilot' || stage.startsWith('pilot-')) for (const c of cells) for (const r of c.physical) {
+      if (stage === 'pilot' || stage === 'tail-cache-pilot' || stage.startsWith('pilot-')) for (const c of cells) for (const r of c.physical) {
         pilot.push([stage, r.cell_id, r.http_status, val(r.usage?.prompt_tokens), directCacheReading(r).kind === 'no_reported_hit' ? 'absent' : val(r.usage?.cached_tokens),
           val(r.observed_usd, 7), val(r.estimated_usd, 7)]);
       }
@@ -349,9 +624,10 @@ export async function renderW2Report(directory = HERE, only, reps = 3) {
     ...(stages.pilot || stages['pilot-recheck'] || stages.cache ? ['',
       gateLine('Канонический пилот', gate),
       gateLine('Повтор пилота', recheckGate),
-      'Для TTL выбран ' + (selectedPilot ?? 'ни один проходной пилот') + '.',
-      'Допустимый дрейф ±' + TOKEN_DELTA_MAX + ' токенов, минимум префикса ' + PLANNING_FLOOR + '. TTL — ' + TTL_DELAYS_MIN.join(', ') +
-      ' мин. На успешном Direct с измеренным prompt поле cached_tokens null или отсутствие поля — absent, то есть незаявленный хит; сырое null не переписывается. Это не доказательство, что телеметрии нет на других маршрутах. Дрейф вне ±50 и точный ответ модели не открывают TTL.'] : []),
+      gateLine('Свежий Tail-пилот', tailPilotGate),
+      'Для TTL выбран ' + (gateBResult?.selected_pilot ?? 'ни один связанный свежий Tail-пилот') + '. Прежний выбор: ' + (selectedPilot ?? 'ни один') + '.',
+      'Допустимый дрейф ±' + TOKEN_DELTA_MAX + ' токенов либо 680..720 при том же logical_prefix_sha256; минимум префикса ' + PLANNING_FLOOR + '. TTL — ' + TTL_DELAYS_MIN.join(', ') +
+      ' мин. На успешном Direct с измеренным prompt поле cached_tokens null или отсутствие поля — absent, то есть незаявленный хит; сырое null не переписывается. Это не доказательство, что телеметрии нет на других маршрутах. Любой другой дрейф или чужой hash не открывает TTL.'] : []),
     ...table('Вызовы пилота Direct', ['Этап', 'Ячейка', 'HTTP', 'Prompt', 'Cached', 'USD факт', 'USD по usage'], pilot),
     ...table('Сопоставимость кэша', ['Этап', 'Серия / носитель / мин', 'Измерено / план', 'Сопоставимо', 'Исходы', 'Причины', 'Δ prompt', 'Интервал, мс'], caches),
     ...table('Контроль кэша', ['Этап', 'Ячейка', 'Исход'], controls),
@@ -379,6 +655,23 @@ export async function renderW2Report(directory = HERE, only, reps = 3) {
       'Δ', 'Нижняя 95%', 'Верхняя 95%', 'USD/решённый пример', 'База USD/решённый пример', 'Экономия, %'], pairs),
     ...table('Bootstrap по кластерам для доли верных полей и McNemar для exact кластера', ['Этап', 'Плечо', 'База',
       'Кластеры', 'Средняя Δ', '2,5%', '97,5%', 'p', 'BH q по этапу'], bootstrap),
+    ...(gateBResult ? ['',
+      `Gate B: ${gateBResult.status}; DIRECT_TTL=${gateBResult.DIRECT_TTL}; admission=${gateBResult.admission_valid}; ` +
+      `TTL comparable=${gateBResult.comparable_ttl_pairs}/${gateBResult.ttl_pairs}; partial comparable=${gateBResult.partial.comparable}/${gateBResult.partial.planned}.`,
+      `Gate B reasons: ${gateBResult.reasons.join(', ') || 'none'}. Replacement groups are diagnostic and excluded from the canonical gate.`,
+      ...table('Gate B — DIRECT_TTL', ['Носитель', 'Итог', 'Сопоставимо', 'План'], Object.entries(gateBResult.by_carrier)
+        .map(([carrier, evidence]) => [carrier, evidence.status, evidence.comparable, evidence.planned])),
+    ] : []),
+    ...(gateAResult ? ['',
+      `Gate A: ${gateAResult.status}; VP8L_SURVIVES=${gateAResult.VP8L_SURVIVES}; Stage D=${gateAResult.stage_d_allowed}; ` +
+      `W4 raster=${gateAResult.w4_raster_allowed}; выбранное плечо=${gateAResult.selected_arm ?? '—'}.`,
+      `Пороги: нижняя односторонняя 95% граница Δ_NI ≥ ${percentagePoints(gateAResult.non_inferiority_margin)} п.п. к ${GATE_A_TEXT_CONTROL}; ` +
+      `чистая экономия ≥ ${percentagePoints(gateAResult.minimum_net_saving)}% против ${GATE_A_COST_CONTROL}. ` +
+      'Качество и стоимость оцениваются для одного arm строго ITT; no_context не является кандидатом.',
+      `Причины: ${gateAResult.reasons.join(', ')}.`,
+      ...table('Gate A — VP8L_SURVIVES', ['Плечо', 'Итог', 'NI', 'Цена', 'Exact кандидат', 'Exact text_cold',
+        'Δ_NI, п.п.', 'Нижняя 95%, п.п.', 'Верхняя 95%, п.п.', 'Кандидат $/solved', 'BM25 $/solved', 'Экономия, %'], gateARows),
+    ] : []),
     ...table('Диагностика формата', ['Плечо', 'Невалидны / HTTP 2xx', 'Ячейки с сохранённым raw_answer'], errors),
     '', 'Парные односторонние границы Newcombe–Wilson вычисляются на полностью измеренных сопоставимых кластерах. Кластер требует всех верных ответов. ' +
     'Для допуска нужны NI −3 п.п. и экономия ≥30% на решении (фото ≥50%), подтверждение TCO и задержки. ' +

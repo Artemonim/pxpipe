@@ -26,6 +26,7 @@ import {
   openRouterImagePart,
 } from './client-v5.mjs';
 import { parseModelJson } from './json-parse.mjs';
+import { logicalPrefixSha256 as sharedLogicalPrefixSha256 } from './cache-sentinel-v5.mjs';
 import { ACTIONS_RESPONSE_FORMAT, bm25TopK, gradeActions } from './w1-stack.mjs';
 import { geometryFor, renderVp8lPages } from './w2a-direct-fixtures.mjs';
 import { deltaRepresentation, encodeStateIndex } from './w2b-retrieval.mjs';
@@ -46,9 +47,12 @@ export const CONFLICT_COUNT = 24;
 export const CACHE_PILOT_CALLS = 3;
 export const CACHE_PILOT_MAX_EST_USD = 0.20;
 export const CACHE_ACK_TEXT = 'Принято.';
-export const CACHE_SAME_POOL_DELTA_MAX = 50;
-export const CACHE_SHIFT_POOL_MIN = 680;
-export const CACHE_SHIFT_POOL_MAX = 720;
+export {
+  CACHE_SAME_POOL_DELTA_MAX,
+  CACHE_SHIFT_POOL_MIN,
+  CACHE_SHIFT_POOL_MAX,
+  evaluateCacheSentinel,
+} from './cache-sentinel-v5.mjs';
 export const TRUNCATION_TOKEN_THRESHOLD = 9_900;
 
 export const OPS_DISTRIBUTION = Object.freeze({
@@ -178,60 +182,7 @@ export function sha256Hex(value) {
  * @returns {string}
  */
 export function logicalPrefixSha256(messages) {
-  if (!Array.isArray(messages) || messages.length < 3) {
-    throw new TypeError('cache messages require at least [system, user(prefix), assistant, user(question)]');
-  }
-  const prefix = messages.slice(0, -1);
-  return sha256Hex(JSON.stringify(prefix));
-}
-
-/**
- * Evaluates the Gemini 4 Hydrogen cache sentinel (V5-W1.3 v2 / V5-W2A / §2.4):
- * - Identical `logical_prefix_sha256`
- * - `|Δpt| <= 50` (same_pool) OR `680 <= |Δpt| <= 720` (pool_+700 / pool_-700)
- * - `probe.cached_tokens > 0`
- * Any other `|Δpt| > 50` is rejected as payload drift.
- * @param {{ logical_prefix_sha256?: string|null, usage?: { prompt_tokens?: number|null } }} warm
- * @param {{ logical_prefix_sha256?: string|null, usage?: { prompt_tokens?: number|null, cached_tokens?: number|null } }} probe
- */
-export function evaluateCacheSentinel(warm, probe) {
-  const warmHash = warm?.logical_prefix_sha256 ?? null;
-  const probeHash = probe?.logical_prefix_sha256 ?? null;
-  const hashMatch = Boolean(warmHash && probeHash && warmHash === probeHash);
-  const warmPt = warm?.usage?.prompt_tokens ?? null;
-  const probePt = probe?.usage?.prompt_tokens ?? null;
-  const cachedTokens = probe?.usage?.cached_tokens ?? null;
-  const deltaPt = Number.isFinite(warmPt) && Number.isFinite(probePt) ? probePt - warmPt : null;
-  const absDelta = deltaPt == null ? null : Math.abs(deltaPt);
-
-  let poolShift = 'unknown';
-  let deltaPtValid = false;
-  if (absDelta != null) {
-    if (absDelta <= CACHE_SAME_POOL_DELTA_MAX) {
-      poolShift = 'same_pool';
-      deltaPtValid = true;
-    } else if (absDelta >= CACHE_SHIFT_POOL_MIN && absDelta <= CACHE_SHIFT_POOL_MAX) {
-      poolShift = deltaPt > 0 ? 'pool_plus_700' : 'pool_minus_700';
-      deltaPtValid = hashMatch;
-    } else {
-      poolShift = 'drift_invalid';
-      deltaPtValid = false;
-    }
-  }
-  const cacheHit = Number.isFinite(cachedTokens) && cachedTokens > 0;
-  const passed = hashMatch && deltaPtValid && cacheHit;
-  return {
-    passed,
-    hash_match: hashMatch,
-    warm_prompt_tokens: warmPt,
-    probe_prompt_tokens: probePt,
-    delta_pt: deltaPt,
-    abs_delta_pt: absDelta,
-    pool_shift: poolShift,
-    delta_pt_valid: deltaPtValid,
-    cached_tokens: cachedTokens,
-    cache_hit: cacheHit,
-  };
+  return sharedLogicalPrefixSha256(messages);
 }
 
 /**

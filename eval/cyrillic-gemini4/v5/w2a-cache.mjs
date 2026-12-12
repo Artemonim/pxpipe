@@ -5,6 +5,10 @@
  */
 
 import { createHash } from 'node:crypto';
+import {
+  CACHE_SAME_POOL_DELTA_MAX,
+  evaluateCacheSentinel,
+} from './cache-sentinel-v5.mjs';
 
 /** @type {'V5-W2.1'} */
 export const WAVE = 'V5-W2.1';
@@ -31,7 +35,7 @@ export const PREFIX_CHARS = 72_000;
 export const SHORT_CHARS = 1_200;
 
 /** @type {number} Symmetric prompt-token sentinel. */
-export const TOKEN_DELTA_MAX = 50;
+export const TOKEN_DELTA_MAX = CACHE_SAME_POOL_DELTA_MAX;
 
 /** @type {number} Prompt tokens below this stay a floor sentinel until a measured hit says otherwise. */
 export const PLANNING_FLOOR = 4_096;
@@ -227,6 +231,16 @@ export function postAckUserText(job) {
 }
 
 /**
+ * Deterministic journal identity. It is metadata only and is never added to a prompt.
+ * @param {string} groupId
+ * @returns {{ group_nonce: string, group_salt: string }}
+ */
+export function cacheGroupIdentity(groupId) {
+  const digest = sha256Text(`V5-W3-Tail/cache-group/v1\0${groupId}`);
+  return { group_nonce: digest.slice(0, 32), group_salt: digest.slice(32) };
+}
+
+/**
  * @param {object} spec
  * @returns {object}
  */
@@ -239,6 +253,11 @@ function job(spec) {
     resolution: spec.carrier === 'vp8l' ? VP8L_CACHE_RESOLUTION : null,
     geometry: spec.carrier === 'vp8l' ? 'G3T_HOLLOW0' : null,
     mutation_locus: null,
+    canonical: true,
+    group_generation: 0,
+    origin_group_id: spec.group_id,
+    replacement_of: null,
+    ...cacheGroupIdentity(spec.group_id),
     ...spec,
   });
 }
@@ -372,6 +391,60 @@ export function buildPilotRecheckJobs() {
     schedule_ms: 2_000,
     defer_until_probes: true,
     expected_answer: expectedLabel(22),
+  });
+  const jobs = [warm, probe, cold];
+  assertCacheJobs(jobs);
+  return jobs;
+}
+
+/**
+ * Fresh V5-W3-Tail admission pilot. Its seeds, cell ids and journal are disjoint
+ * from both historical pilots; passing either historical journal never admits cache.
+ * @returns {object[]}
+ */
+export function buildTailCachePilotJobs() {
+  const questions = pairedQuestions();
+  const groupId = 'w3-tail.cache-pilot';
+  const warm = job({
+    cell_id: `${groupId}.warm`,
+    probe_cell_id: `${groupId}.probe`,
+    warm_cell_id: null,
+    phase: 'warm',
+    series: 'pilot',
+    arm: 'tail_cache_pilot',
+    suite: 'pilot',
+    cluster: 'text',
+    carrier: 'text',
+    group_id: groupId,
+    delay_ms: PILOT_DELAY_MS,
+    prefix_seed: 31,
+    prefix_chars: PREFIX_CHARS,
+    question: questions.warm,
+    expected_answer: expectedLabel(31),
+  });
+  const probe = job({
+    ...warm,
+    cell_id: `${groupId}.probe`,
+    probe_cell_id: null,
+    warm_cell_id: warm.cell_id,
+    phase: 'probe',
+    question: questions.probe,
+  });
+  const coldGroup = 'w3-tail.cache-pilot.cold';
+  const cold = job({
+    ...warm,
+    cell_id: `${coldGroup}.control`,
+    probe_cell_id: null,
+    phase: 'control',
+    series: 'cold_control',
+    arm: 'tail_cache_pilot_cold_control',
+    group_id: coldGroup,
+    ...cacheGroupIdentity(coldGroup),
+    origin_group_id: coldGroup,
+    delay_ms: 0,
+    prefix_seed: 32,
+    question: questions.warm,
+    expected_answer: expectedLabel(32),
   });
   const jobs = [warm, probe, cold];
   assertCacheJobs(jobs);
@@ -601,6 +674,101 @@ export function buildCacheJobs(reps = 3) {
 }
 
 /**
+ * @param {string} groupId
+ * @returns {string}
+ */
+function originalGroupId(groupId) {
+  return String(groupId ?? '').replace(/\.x\d+$/u, '');
+}
+
+/**
+ * @param {object[]} baseJobs
+ * @param {string} origin
+ * @param {number} generation
+ * @param {number} seed
+ * @returns {object[]}
+ */
+function replacementPair(baseJobs, origin, generation, seed) {
+  const groupId = `${origin}.x${generation}`;
+  const previous = generation === 1 ? origin : `${origin}.x${generation - 1}`;
+  const pair = baseJobs.filter((item) => item.group_id === origin && item.series === 'ttl');
+  if (pair.length !== 2) throw new Error(`TTL replacement origin is not a pair: ${origin}`);
+  const jobs = pair.map((item) => job({
+    ...item,
+    cell_id: item.cell_id.replace(`${origin}.`, `${groupId}.`),
+    probe_cell_id: item.probe_cell_id?.replace(`${origin}.`, `${groupId}.`) ?? null,
+    warm_cell_id: item.warm_cell_id?.replace(`${origin}.`, `${groupId}.`) ?? null,
+    group_id: groupId,
+    ...cacheGroupIdentity(groupId),
+    origin_group_id: origin,
+    replacement_of: previous,
+    group_generation: generation,
+    canonical: false,
+    prefix_seed: seed,
+    expected_answer: expectedLabel(seed),
+  }));
+  assertCacheJobs(jobs);
+  return jobs;
+}
+
+/**
+ * Restores replacement generations from journal metadata, never from wall-clock/RNG state.
+ * An interrupted original stays excluded even when a valid replacement is resumed.
+ * @param {object[]} baseJobs
+ * @param {object[]} records
+ * @param {{ replaceInterruptedGroups?: boolean }} [options]
+ */
+export function cacheJobsWithReplacements(baseJobs, records, options = {}) {
+  const ttlOrigins = new Set(baseJobs.filter((item) => item.series === 'ttl').map((item) => item.group_id));
+  const invalidEvents = records.filter((row) => ['interrupted', 'interrupted_group', 'interrupted_ttl_expired', 'window_missed']
+    .includes(row.event) && typeof row.group_id === 'string');
+  const invalidGroups = new Set(invalidEvents.map((row) => row.group_id));
+  const invalidOrigins = new Set([...invalidGroups].map(originalGroupId)
+    .filter((groupId) => baseJobs.some((item) => item.group_id === groupId)));
+  const unreplaceable = [...invalidOrigins].filter((groupId) => !ttlOrigins.has(groupId)).sort();
+  const usedSeeds = new Set(baseJobs.map((item) => item.prefix_seed));
+  for (const row of records) if (Number.isInteger(row.prefix_seed)) usedSeeds.add(row.prefix_seed);
+  const jobs = baseJobs.filter((item) => !invalidOrigins.has(item.group_id));
+  const required = [];
+  const replacements = [];
+
+  for (const origin of [...invalidOrigins].sort()) {
+    if (!ttlOrigins.has(origin)) continue;
+    let latest = 0;
+    for (const row of records) {
+      if (originalGroupId(row.origin_group_id ?? row.group_id) !== origin) continue;
+      const match = /\.x(\d+)$/u.exec(row.group_id ?? '');
+      if (match) latest = Math.max(latest, Number(match[1]));
+    }
+    const latestId = `${origin}.x${latest}`;
+    const canResumeLatest = latest > 0 && !invalidGroups.has(latestId)
+      && records.some((row) => row.group_id === latestId && ['group_started', 'attempt_started', 'result'].includes(row.event));
+    const create = !canResumeLatest;
+    if (create && options.replaceInterruptedGroups !== true) {
+      required.push(origin);
+      continue;
+    }
+    const generation = canResumeLatest ? latest : latest + 1;
+    const originSeed = baseJobs.find((item) => item.group_id === origin).prefix_seed;
+    const recordedSeed = canResumeLatest ? records.find((row) => row.group_id === latestId && Number.isInteger(row.prefix_seed))?.prefix_seed : null;
+    if (canResumeLatest && !Number.isInteger(recordedSeed)) throw new Error(`replacement prefix seed is missing from journal: ${latestId}`);
+    let seed = recordedSeed ?? 6_000 + ((originSeed * 17 + generation * 101) % 3_000);
+    if (!canResumeLatest) {
+      for (let probe = 0; usedSeeds.has(seed) && probe < 3_000; probe += 1) {
+        seed = 6_000 + ((seed - 5_999) % 3_000);
+      }
+      if (usedSeeds.has(seed)) throw new Error('no deterministic unused prefix seed remains for TTL replacement');
+    }
+    usedSeeds.add(seed);
+    const pair = replacementPair(baseJobs, origin, generation, seed);
+    jobs.push(...pair);
+    replacements.push({ origin_group_id: origin, group_id: `${origin}.x${generation}`, prefix_seed: seed, resumed: !create });
+  }
+  assertCacheJobs(jobs);
+  return { jobs, required_replacements: required, unreplaceable, replacements };
+}
+
+/**
  * Optional OpenRouter 2/3-minute text probe. It is not part of the Direct program.
  * Seeds stay disjoint from every Direct prefix.
  * @returns {object[]}
@@ -725,6 +893,10 @@ export function assertCacheJobs(jobs) {
     if (item.question_set !== 'recheck' && ![questions.warm, questions.probe].includes(item.question)) {
       throw new Error(`unexpected question at ${item.cell_id}`);
     }
+    const identity = cacheGroupIdentity(item.group_id);
+    if (item.group_nonce !== identity.group_nonce || item.group_salt !== identity.group_salt) {
+      throw new Error(`group identity drifted at ${item.cell_id}`);
+    }
     const bucket = groups.get(item.group_id) ?? [];
     bucket.push(item);
     groups.set(item.group_id, bucket);
@@ -782,15 +954,14 @@ function overlaps(start, end, intervals) {
 /**
  * Picks the next serialized cache call.
  * Probe slots are reserved when a warm is chosen so two probes never share a window.
- * Anchors created in this process are `freshGroups`. A fresh probe is still sent when the clock is late.
- * A resumed anchor past the grace is not sent again.
- * @param {{ pending: object[], anchors: Map<string, number>, now: number, lastStart: number, committed: { start: number, end: number }[], durationOf: (job: object) => number, graceMs?: number, paceMs?: number, byId: Map<string, object>, freshGroups?: Set<string> }} state
+ * A probe past its grace is never dispatched. Anchors and expiry are journal-derived;
+ * an in-memory fresh-group marker cannot turn an expired window into valid evidence.
+ * @param {{ pending: object[], anchors: Map<string, number>, now: number, lastStart: number, committed: { start: number, end: number }[], durationOf: (job: object) => number, graceMs?: number, paceMs?: number, byId: Map<string, object> }} state
  * @returns {{ type: 'dispatch', job: object, late?: boolean } | { type: 'wait', ms: number } | { type: 'miss', job: object, reason: string }}
  */
 export function chooseNext(state) {
   const graceMs = state.graceMs ?? GAP_GRACE_MS;
   const paceMs = state.paceMs ?? 8_000;
-  const fresh = state.freshGroups ?? new Set();
   const start = Math.max(state.now, state.lastStart + paceMs);
   /** @type {{ job: object, due: number, late: boolean }[]} */
   const runnable = [];
@@ -800,13 +971,13 @@ export function chooseNext(state) {
     if (anchor == null) continue;
     const due = anchor + item.delay_ms;
     const late = state.now > due + graceMs;
-    if (late && !fresh.has(item.group_id)) return { type: 'miss', job: item, reason: 'stale_resume' };
+    if (late) return { type: 'miss', job: item, reason: 'stale_resume' };
     if (due <= state.now || late) runnable.push({ job: item, due, late });
   }
   if (runnable.length > 0) {
     runnable.sort((left, right) => left.due - right.due || left.job.cell_id.localeCompare(right.job.cell_id));
     const chosen = runnable[0];
-    if (!chosen.late && start > chosen.due + graceMs && !fresh.has(chosen.job.group_id)) {
+    if (!chosen.late && start > chosen.due + graceMs) {
       return { type: 'miss', job: chosen.job, reason: 'stale_resume' };
     }
     if (start > state.now) return { type: 'wait', ms: start - state.now };
@@ -919,8 +1090,9 @@ export function classifyPair(probe, warm, row, context = {}) {
   const probeCache = directCacheReading(row);
   const cached = probeCache.kind === 'hit' || probeCache.kind === 'reported_zero' ? probeCache.cached : null;
   if (row && warm && (warmCache.kind === 'unmetered' || probeCache.kind === 'unmetered')) reasons.push('unmetered');
-  const delta = probePrompt == null || warmPrompt == null ? null : probePrompt - warmPrompt;
-  if (delta != null && Math.abs(delta) > TOKEN_DELTA_MAX) reasons.push('token_drift');
+  const sentinel = evaluateCacheSentinel(warm, row);
+  const delta = sentinel.delta_pt;
+  if (delta != null && !sentinel.delta_pt_valid) reasons.push('token_drift');
   const warmStamp = warm?.successful_request_started_at;
   const probeStamp = row?.successful_request_started_at;
   const actual = Number.isFinite(warmStamp) && Number.isFinite(probeStamp) ? probeStamp - warmStamp : null;
@@ -958,6 +1130,7 @@ export function classifyPair(probe, warm, row, context = {}) {
     planned_gap_ms: probe.delay_ms,
     actual_gap_ms: actual,
     delta_prompt_tokens: delta,
+    pool_shift: sentinel.pool_shift,
     health_cached_tokens: reasons.includes('late_attempt') ? cached ?? null : null,
   };
 }
@@ -1008,8 +1181,14 @@ export function pilotGate(records, jobs = buildPilotJobs()) {
   if (coldClass !== 'cold_no_hit') reasons.push(`pilot_cold_${coldClass}`);
   if (warm && cold && warm.logical_prefix_sha256 === cold.logical_prefix_sha256) reasons.push('pilot_cold_reused_prefix');
   const warmPrompt = warm?.usage?.prompt_tokens;
+  const probePrompt = probe?.usage?.prompt_tokens;
   const coldPrompt = cold?.usage?.prompt_tokens;
-  if (warmPrompt == null || warmPrompt < PLANNING_FLOOR || coldPrompt == null || coldPrompt + TOKEN_DELTA_MAX < warmPrompt) {
+  const coldScaleDelta = Number.isFinite(warmPrompt) && Number.isFinite(coldPrompt)
+    ? Math.abs(warmPrompt - coldPrompt) : null;
+  const coldScaleValid = coldScaleDelta != null
+    && (coldScaleDelta <= TOKEN_DELTA_MAX || (coldScaleDelta >= 630 && coldScaleDelta <= 770));
+  if (warmPrompt == null || warmPrompt < PLANNING_FLOOR || probePrompt == null || probePrompt < PLANNING_FLOOR
+    || coldPrompt == null || coldPrompt < PLANNING_FLOOR || !coldScaleValid) {
     reasons.push('control_prefix_not_above_floor');
   }
   if (rows.some((row) => row.billing_unknown || !Number.isFinite(row.observed_usd ?? row.estimated_usd))) {

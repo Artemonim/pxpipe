@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
@@ -30,9 +30,14 @@ import {
 const FIXED_NOW = Date.parse('2032-04-05T12:00:00.000Z');
 const PACING_KEYS = ['V5_PACING_MIN_INTERVAL_MS', 'V5_PACING_TPM_LIMIT'];
 const originalPacing = Object.fromEntries(PACING_KEYS.map((key) => [key, process.env[key]]));
+const ownedTemporaryDirectories = new Set();
 
 function scratchDirectory() {
-  return mkdtempSync(join(process.env.AGENTRELAY_TEMP ?? tmpdir(), 'pxpipe-w2a-optics-test-'));
+  const configuredRelay = process.env.AGENTRELAY_TEMP;
+  const relayRoot = typeof configuredRelay === 'string' && configuredRelay.trim() ? configuredRelay : null;
+  const directory = mkdtempSync(join(relayRoot ?? tmpdir(), 'pxpipe-w2a-optics-test-'));
+  if (!relayRoot) ownedTemporaryDirectories.add(directory);
+  return directory;
 }
 
 function syntheticEnv(directory) {
@@ -176,6 +181,8 @@ afterEach(() => {
     if (originalPacing[key] === undefined) delete process.env[key];
     else process.env[key] = originalPacing[key];
   }
+  for (const directory of ownedTemporaryDirectories) rmSync(directory, { recursive: true, force: true });
+  ownedTemporaryDirectories.clear();
 });
 
 describe('V5-W2A non-trivial matched optical payloads', () => {
